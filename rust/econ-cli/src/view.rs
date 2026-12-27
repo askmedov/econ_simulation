@@ -398,6 +398,17 @@ pub fn measures(config: &Config) -> Vec<Measure> {
                 Show::Level,
                 "high",
             ),
+            measure(
+                "lenders_land_share",
+                "Land of town lenders",
+                "Money",
+                "of the land",
+                "The share of the place's farmland its market town's moneylenders hold, taken for debts: they take its share of the harvest, and sell it on to families with coins to spare.",
+                Kept::Scaled(10_000.0),
+                Weight::People,
+                Show::Share,
+                "high",
+            ),
         ]);
     }
     out.extend([
@@ -578,6 +589,11 @@ pub fn watch(config: Config) -> Result<Watched, String> {
                 let living = kept("cost_of_living");
                 (0..months).map(|t| (0..pay[t].len()).map(|v| per(pay[t][v], living[t][v])).collect()).collect()
             }
+            "lenders_land_share" => {
+                let held = kept("lenders_land");
+                let land = &sim.world.land;
+                (0..months).map(|t| (0..held[t].len()).map(|v| per(held[t][v], land[v])).collect()).collect()
+            }
             "lenders_debt" => {
                 let owed = kept("owed_to_lenders");
                 (0..months).map(|t| (0..owed[t].len()).map(|v| per(owed[t][v], families[t][v])).collect()).collect()
@@ -597,7 +613,7 @@ pub fn watch(config: Config) -> Result<Watched, String> {
 }
 
 /// Measures made from others after the run (see `watch`).
-const MADE_AFTER: [&str; 4] = ["output_a_head", "real_wage", "underfed_share", "lenders_debt"];
+const MADE_AFTER: [&str; 5] = ["output_a_head", "real_wage", "underfed_share", "lenders_debt", "lenders_land_share"];
 
 /// What a month left in each place: a value per place for each measure the
 /// simulation doesn't keep (None for those it keeps), and people and

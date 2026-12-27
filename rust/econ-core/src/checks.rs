@@ -26,8 +26,14 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
         broken.push("not one mind for each family".into());
     }
 
-    // Land: families' holdings plus the lord's demesne are the place's land.
-    let held: Vec<f64> = per_place(&hh.land).iter().zip(&world.lord.land).map(|(a, b)| a + b).collect();
+    // Land: families' holdings, the lord's demesne and the land the town
+    // lenders took for debts are the place's land.
+    let held: Vec<f64> = per_place(&hh.land)
+        .iter()
+        .zip(&world.lord.land)
+        .zip(&world.lenders.land)
+        .map(|((a, b), c)| a + b + c)
+        .collect();
     if !close(&held, &world.land, &world.land, 1.0) {
         broken.push("land not conserved".into());
     }
@@ -41,7 +47,7 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
         broken.push("debts and claims don't balance".into());
     }
     // Nothing held is negative.
-    let held: [(&str, &[f64]); 19] = [
+    let held: [(&str, &[f64]); 21] = [
         ("grain", &hh.grain),
         ("money", &hh.money),
         ("land", &hh.land),
@@ -61,6 +67,8 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
         ("lenders' coins", &world.lenders.cash),
         ("lenders' claims", &world.lenders.claims),
         ("interest rates", &world.interest),
+        ("lenders' land", &world.lenders.land),
+        ("lenders' grain", &world.lenders.barn),
     ];
     for (name, values) in held {
         if values.iter().any(|v| !v.is_finite() || *v < -1e-9) {

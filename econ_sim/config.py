@@ -909,9 +909,14 @@ class FinanceConfig:
     `capital_share` of the coins held by the richest fifth of the town's
     families, lend up to `lend_share` of their purse in a month, and each
     month spend `spend_share` of what they own beyond their starting
-    capital in the town (paying townsfolk). They lend on bonds, not on land:
-    a debt they can't recover is written off. They share in every
-    repayment, loss and decree as the village's own lenders do.
+    capital in the town (paying townsfolk). For a debt a borrower can't
+    pay they take land, as the neighbours who lent do (the animals are the
+    neighbours'), and hold it as absentee
+    landlords: the village's families farm it, and the land's share of its
+    harvest comes to them as grain, which they sell to their town's grain
+    dealers. Each month they offer `land_sale_share` of the land they hold
+    in a place to its families with coins to spare, at its price. They share
+    in every repayment, loss and decree as the village's own lenders do.
 
     Each place's interest rate follows the borrowing asked there against
     the coins on offer to lend (its families' and its town lenders'), both
@@ -931,6 +936,8 @@ class FinanceConfig:
     capital_share: float = 0.5
     lend_share: float = 0.25
     spend_share: float = 0.05
+    # They sell land they took within about two years.
+    land_sale_share: float = 1 / 24
     # Rates ran from a tenth (secured, plentiful coin) to a half and more
     # (the Jews' twopence a pound a week was 43% a year).
     lowest_rate: float = 0.1

@@ -431,6 +431,7 @@ pub struct FinanceConfig {
     pub capital_share: f64,
     pub lend_share: f64,
     pub spend_share: f64,
+    pub land_sale_share: f64,
     pub lowest_rate: f64,
     pub highest_rate: f64,
     pub usual_share: f64,

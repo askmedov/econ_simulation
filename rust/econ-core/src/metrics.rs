@@ -335,6 +335,14 @@ pub struct MonthRecord {
     pub lenders_lost: f64,
     /// Coins they spent in their towns this month.
     pub lenders_spent: f64,
+    /// Plots the towns' lenders hold, taken for debts.
+    pub lenders_land: f64,
+    /// Plots they took for debts this month.
+    pub lenders_land_taken: f64,
+    /// Plots they sold to families this month.
+    pub lenders_land_sold: f64,
+    /// Rations their land's share of the harvest brought them this month.
+    pub lenders_rent: f64,
 }
 
 /// Coins a month for a grown-up's necessities at each place's prices: a
@@ -569,6 +577,10 @@ impl MonthRecord {
         f("lenders_repaid", Cell::Float(self.lenders_repaid));
         f("lenders_lost", Cell::Float(self.lenders_lost));
         f("lenders_spent", Cell::Float(self.lenders_spent));
+        f("lenders_land", Cell::Float(self.lenders_land));
+        f("lenders_land_taken", Cell::Float(self.lenders_land_taken));
+        f("lenders_land_sold", Cell::Float(self.lenders_land_sold));
+        f("lenders_rent", Cell::Float(self.lenders_rent));
     }
 
     /// The record as one flat row of (name, value).

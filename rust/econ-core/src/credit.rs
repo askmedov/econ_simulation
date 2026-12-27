@@ -311,27 +311,30 @@ pub struct Foreclosures {
 /// worth are settled by taking them: animals first, then land, at their
 /// price, as far as they cover the debt (what they don't cover stays owed).
 /// The biggest creditors get them, and the debt is cleared from their claims.
-/// (The `town` lenders take no land or animals: only the neighbours' share
-/// of a debt is settled so.)
+/// The `town` lenders' share of a debt is settled after the neighbours',
+/// with the land that is left (the animals are the neighbours'): the land
+/// becomes theirs (see `finance::Lenders`).
 pub fn foreclose(
     households: &mut Households,
     plot_price: &[f64],
     animal_price: &[f64],
     config: &Config,
-    town: Option<&Lenders>,
+    town: Option<&mut Lenders>,
 ) -> Foreclosures {
     let cfg = &config.credit;
     let n = plot_price.len();
     let n_hh = households.len();
     let loc = households.location.clone();
     let worth = collateral(households, plot_price, animal_price);
-    let local = town.map(|lenders| lenders.local_share(&by_village(&households.lent, &loc, n)));
+    let local = town.as_deref().map(|lenders| lenders.local_share(&by_village(&households.lent, &loc, n)));
+    let owed = households.debt.clone();
+    let over: Vec<bool> = (0..n_hh).map(|h| households.debt[h] > cfg.foreclose_at * worth[h]).collect();
     let mut take = vec![0.0; n_hh];
     let mut animals = vec![0.0; n_hh];
     let mut plots = vec![0.0; n_hh];
     for h in 0..n_hh {
         let v = loc[h] as usize;
-        if households.debt[h] > cfg.foreclose_at * worth[h] {
+        if over[h] {
             take[h] = match &local {
                 Some(share) => worth[h].min(households.debt[h]) * share[v],
                 None => worth[h].min(households.debt[h]),
@@ -358,7 +361,28 @@ pub fn foreclose(
         households.animals[h] += share * taken_animals[v];
         households.land[h] += share * taken_land[v];
     }
-    Foreclosures { animals: taken_animals, land: taken_land, value: settled }
+    let (mut town_land, mut town_value) = (vec![0.0; n], vec![0.0; n]);
+    if let (Some(lenders), Some(local)) = (town, &local) {
+        for h in 0..n_hh {
+            let v = loc[h] as usize;
+            if !over[h] || plot_price[v] <= 0.0 || households.land[h] <= 0.0 {
+                continue;
+            }
+            let due = (owed[h] * (1.0 - local[v])).min(households.debt[h]);
+            let value = due.min(households.land[h] * plot_price[v]);
+            let taken = (value / plot_price[v]).min(households.land[h]);
+            households.land[h] -= taken;
+            households.debt[h] -= value;
+            town_land[v] += taken;
+            town_value[v] += value;
+        }
+        lenders.take_land(&town_land, &town_value);
+    }
+    Foreclosures {
+        animals: taken_animals,
+        land: (0..n).map(|v| taken_land[v] + town_land[v]).collect(),
+        value: (0..n).map(|v| settled[v] + town_value[v]).collect(),
+    }
 }
 
 /// Debt beyond `default_at` times a family's credit `limit` (per household)

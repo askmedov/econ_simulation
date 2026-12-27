@@ -15,13 +15,14 @@ use crate::population::Population;
 use crate::rules::season_factors;
 
 /// Each household's share of its place's harvest (after deductions), and
-/// the lord's share per place.
+/// the lord's, the visiting hands' and the town lenders' shares per place.
 ///
 /// `animals_part` (per place) goes to the owners of plough animals by their
 /// animals; of the rest, the labour share goes to families by their farm
 /// work (less the labour days owed to the lord, `labour_service`) and the
 /// land share to the holders of the land by their plots, the lord's demesne
-/// (`lord_land`) included. `extra_effort` (per household) is work in the
+/// (`lord_land`) and the land the town lenders took for debts
+/// (`lenders_land`) included. `extra_effort` (per household) is work in the
 /// fields by people outside farming (harvest help).
 #[allow(clippy::too_many_arguments)]
 pub fn income_shares(
@@ -34,13 +35,15 @@ pub fn income_shares(
     extra_effort: Option<&[f64]>,
     force: &Workforce,
     visiting: Option<&[f64]>,
-) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    lenders_land: Option<&[f64]>,
+) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
     let n = village_land.len();
     let n_hh = households.len();
     let loc = &households.location;
     let a = config.food.labor_share;
     let zeros = vec![0.0; n];
     let lord = lord_land.unwrap_or(&zeros);
+    let lenders = lenders_land.unwrap_or(&zeros);
     let mut effort = household_effort(population, config.farming(), n_hh, force);
     if let Some(extra) = extra_effort {
         for (e, x) in effort.iter_mut().zip(extra) {
@@ -55,12 +58,14 @@ pub fn income_shares(
         }
     }
     let held = by_village(&households.land, loc, n);
-    let all_land: Vec<f64> = (0..n).map(|v| held[v] + lord[v]).collect();
+    // (without the town lenders' land, the same sum: adding nothing changes no number)
+    let all_land: Vec<f64> = (0..n).map(|v| held[v] + lord[v] + lenders[v]).collect();
     // Where nobody holds land (or nobody farms), the other share goes to the workers (or holders).
     let mut land_part = vec![0.0; n];
     let mut work_part = vec![0.0; n];
     let mut service = vec![0.0; n];
     let mut to_lord = vec![0.0; n];
+    let mut to_lenders = vec![0.0; n];
     for v in 0..n {
         let lp = if all_land[v] > 0.0 { 1.0 - a } else { 0.0 };
         let wp = if total_effort[v] > 0.0 { a } else { 0.0 };
@@ -69,6 +74,7 @@ pub fn income_shares(
         work_part[v] = div_or(wp, total, 0.0);
         service[v] = if lord[v] > 0.0 { config.lord.labour_service } else { 0.0 };
         to_lord[v] = land_part[v] * div_or(lord[v], all_land[v], 0.0) + work_part[v] * service[v];
+        to_lenders[v] = land_part[v] * div_or(lenders[v], all_land[v], 0.0);
     }
     let mut visitors: Vec<f64> = (0..n)
         .map(|v| visiting.map_or(0.0, |x| work_part[v] * (1.0 - service[v]) * div_or(x[v], total_effort[v], 0.0)))
@@ -92,15 +98,17 @@ pub fn income_shares(
         for v in 0..n {
             to_lord[v] *= 1.0 - part[v];
             visitors[v] *= 1.0 - part[v];
+            to_lenders[v] *= 1.0 - part[v];
         }
     }
-    (shares, to_lord, visitors)
+    (shares, to_lord, visitors, to_lenders)
 }
 
 /// Move the farms' grain, beyond what they keep to sell for tools, into
-/// families' stores by their `shares` and to the lord by his. Changes
-/// `farm_grain`; returns (grain received per household, grain for the lord
-/// per place).
+/// families' stores by their `shares` and to the lord, the visiting hands
+/// and the town lenders by theirs. Changes `farm_grain`; returns (grain
+/// received per household, and per place grain for the lord, the hands
+/// and the lenders).
 pub fn share_harvest(
     households: &mut Households,
     farm_grain: &mut [f64],
@@ -108,7 +116,8 @@ pub fn share_harvest(
     shares: &[f64],
     to_lord: Option<&[f64]>,
     visitors: Option<&[f64]>,
-) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    to_lenders: Option<&[f64]>,
+) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
     let n = farm_grain.len();
     let zeros = vec![0.0; n];
     let lord = to_lord.unwrap_or(&zeros);
@@ -118,6 +127,9 @@ pub fn share_harvest(
         let mut claims = claimed[v] + lord[v];
         if let Some(visitors) = visitors {
             claims += visitors[v];
+        }
+        if let Some(lenders) = to_lenders {
+            claims += lenders[v];
         }
         // Places where nobody has a claim keep their grain in the farm store.
         let to_share = if claims > 0.0 { (farm_grain[v] - keep_for_tools[v]).max(0.0) } else { 0.0 };
@@ -130,7 +142,8 @@ pub fn share_harvest(
         *g += r;
     }
     let to_visitors = visitors.map_or_else(|| vec![0.0; n], |x| (0..n).map(|v| x[v] * per_claim[v]).collect());
-    (received, (0..n).map(|v| lord[v] * per_claim[v]).collect(), to_visitors)
+    let to_lenders = to_lenders.map_or_else(|| vec![0.0; n], |x| (0..n).map(|v| x[v] * per_claim[v]).collect());
+    (received, (0..n).map(|v| lord[v] * per_claim[v]).collect(), to_visitors, to_lenders)
 }
 
 /// How each family uses its grain this month.

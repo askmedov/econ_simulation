@@ -8,9 +8,12 @@
 //! for what no neighbour will lend. They start with part of the coins the
 //! town's richest families hold, and they hold claims on each place's
 //! borrowers, so every repayment, loss and decree there is shared between
-//! the neighbours who lent and the town's lenders by their claims. They
-//! lend on bonds, not on land: what they can't recover is written off.
-//! They live on their profits, paying townsfolk.
+//! the neighbours who lent and the town's lenders by their claims. For a
+//! debt a borrower can't pay they take land, and hold it as absentee
+//! landlords: the village's families farm it, the land's share of its
+//! harvest comes to them as grain, which they sell to their town's grain
+//! dealers, and month by month they sell the land on to families with
+//! coins to spare. They live on their profits, paying townsfolk.
 //!
 //! Each place's interest rate follows the borrowing asked there against
 //! the coins on offer to lend there (its families' and its town lenders'),
@@ -38,8 +41,13 @@ pub struct Lenders {
     pub asked: Vec<f64>,
     /// Per place: coins on offer to lend a month, averaged likewise.
     pub offered: Vec<f64>,
+    /// Per place: plots they took for debts there and hold.
+    pub land: Vec<f64>,
+    /// Per place: rations of their land's harvest not yet sold in town.
+    pub barn: Vec<f64>,
     /// This month's coins lent, repaid to them, lost by them (written off or
-    /// cancelled) and spent by them, over all towns.
+    /// cancelled) and spent by them, plots taken and sold, and rations their
+    /// land brought them, over all towns.
     pub flows: Flows,
 }
 
@@ -50,6 +58,9 @@ pub struct Flows {
     pub repaid: f64,
     pub lost: f64,
     pub spent: f64,
+    pub land_taken: f64,
+    pub land_sold: f64,
+    pub rent: f64,
 }
 
 impl Lenders {
@@ -62,6 +73,8 @@ impl Lenders {
             claims: vec![0.0; n],
             asked: vec![0.0; n],
             offered: vec![0.0; n],
+            land: vec![0.0; n],
+            barn: vec![0.0; n],
             flows: Flows::default(),
         }
     }
@@ -257,6 +270,108 @@ impl Lenders {
             let rate = config.credit.interest * ratio.powf(cfg.rate_response);
             interest[v] = rate.clamp(cfg.lowest_rate, cfg.highest_rate);
         }
+    }
+
+    /// Plots taken for debts in each place: theirs now, worth `value` of
+    /// their claims there.
+    pub fn take_land(&mut self, plots: &[f64], value: &[f64]) {
+        for v in 0..plots.len() {
+            if plots[v] > 0.0 {
+                self.land[v] += plots[v];
+                self.claims[v] = (self.claims[v] - value[v]).max(0.0);
+                self.flows.land_taken += plots[v];
+            }
+        }
+    }
+
+    /// Their land's share of the harvest: into their barn, to be sold.
+    pub fn into_barn(&mut self, grain: &[f64]) {
+        for (b, g) in self.barn.iter_mut().zip(grain) {
+            *b += g;
+            self.flows.rent += g;
+        }
+    }
+
+    /// Their grain is sold to the dealers of each place's market town at
+    /// the town's price, as far as the dealers' coins go (beyond what they
+    /// have `promised` to villages this month); the rest waits in the barn.
+    /// Returns rations sold per place.
+    pub fn sell_grain(
+        &mut self,
+        dealers_grain: &mut [f64],
+        dealers_cash: &mut [f64],
+        town_price: &[f64],
+        promised: &[f64],
+    ) -> Vec<f64> {
+        let n = self.barn.len();
+        let mut asked = vec![0.0; n];
+        for v in 0..n {
+            if self.town[v] >= 0 {
+                let t = self.town[v] as usize;
+                asked[t] += self.barn[v] * town_price[t];
+            }
+        }
+        let afford: Vec<f64> =
+            (0..n).map(|t| 1.0f64.min(div_or((dealers_cash[t] - promised[t]).max(0.0), asked[t], 1.0))).collect();
+        let mut sold = vec![0.0; n];
+        for v in 0..n {
+            if self.town[v] < 0 || self.barn[v] <= 0.0 {
+                continue;
+            }
+            let t = self.town[v] as usize;
+            sold[v] = self.barn[v] * afford[t];
+            let paid = sold[v] * town_price[t];
+            self.barn[v] -= sold[v];
+            dealers_grain[t] += sold[v];
+            dealers_cash[t] -= paid;
+            self.cash[t] += paid;
+        }
+        sold
+    }
+
+    /// Each month they offer `land_sale_share` of the land they hold in a
+    /// place to its families with coins to `spare`, who put up to
+    /// `credit.buyers_spend` of them into it, at the place's `plot_price`:
+    /// the richest buyers first, each as far as its coins go. Returns
+    /// plots sold per place.
+    pub fn sell_land(
+        &mut self,
+        households: &mut Households,
+        spare: &[f64],
+        plot_price: &[f64],
+        config: &Config,
+    ) -> Vec<f64> {
+        let n = self.land.len();
+        let loc = households.location.clone();
+        let offer: Vec<f64> = (0..n).map(|v| config.finance.land_sale_share * self.land[v]).collect();
+        let can_buy: Vec<f64> = (0..households.len())
+            .map(|h| {
+                let v = loc[h] as usize;
+                if offer[v] > 0.0 {
+                    div_or(config.credit.buyers_spend * spare[h].max(0.0), plot_price[v], 0.0)
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let wanted = by_village(&can_buy, &loc, n);
+        let sold: Vec<f64> = (0..n).map(|v| offer[v].min(wanted[v])).collect();
+        let bought = crate::credit::biggest_first(&can_buy, &sold, &loc);
+        for h in 0..households.len() {
+            if bought[h] > 0.0 {
+                let v = loc[h] as usize;
+                households.land[h] += bought[h];
+                households.money[h] -= bought[h] * plot_price[v];
+            }
+        }
+        for v in 0..n {
+            if sold[v] > 0.0 {
+                self.land[v] -= sold[v];
+                self.cash[self.town[v] as usize] += sold[v] * plot_price[v];
+                self.flows.land_sold += sold[v];
+            }
+        }
+        sold
     }
 }
 

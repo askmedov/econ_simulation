@@ -1083,6 +1083,7 @@
   "capital_share": 0.5,
   "lend_share": 0.25,
   "spend_share": 0.05,
+  "land_sale_share": 0.041666666666666664,
   "lowest_rate": 0.1,
   "highest_rate": 0.6,
   "usual_share": 0.03,

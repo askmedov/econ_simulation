@@ -3141,6 +3141,114 @@ gives month for month the same results as before.
   lenders lend and the books balance every month. A new starting point,
   `village-credit`, is the old credit.
 - **Next, perhaps:** lenders who take land for bad debts (the Statute
-  Merchant let them), and hold it as absentee landlords; lending to
-  lords and the state; credit sales by merchants (wool bought ahead);
-  interest that differs by borrower (secured or not).
+  Merchant let them), and hold it as absentee landlords (built: section
+  19); lending to lords and the state; credit sales by merchants (wool
+  bought ahead); interest that differs by borrower (secured or not).
+
+### 19. The towns' lenders take land for bad debts (built)
+
+The user asked to let the lenders take land for bad debts. The Statute
+Merchant of 1285 let a creditor take a debtor's lands and hold them until
+the debt was paid from their issues, and townsmen bought and held rural
+land. Until now the towns' lenders lent on bonds alone: their share of a
+debt no land or animals could settle stayed owed until it was written
+off. Now they take land for it and hold it as absentee landlords. Rust
+only, part of `FinanceConfig` (one new setting, `land_sale_share`); with
+finance off the engine gives month for month the same results as before.
+
+- **Taking land:** when a debt passes 90% of what a family's animals and
+  land are worth (`credit.foreclose_at`, as before), the neighbours who
+  lent take their share first, animals then land, as before; then the
+  town's lenders take the land that is left, at its price, as far as it
+  covers their share of the debt (by their claims against the
+  neighbours'). They take no animals: those are the neighbours'.
+- **Holding it:** the lenders' land is a third holder in each village,
+  beside the families and the lord's demesne. The village's families
+  farm it and get the labour's share of its harvest, as on any land; the
+  land's share comes to the lenders as grain (`farms::income_shares`),
+  which they sell to the dealers of their market town at the town's price
+  as far as the dealers' coins go, after the lord's grain, keeping the
+  rest in a barn for the next month. Their land counts with the lord's
+  demesne in how good a place it is to live (the land's yield and the
+  take that leave the village).
+- **Selling it on:** each month they offer a twenty-fourth of the land
+  they hold in a place (`land_sale_share`: they sell what they took
+  within about two years) to its families with coins to spare, at its
+  price; families put up to half their spare coins into it
+  (`credit.buyers_spend`), the richest first.
+- **The records** gain `lenders_land` (plots held), this month's
+  `lenders_land_taken` and `lenders_land_sold`, and `lenders_rent`
+  (rations their land brought them); the places, `lenders_land`. The
+  invariant: families' land, the lord's demesne and the lenders' land are
+  each place's land. The viewer maps the share of each place's land the
+  lenders hold, and charts their land, what they take and sell, and its
+  grain.
+- **Every run without them stays the same:** with `--set
+  finance.enabled=false`, the records and the whole chronicle are the
+  same byte for byte as the previous commit's on the seven settings of
+  section 18. (A single village has no towns, so no town lenders: its
+  runs are the same with finance on too.)
+- **A drought at a million** (seed 42, month 4, ten years; with the
+  drought / without):
+
+| Year | Land held, December | Taken | Sold on | Rations from it | Owed to them, December | Written off | Their coins, December |
+|---|---|---|---|---|---|---|---|
+| 2 | 13 / 1 | 15 / 1 | 2 / 0 | 42 / 2 | 11,692 / 1,758 | 833 / 80 | 87,280 / 96,511 |
+| 3 | 97 / 16 | 99 / 17 | 15 / 2 | 350 / 54 | 40,403 / 10,697 | 1,493 / 212 | 60,702 / 88,657 |
+| 4 | 266 / 70 | 238 / 68 | 69 / 14 | 1,349 / 326 | 41,521 / 12,564 | 2,943 / 473 | 59,283 / 86,225 |
+| 5 | 370 / 120 | 237 / 83 | 132 / 33 | 2,743 / 861 | 34,911 / 12,994 | 2,063 / 516 | 68,614 / 86,322 |
+| 7 | 331 / 140 | 107 / 48 | 131 / 52 | 2,181 / 962 | 22,133 / 9,879 | 1,010 / 411 | 86,109 / 92,003 |
+| 10 | 259 / 120 | 68 / 35 | 100 / 48 | 2,002 / 880 | 15,764 / 5,609 | 731 / 215 | 90,985 / 97,676 |
+
+  (they start with 97,000 coins; at a million there are 287,632 plots of
+  farmland)
+  - The lenders take land from the drought's second year, most in years
+    four and five (about 240 plots a year), and from year six sell more
+    than they take: at most 370 plots, about a tenth of a percent of the
+    region's farmland, in scattered villages.
+  - Taking land keeps them solvent. Over the ten years they write off
+    12,000 coins instead of 53,000, and end with 91,000 coins and 16,000
+    owed to them, against 43,000 and 73,000 when they could not take land.
+- **What it changes** (no town lenders / lenders who can't take land /
+  lenders who take it; a drought in month 4, ten years, at the end, with
+  the drought; four starts at 100,000 with four seeds, and a million):
+
+| Start | Landless at the end | Plots foreclosed | Lenders' land at the end (taken) | Written off by the lenders | Their coins at the end | Extra deaths per 1,000 |
+|---|---|---|---|---|---|---|
+| standard | 30.6% / 30.4% / 31.4% | 1,211 / 1,684 / 1,876 | 72 (190) | 5,949 / 1,857 | 3,875 / 8,229 | 11.5 / 13.4 / 12.1 |
+| short-of-coin | 36.2% / 36.8% / 38.7% | 1,652 / 2,852 / 2,992 | 37 (106) | 2,303 / 1,187 | 208 / 2,440 | 31.3 / 32.1 / 31.6 |
+| in-debt | 44.0% / 45.5% / 47.8% | 4,382 / 5,869 / 6,012 | 54 (159) | 4,414 / 1,454 | 552 / 4,004 | 37.6 / 38.1 / 37.4 |
+| lean-barns | 31.5% / 33.6% / 35.3% | 1,591 / 3,449 / 3,736 | 122 (276) | 6,546 / 2,599 | 148 / 2,815 | 68.9 / 69.0 / 70.6 |
+| a million | 29.6% / 29.5% / 30.3% | 8,309 / 9,356 / 10,390 | 259 (1,097) | 52,670 / 12,320 | 42,980 / 90,980 | 7.0 / 6.4 / 6.5 |
+
+  (the lenders start with about 9,000 coins at 100,000 and 97,000 at a
+  million)
+  - **Land passes to fewer hands:** after a drought, 1.0 to 2.3 points
+    more of the people are landless at the end (the most from debt and
+    lean barns), on top of the up to two points that section 18's dearer
+    credit already cost from hard starts. The extra land foreclosed is
+    about what the lenders took (from lean barns, 287 plots more
+    foreclosed, 276 taken by them): it is the last land of families the
+    neighbours' foreclosures had already left with little.
+  - **The lenders stay solvent:** from a hard start, lenders who could
+    not take land were nearly ruined by write-offs (148 to 552 coins left
+    of about 9,000); with land, they keep 2,400 to 4,000.
+  - **No lives saved or lost:** extra deaths stay within two per 1,000.
+- **Checks:** the invariants and coins every month in every test that
+  runs a region; the full sanity check fails only the century setting,
+  as before (the same five runs); the stress test flags four of 67
+  scenarios, all of them flagged before (the region of 20 villages no
+  longer is). The Python tests (312) pass.
+- **Checked by tests:** the towns' lenders take the land left for their
+  share of a bad debt, and share the rest of the loss by their claims;
+  their land brings them its share of the harvest, which the town's
+  dealers buy as far as their coins go; they sell their land to families
+  with coins to spare, at its price, the richest first, and to nobody
+  without; and after a drought they hold land and every plot is
+  accounted for (taken, less sold, is held). The earlier finance tests
+  hold.
+- **A fix in the viewer:** a share was given at least five points of
+  colour by moving the low end down, which for the lenders' land (under
+  a hundredth of any place's) put it below nothing and painted every
+  place dark. The low end now stops at nothing.
+

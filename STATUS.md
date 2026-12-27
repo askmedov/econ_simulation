@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-lenders` (Rust); the
+- **Latest work:** branch `claude/rust-lenders-land` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-lenders`), each
+  one per step (`claude/village-model` ... `claude/rust-lenders-land`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -138,6 +138,17 @@ validation runs.
   coins in two years and are left owed 73,000 by villagers. They save no
   lives; where coins are scarce, dear money costs families half as much
   land again to foreclosure.
+- **The towns' lenders take land for bad debts** (branch
+  `claude/rust-lenders-land`; PLAN.md, "Rust engine", section 19): their
+  share of a debt the neighbours' foreclosure leaves is settled with the
+  family's remaining land, which they hold as absentee landlords (a third
+  holder beside the families and the lord: its share of the harvest comes
+  to them as grain, sold to their town's dealers) and sell on to families
+  with coins to spare within about two years. After a drought at a
+  million they hold at most 370 plots (a tenth of a percent of the land)
+  and stay solvent (91,000 coins of their 97,000 after ten years, against
+  43,000 without land); from a hard start, one or two points more of the
+  people end landless.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size
@@ -328,7 +339,7 @@ that is booked in the outside purse) and that **people add up**
 The Rust engine (`cd rust`; the binary is `target/release/econ-sim`):
 
 ```bash
-cargo build --release && cargo test --release       # 183 tests
+cargo build --release && cargo test --release       # 186 tests
 econ-sim --event drought@4 --runs 20                # the standard region of a million, with minds (4 min)
 econ-sim --size 100k --event drought@4 --runs 100   # the region of 100,000 (2 min)
 python ../scripts/export_config.py --large          # once: the region of ten million (7 MB, not in git)

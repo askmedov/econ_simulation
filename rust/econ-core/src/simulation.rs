@@ -35,9 +35,10 @@ use crate::world::{create_world, World};
 /// worth the trades made, the cost of living (a grown-up's grain, firewood
 /// and salt for a month), people in families under 90% of their food, the
 /// price of a plot of land, families' wealth a head (see
-/// `metrics::family_wealth`), the yearly interest rate, and what its
-/// borrowers owe the town's lenders (see `finance`).
-pub const PLACE_SERIES: [&str; 17] = [
+/// `metrics::family_wealth`), the yearly interest rate, what its borrowers
+/// owe the town's lenders and the plots those lenders took there for debts
+/// (see `finance`).
+pub const PLACE_SERIES: [&str; 18] = [
     "population",
     "births",
     "deaths",
@@ -55,6 +56,7 @@ pub const PLACE_SERIES: [&str; 17] = [
     "wealth",
     "interest_rate",
     "owed_to_lenders",
+    "lenders_land",
 ];
 
 const MONTH_ABBR: [&str; 13] = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -514,7 +516,7 @@ impl Simulation {
             })
             .collect();
         let owners = livestock::owners_part(&animal_factor);
-        let (shares, to_lord, visitors) = farms::income_shares(
+        let (shares, to_lord, visitors, to_lenders) = farms::income_shares(
             &world.population,
             &world.households,
             &world.land,
@@ -524,14 +526,16 @@ impl Simulation {
             Some(&helping.households),
             &force,
             hands.as_ref().map(|h| h.visiting.as_slice()),
+            has_lenders.then_some(&world.lenders.land),
         );
-        let (harvest_share, rent, to_hands) = farms::share_harvest(
+        let (harvest_share, rent, to_hands, lenders_grain) = farms::share_harvest(
             &mut world.households,
             &mut farm_grain,
             &keep_for_tools,
             &shares,
             Some(&to_lord),
             hands.as_ref().map(|_| visitors.as_slice()),
+            has_lenders.then_some(to_lenders.as_slice()),
         );
         if let Some(hands) = &hands {
             // The hands carry their pay home: each town's, by what each family gave.
@@ -553,7 +557,10 @@ impl Simulation {
         let labour_grain: Vec<f64> = (0..n)
             .map(|v| {
                 let service = if world.lord.land[v] > 0.0 { config.lord.labour_service } else { 0.0 };
-                config.food.labor_share * (1.0 - owners[v]) * (1.0 - service) * (shared_out[v] + rent[v])
+                config.food.labor_share
+                    * (1.0 - owners[v])
+                    * (1.0 - service)
+                    * (shared_out[v] + rent[v] + lenders_grain[v])
             })
             .collect();
         // The lord's share goes to his barn; part of it is carted away to his hall.
@@ -579,6 +586,11 @@ impl Simulation {
             );
             for v in 0..n {
                 carted_away[v] += sold_in_town[v];
+            }
+            // and the town lenders' land's share, which they sell to the dealers too
+            if has_lenders {
+                world.lenders.into_barn(&lenders_grain);
+                world.lenders.sell_grain(&mut world.dealers_grain, &mut world.dealers_cash, &food_price, &promised);
             }
         }
 
@@ -716,6 +728,11 @@ impl Simulation {
         let short: Vec<f64> = (0..n_hh).map(|h| (food_cost[h] - world.households.money[h]).max(0.0)).collect();
         let spare: Vec<f64> = (0..n_hh).map(|h| world.households.money[h] - coin_target[h]).collect();
         let land_sales = credit::sell_land(&mut world.households, &short, &spare, &plot_price, config);
+        if has_lenders {
+            // the town lenders sell some of the land they took to families with coins to spare
+            let spare: Vec<f64> = (0..n_hh).map(|h| world.households.money[h] - coin_target[h]).collect();
+            world.lenders.sell_land(&mut world.households, &spare, &plot_price, config);
+        }
 
         // 5. Markets, most needed first. Businesses buy supplies and tools
         // with part of their cash, before paying wages.
@@ -1128,7 +1145,7 @@ impl Simulation {
             &plot_price,
             &animal_worth,
             config,
-            has_lenders.then_some(&world.lenders),
+            has_lenders.then_some(&mut world.lenders),
         );
         // Once a year, after harvest, the state collects its tax in coin (or
         // seizes grain from families without the coins).
@@ -1255,7 +1272,8 @@ impl Simulation {
         // by famine has land to spare, and marries and draws people).
         let prospects: Vec<f64> = (0..n)
             .map(|v| {
-                let lord_part = div_or(world.lord.land[v], world.land[v], 0.0);
+                // (the land the town lenders took yields to them, as the demesne to the lord)
+                let lord_part = div_or(world.lord.land[v] + world.lenders.land[v], world.land[v], 0.0);
                 let land_cover = div_or(
                     (normal_gross[v] - seed_needed[v] / 12.0) * (1.0 - (1.0 - config.food.labor_share) * lord_part),
                     need[v],
@@ -1364,7 +1382,7 @@ impl Simulation {
         // (a town is not judged by its farmland)
         let mut land_seen = world.geo.usual_land(&world.land);
         // (nor by its lord: its rents, tolls and dues count as an ordinary take)
-        let mut take_seen = to_lord.clone();
+        let mut take_seen: Vec<f64> = (0..n).map(|v| to_lord[v] + to_lenders[v]).collect();
         if has_towns {
             for v in (0..n).filter(|&v| is_town[v]) {
                 land_seen[v] = people[v] / config.environment.people_per_plot;
@@ -1689,10 +1707,14 @@ impl Simulation {
             lenders_repaid: world.lenders.flows.repaid,
             lenders_lost: world.lenders.flows.lost,
             lenders_spent: world.lenders.flows.spent,
+            lenders_land: sum(&world.lenders.land),
+            lenders_land_taken: world.lenders.flows.land_taken,
+            lenders_land_sold: world.lenders.flows.land_sold,
+            lenders_rent: world.lenders.flows.rent,
         };
         let staples_share: Vec<f64> =
             (0..n).map(|v| div_or(staples_bought_here[v], staples_needed_here[v], 1.0)).collect();
-        let series: [&[f64]; 17] = [
+        let series: [&[f64]; 18] = [
             &final_people,
             &born,
             &died,
@@ -1710,6 +1732,7 @@ impl Simulation {
             &wealth_here,
             &world.interest,
             &world.lenders.claims,
+            &world.lenders.land,
         ];
         for (k, values) in series.iter().enumerate() {
             self.places[k].push(values.to_vec());

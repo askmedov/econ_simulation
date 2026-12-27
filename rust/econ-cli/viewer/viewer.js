@@ -353,7 +353,9 @@
       const vals = sample((a, t, p) => shown(s, a, t, p), arms, month, series.show === "level" && hasVillages);
       let lo = percentile(vals, 0.02), hi = percentile(vals, 0.98);
       if (series.show === "count" || series.show === "rate") lo = 0;
-      if (series.show === "share") { lo = Math.min(lo, hi - 0.05); hi = Math.min(Math.max(hi, lo + 0.05), Math.max(1, hi)); }
+      // (a share gets at least five points of colour, but never below nothing:
+      // the land the town lenders hold is under a hundredth of any place's)
+      if (series.show === "share") { lo = Math.max(0, Math.min(lo, hi - 0.05)); if (!(hi > lo)) hi = lo + 0.005; }
       if (!(hi > lo)) hi = lo + (Math.abs(lo) || 1);
       const log = series.show === "level" && lo > 0 && hi / lo > 4;
       const table = ramp(worseHigh ? tokens.hot : tokens.seq);
@@ -1200,6 +1202,10 @@
       { key: "lenders_repaid", label: "Repaid to town lenders", unit: "coins a month", fmt: fmtInt },
       { key: "lenders_lost", label: "Lost by town lenders", unit: "written off or cancelled, a month", fmt: fmtInt },
       { key: "lenders_spent", label: "Spent by town lenders", unit: "in their towns, coins a month", fmt: fmtInt },
+      { key: "lenders_land", label: "Land of town lenders", unit: "plots taken for debts, held", fmt: fmtLevel },
+      { key: "lenders_land_taken", label: "Land taken by town lenders", unit: "plots a month", fmt: fmtLevel },
+      { key: "lenders_land_sold", label: "Land sold on by town lenders", unit: "plots a month, to families", fmt: fmtLevel },
+      { key: "lenders_rent", label: "Grain from town lenders' land", unit: "rations a month, their share of the harvest", fmt: fmtInt },
     ] },
     { group: "Towns, trades and beyond", items: [
       { key: "town_people", label: "People in the towns", fmt: fmtInt },
