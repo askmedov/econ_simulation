@@ -440,6 +440,38 @@ pub struct FinanceConfig {
     pub supply_response: f64,
 }
 
+/// Better ways of working: thought up, learned and spread (see
+/// `technology.rs`; Python's `TechnologyConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TechnologyConfig {
+    pub enabled: bool,
+    pub initial_level: f64,
+    pub invention_rate: f64,
+    pub step: f64,
+    pub harder_to_find: f64,
+    pub literate_weight: f64,
+    pub village_literacy: f64,
+    pub town_literacy: f64,
+    pub schooling: f64,
+    pub town_schooling: f64,
+    pub council_schooling: f64,
+    pub means_months: f64,
+    pub generation_months: f64,
+    pub childhood_months: f64,
+    pub disease_burden: f64,
+    pub health_response: f64,
+    pub healer_relief: f64,
+    pub ale_share: f64,
+    pub ale_dulling: f64,
+    pub openness: f64,
+    pub literate_openness: f64,
+    pub culture_months: f64,
+    pub diffusion: f64,
+    pub literate_births: f64,
+    pub outside_growth: f64,
+}
+
 /// What the chronicle tells (see `chronicle.rs`; Python's `ChronicleConfig`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -536,6 +568,7 @@ pub struct Config {
     pub chronicle: ChronicleConfig,
     pub crafts: CraftsConfig,
     pub finance: FinanceConfig,
+    pub technology: TechnologyConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

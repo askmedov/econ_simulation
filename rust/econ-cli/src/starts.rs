@@ -1,5 +1,5 @@
 //! `econ-sim starts`: the same region run from several starting points,
-//! each from the same seeds, side by side, for up to ten years; with
+//! each from the same seeds, side by side, for up to a century; with
 //! `--event`, what the event does from each of them.
 
 use std::path::Path;
@@ -12,10 +12,10 @@ use econ_core::starts::{self, Start};
 
 use crate::options::RunArgs;
 
-/// Starting points are compared over at most this many months: what a
-/// start leads to shows within ten years, and beyond that the luck of the
-/// years since matters more than where the region began.
-pub const MOST_MONTHS: i64 = 120;
+/// Starting points are compared over at most this many months, a century:
+/// what most starts lead to shows within ten years, but schooling, health
+/// and openness to new ways take generations to pay.
+pub const MOST_MONTHS: i64 = 1200;
 
 pub fn list() {
     let all = starts::starts();
@@ -41,6 +41,11 @@ struct Outcome {
     landless: f64, // share of people, at the end
     in_towns: f64, // share of people, at the end
     yearly: Vec<f64>,
+    technique_start: f64, // after the first month (1 = England around 1300)
+    technique: f64,       // at the end
+    reading: f64,         // share who read, at the end
+    output_first: f64,    // a head in the first year, at the start's prices
+    output_last: f64,     // a head in the last year, at the start's prices
     total_deaths: f64,
     highest_price: f64,
     total_left: f64,
@@ -64,6 +69,10 @@ fn outcome(runs: &[Run], people_start: f64) -> Outcome {
     };
     let last_year = |r: &[MonthRecord], v: &dyn Fn(&MonthRecord) -> f64| mean(r.iter().rev().take(12).map(v));
     let end = |r: &[MonthRecord]| r.last().expect("a month").clone();
+    // a year's output a head, at the start's prices
+    let a_head = |year: &[MonthRecord]| {
+        12.0 * mean(year.iter().map(|m| m.real_output)) / mean(year.iter().map(|m| m.population as f64)).max(1.0)
+    };
     let months = runs[0].records.len();
     Outcome {
         people_start,
@@ -83,6 +92,11 @@ fn outcome(runs: &[Run], people_start: f64) -> Outcome {
             .step_by(12)
             .map(|m| mean(runs.iter().map(|r| r.records[m - 1].population as f64)))
             .collect(),
+        technique_start: per_run(&|r| r[0].technique),
+        technique: per_run(&|r| end(r).technique),
+        reading: per_run(&|r| end(r).literacy),
+        output_first: per_run(&|r| a_head(&r[..12.min(r.len())])),
+        output_last: per_run(&|r| a_head(&r[r.len().saturating_sub(12)..])),
         total_deaths: per_run(&|r| r.iter().map(|m| m.deaths as f64).sum()),
         highest_price: per_run(&|r| r.iter().map(|m| m.food_price).fold(f64::NEG_INFINITY, f64::max)),
         total_left: per_run(&|r| r.iter().map(|m| m.emigrants as f64).sum()),
@@ -99,7 +113,7 @@ pub fn run(args: &RunArgs, only: &[String]) -> Result<(), String> {
     }
     let base = args.config()?;
     if base.months > MOST_MONTHS {
-        return Err(format!("starting points are compared over at most {MOST_MONTHS} months (10 years)"));
+        return Err(format!("starting points are compared over at most {MOST_MONTHS} months (a century)"));
     }
     if base.months < 12 {
         return Err("starting points are compared over a year at least (--months 12 or more)".into());
@@ -152,6 +166,7 @@ pub fn run(args: &RunArgs, only: &[String]) -> Result<(), String> {
     }
     print_where_they_lead(&chosen, &outcomes, runs);
     print_people_by_year(&chosen, &outcomes);
+    print_growth(&chosen, &outcomes);
     if arms == 2 {
         print_event(&chosen, &outcomes);
     }
@@ -240,18 +255,42 @@ fn print_where_they_lead(chosen: &[Start], outcomes: &[(Outcome, Option<Outcome>
 fn print_people_by_year(chosen: &[Start], outcomes: &[(Outcome, Option<Outcome>)]) {
     let w = name_width(chosen);
     let years = outcomes[0].0.yearly.len();
-    let mut header = format!("\nPeople at the end of each year:\n{:w$} {:>11}", "", "At start");
-    for y in 1..=years {
+    // (over more than ten years, every tenth of the run)
+    let every = years.div_ceil(10).max(1);
+    let shown: Vec<usize> = (1..=years).filter(|y| y % every == 0 || *y == years).collect();
+    let each = if every == 1 { "each year".to_string() } else { format!("every {every} years") };
+    let mut header = format!("\nPeople at the end of {each}:\n{:w$} {:>11}", "", "At start");
+    for y in &shown {
         header += &format!(" {:>11}", format!("Year {y}"));
     }
     println!("{header}");
     for (start, (o, _)) in chosen.iter().zip(outcomes) {
         let mut line = format!("{:w$} {:>11}", start.name, thousands(o.people_start.round() as i64));
-        for p in &o.yearly {
-            line += &format!(" {:>11}", thousands(p.round() as i64));
+        for y in &shown {
+            line += &format!(" {:>11}", thousands(o.yearly[y - 1].round() as i64));
         }
         println!("{line}");
     }
+}
+
+fn print_growth(chosen: &[Start], outcomes: &[(Outcome, Option<Outcome>)]) {
+    let w = name_width(chosen);
+    let years = outcomes[0].0.yearly.len().max(1) as f64;
+    let yearly = |first: f64, last: f64| format!("{:+.2}%", 100.0 * (last / first.max(1e-9)).powf(1.0 / years) - 100.0);
+    println!("\nHow far the trades came (technique: 1 = England around 1300; output a head at the start's prices):");
+    println!("{:w$} {:>15} {:>8} {:>8} {:>15} {:>8}", "", "Technique", "A year", "Reading", "Output a head", "A year");
+    for (start, (o, _)) in chosen.iter().zip(outcomes) {
+        println!(
+            "{:w$} {:>15} {:>8} {:>8} {:>15} {:>8}",
+            start.name,
+            format!("{:.2} -> {:.2}", o.technique_start, o.technique),
+            yearly(o.technique_start, o.technique),
+            percent(o.reading),
+            format!("{:.1} -> {:.1}", o.output_first, o.output_last),
+            yearly(o.output_first, o.output_last),
+        );
+    }
+    println!("(A year: how fast each grew, a year, from the first year to the last)");
 }
 
 fn print_event(chosen: &[Start], outcomes: &[(Outcome, Option<Outcome>)]) {
@@ -280,7 +319,8 @@ fn print_event(chosen: &[Start], outcomes: &[(Outcome, Option<Outcome>)]) {
 fn write_csv(path: &Path, chosen: &[Start], outcomes: &[(Outcome, Option<Outcome>)]) -> std::io::Result<()> {
     let mut text = String::from(
         "start,arm,people_start,people_end,deaths_per_1000,births_per_1000,left_per_1000,grain_price,pay_covers,\
-         worst_month,poorest_worst_month,hungry_months,debt_per_family,landless_share,town_share",
+         worst_month,poorest_worst_month,hungry_months,debt_per_family,landless_share,town_share,\
+         technique_start,technique_end,reading_end,output_a_head_first_year,output_a_head_last_year",
     );
     let years = outcomes[0].0.yearly.len();
     for y in 1..=years {
@@ -291,7 +331,7 @@ fn write_csv(path: &Path, chosen: &[Start], outcomes: &[(Outcome, Option<Outcome
         for (arm, o) in [("base", Some(a)), ("event", b.as_ref())] {
             let Some(o) = o else { continue };
             text += &format!(
-                "{},{arm},{},{},{:.3},{:.3},{:.3},{:.4},{:.4},{:.4},{:.4},{:.2},{:.4},{:.4},{:.4}",
+                "{},{arm},{},{},{:.3},{:.3},{:.3},{:.4},{:.4},{:.4},{:.4},{:.2},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.3},{:.3}",
                 start.name,
                 o.people_start,
                 o.people_end.round(),
@@ -305,7 +345,12 @@ fn write_csv(path: &Path, chosen: &[Start], outcomes: &[(Outcome, Option<Outcome
                 o.hungry_months,
                 o.debt,
                 o.landless,
-                o.in_towns
+                o.in_towns,
+                o.technique_start,
+                o.technique,
+                o.reading,
+                o.output_first,
+                o.output_last
             );
             for p in &o.yearly {
                 text += &format!(",{}", p.round());

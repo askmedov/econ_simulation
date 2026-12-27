@@ -17,6 +17,7 @@ use crate::minds::Minds;
 use crate::population::{Population, NO_JOB};
 use crate::rng::{cumulative, RandomStreams, Rng};
 use crate::rules;
+use crate::technology::{self, Knowledge};
 use crate::town::Town;
 use crate::towns;
 
@@ -79,6 +80,8 @@ pub struct World {
     pub lenders: Lenders,
     /// The yearly interest rate on debts in each place.
     pub interest: Vec<f64>,
+    /// What each place knows of its trades, and how readily it learns (see `technology`).
+    pub knowledge: Knowledge,
 }
 
 impl World {
@@ -210,8 +213,11 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
             }
         }
     }
+    // Every trade starts at the technique of its era.
+    let knowledge = Knowledge::start(n, nb, &geo.town, &technology::child_health(&population, n), config);
     let per_worker = economy::productivity(&population, &force, &tools, &workers, &land, config, Some(&animals), None)
-        .zip_map(&skill, |p, s| p * s);
+        .zip_map(&skill, |p, s| p * s)
+        .zip_map(&knowledge.technique, |p, t| p * t);
     let mut wage: Vec<f64> = (0..n).map(|r| config.money.food_price * per_worker.get(r, farming)).collect();
     let sizes: Vec<f64> = config.villages.iter().map(|v| v.population as f64).collect();
     let gets: Vec<f64> = geo.transport.iter().map(|t| (1.0 - t).clamp(MIN_PRICE_LEVEL, 1.0)).collect();
@@ -261,8 +267,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
     let lenders = Lenders::start(&mut households, &geo, config);
 
     let effort = economy::labor(&population, &force, config, None, false);
-    let made =
-        economy::capacity(&effort, &tools, &workers, &land, &Grid::new(n, nb, 1.0), config, Some(&animals), None);
+    let made = economy::capacity(&effort, &tools, &workers, &land, &knowledge.technique, config, Some(&animals), None);
     // Food in store as configured; other goods, the stock their trade aims to keep.
     let food_need = rules::by_location(&population, n, |i| need_rows[i]);
     let product_of = economy::product_of(config);
@@ -415,6 +420,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         supply,
         lenders,
         interest: vec![config.credit.interest; n],
+        knowledge,
     })
 }
 

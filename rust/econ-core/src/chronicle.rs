@@ -18,6 +18,7 @@ use serde::Serialize;
 use crate::config::{ChronicleConfig, Config, EffectValue, EventSpec};
 use crate::geography::{thousands, Geography};
 use crate::metrics::MonthRecord;
+use crate::technology::Invention;
 
 const MONTH_NAME: [&str; 13] = [
     "",
@@ -119,6 +120,8 @@ pub struct Month<'a> {
     /// Events that started: (the event, its place, forced on the run).
     pub started: &'a [(usize, usize, bool)],
     pub councils: &'a [usize],
+    /// Better ways of working found this month (see `technology`).
+    pub inventions: &'a [Invention],
 }
 
 /// Where a group of places lies in the region: "across the region", "in the
@@ -508,6 +511,27 @@ impl Chronicle {
             let rank = if n == 1 { 2 } else { 4 };
             self.note(r, rank, "council", what, people, if n > 1 { details } else { Vec::new() }, listed);
         }
+        // Better ways of working found.
+        if !m.inventions.is_empty() {
+            let trade = |i: &Invention| config.businesses[i.business].name.as_str();
+            let what = match m.inventions {
+                [one] if n == 1 => {
+                    format!("A better way of {} found: {:.0}% more a worker", trade(one), 100.0 * one.gain)
+                }
+                [one] => format!("A better way of {} found in {}", trade(one), names[one.place]),
+                many => format!("Better ways of working found in {}", plural(many.len(), "place", "places")),
+            };
+            let people: f64 = m.inventions.iter().map(|i| m.people[i.place]).sum();
+            let details = m
+                .inventions
+                .iter()
+                .map(|i| {
+                    let what = format!("{}, {:.0}% more a worker", trade(i), 100.0 * i.gain);
+                    (m.people[i.place], Detail { place: names[i.place].into(), what })
+                })
+                .collect();
+            self.note(r, 3, "invention", what, people, if n > 1 { details } else { Vec::new() }, listed);
+        }
         let emptied: Vec<usize> = (0..n).filter(|&v| self.lived_in[v] && m.people[v] <= 0.0).collect();
         if !emptied.is_empty() {
             let what = if n == 1 || emptied.len() == n {
@@ -603,8 +627,20 @@ pub fn year_line(records: &[MonthRecord], year: i64) -> String {
     let lowest = months.iter().map(|r| r.food_price).fold(f64::INFINITY, f64::min);
     let highest = months.iter().map(|r| r.food_price).fold(f64::NEG_INFINITY, f64::max);
     let worst = months.iter().map(|r| r.ration).fold(f64::INFINITY, f64::min);
+    // Better ways found, and how far the trades' technique moved since the
+    // year before (said only when it moved).
+    let found = sum(&|r| r.inventions);
+    let before = records.iter().rev().find(|r| r.year < year).map_or(first.technique, |r| r.technique);
+    let moved = last.technique / before - 1.0;
+    let mut progress = String::new();
+    if found > 0 {
+        progress += &format!("; {}", plural(found as usize, "better way found", "better ways found"));
+    }
+    if moved.abs() >= 0.0005 {
+        progress += &format!("; technique {:+.1}%", 100.0 * moved);
+    }
     format!(
-        "Year {year} ({} to {}): {} people to {} ({:+.1}%); {} born, {} died, {} left; grain {:.2} to {:.2}; worst month {:.0}% fed",
+        "Year {year} ({} to {}): {} people to {} ({:+.1}%); {} born, {} died, {} left; grain {:.2} to {:.2}; worst month {:.0}% fed{progress}",
         &MONTH_NAME[first.month as usize][..3],
         &MONTH_NAME[last.month as usize][..3],
         thousands(start_people),

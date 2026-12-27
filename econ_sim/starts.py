@@ -130,4 +130,81 @@ STARTS: tuple[Start, ...] = (
         "Only neighbours lend, at one rate: no moneylenders in the towns, and interest of 20% a year everywhere",
         set=(("finance.enabled", False),),
     ),
+    # Eras: the same region with the technique, literacy, health, drink and
+    # culture of a later England (rough figures), and its people.
+    Start(
+        "era-1500",
+        "England around 1500: after the plagues, fewer people; a fifth more output a worker, more who read",
+        set=(
+            ("technology.initial_level", 1.2),
+            ("technology.village_literacy", 0.06),
+            ("technology.town_literacy", 0.25),
+            ("technology.schooling", 0.04),
+            ("technology.openness", 0.3),
+            ("technology.ale_share", 0.75),
+            ("technology.disease_burden", 0.38),
+        ),
+        scale=(("villages.population", 0.6),),
+    ),
+    Start(
+        "era-1650",
+        "England around 1650: printing, schools and new science; half as much output again, a quarter who read",
+        set=(
+            ("technology.initial_level", 1.5),
+            ("technology.village_literacy", 0.25),
+            ("technology.town_literacy", 0.5),
+            ("technology.schooling", 0.15),
+            ("technology.openness", 0.55),
+            ("technology.ale_share", 0.6),
+            ("technology.disease_burden", 0.35),
+            ("technology.outside_growth", 0.004),
+        ),
+        scale=(("villages.population", 1.1),),
+    ),
+    Start(
+        "era-1750",
+        "England around 1750: new farming and the Enlightenment; nearly twice the output, half who read, tea for ale",
+        set=(
+            ("technology.initial_level", 1.9),
+            ("technology.village_literacy", 0.45),
+            ("technology.town_literacy", 0.65),
+            ("technology.schooling", 0.3),
+            ("technology.openness", 0.8),
+            ("technology.ale_share", 0.45),
+            ("technology.disease_burden", 0.3),
+            ("technology.outside_growth", 0.006),
+        ),
+        scale=(("villages.population", 1.3),),
+    ),
+    # One driver at a time, from 1300.
+    Start(
+        "schools-for-all",
+        "A school in every village: half the children learn to read",
+        set=(("technology.schooling", 0.5),),
+    ),
+    Start(
+        "clean-water",
+        "Clean wells and drains: fewer fevers, and water to drink instead of ale",
+        set=(("technology.ale_share", 0.2), ("technology.disease_burden", 0.2)),
+    ),
+    Start(
+        "open-minds",
+        "A culture that welcomes new ways and new knowledge",
+        set=(("technology.openness", 0.8),),
+    ),
+    Start(
+        "enlightened",
+        "All three: a school in every village, clean water instead of ale, and a culture open to new ways",
+        set=(
+            ("technology.schooling", 0.5),
+            ("technology.ale_share", 0.2),
+            ("technology.disease_burden", 0.2),
+            ("technology.openness", 0.8),
+        ),
+    ),
+    Start(
+        "fixed-technique",
+        "Nobody finds a better way: every trade works as in 1300",
+        set=(("technology.enabled", False),),
+    ),
 )

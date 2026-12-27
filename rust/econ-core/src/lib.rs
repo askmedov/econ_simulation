@@ -35,6 +35,7 @@ pub mod rules;
 pub mod scenarios;
 pub mod simulation;
 pub mod starts;
+pub mod technology;
 pub mod town;
 pub mod towns;
 pub mod work;

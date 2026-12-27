@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-lenders-land` (Rust); the
+- **Latest work:** branch `claude/rust-technology` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-lenders-land`), each
+  one per step (`claude/village-model` ... `claude/rust-technology`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -149,6 +149,26 @@ validation runs.
   and stay solvent (91,000 coins of their 97,000 after ten years, against
   43,000 without land); from a hard start, one or two points more of the
   people end landless.
+- **Better ways of working** (branch `claude/rust-technology`; PLAN.md,
+  "Rust engine", section 20; the user's direction: growth that depends on
+  education, health and culture, with 1300 as the worst case): each trade
+  in each place has a level of technique (1 = England around 1300) that
+  sets what a worker makes. Its workers find better ways by chance, more
+  often where more people read, where a healthy childhood, less disease
+  and less ale leave them sharp, and where the culture is open to new
+  ways; better ways spread through market areas and between towns, and
+  come in from a world beyond that improves slowly. Literacy follows
+  schooling over a generation, openness follows literacy, and families
+  who read have fewer children. On by default; `--set
+  technology.enabled=false` (or `--start fixed-technique`) gives the old
+  results, month for month. New starts: `era-1500`, `era-1650`,
+  `era-1750`, and the levers alone (`schools-for-all`, `clean-water`,
+  `open-minds`) or together (`enlightened`); `econ-sim view --versus
+  START` sets a run beside another start. As in 1300 technique grows
+  0.23% a year; with all three levers, 1.9%. The gains go into people:
+  a region that outgrows the world draws 6% a year from it and burns its
+  woods (no coal yet); closed to arrivals, the enlightened region nearly
+  triples its output a head in 50 years.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size
@@ -339,7 +359,7 @@ that is booked in the outside purse) and that **people add up**
 The Rust engine (`cd rust`; the binary is `target/release/econ-sim`):
 
 ```bash
-cargo build --release && cargo test --release       # 186 tests
+cargo build --release && cargo test --release       # 199 tests
 econ-sim --event drought@4 --runs 20                # the standard region of a million, with minds (4 min)
 econ-sim --size 100k --event drought@4 --runs 100   # the region of 100,000 (2 min)
 python ../scripts/export_config.py --large          # once: the region of ten million (7 MB, not in git)

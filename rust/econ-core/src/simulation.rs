@@ -23,6 +23,7 @@ use crate::metrics::{self, MonthRecord};
 use crate::migration;
 use crate::rng::RandomStreams;
 use crate::rules;
+use crate::technology;
 use crate::town;
 use crate::towns::{self, Carts};
 use crate::work;
@@ -38,7 +39,7 @@ use crate::world::{create_world, World};
 /// `metrics::family_wealth`), the yearly interest rate, what its borrowers
 /// owe the town's lenders and the plots those lenders took there for debts
 /// (see `finance`).
-pub const PLACE_SERIES: [&str; 18] = [
+pub const PLACE_SERIES: [&str; 20] = [
     "population",
     "births",
     "deaths",
@@ -57,6 +58,8 @@ pub const PLACE_SERIES: [&str; 18] = [
     "interest_rate",
     "owed_to_lenders",
     "lenders_land",
+    "technique",
+    "literacy",
 ];
 
 const MONTH_ABBR: [&str; 13] = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -71,6 +74,7 @@ pub struct Simulation {
     short_since: Vec<Option<i64>>,                      // place -> month rationing began
     pub places: Vec<Vec<Vec<f64>>>,                     // per series in PLACE_SERIES: month by month, per place
     at_risk: std::collections::VecDeque<rules::AtRisk>, // the last twelve months, for the life table
+    start_prices: Vec<f64>, // each product's price at the start, by people: output at them is real output
 }
 
 /// What the world beyond pays a unit of a craft at each place (0: it buys
@@ -100,6 +104,8 @@ impl Simulation {
         let mut streams = RandomStreams::new(config.seed);
         let world = create_world(&config, &mut streams)?;
         let n = config.villages.len();
+        let weights: Vec<f64> = rules::people_by_location(&world.population, n).iter().map(|p| p.max(1e-9)).collect();
+        let start_prices = (0..world.prices.cols).map(|p| average(&world.prices.column(p), &weights)).collect();
         Ok(Simulation {
             config: Arc::new(config),
             streams,
@@ -110,6 +116,7 @@ impl Simulation {
             short_since: vec![None; n],
             places: vec![Vec::new(); PLACE_SERIES.len()],
             at_risk: std::collections::VecDeque::new(),
+            start_prices,
         })
     }
 
@@ -327,14 +334,18 @@ impl Simulation {
         let animal_factor = livestock::farm_factor(&herd, &world.land, config);
         let farm_mult: Vec<f64> = (0..n).map(|v| animal_factor[v] * world.soil[v]).collect(); // plough animals, and how fertile the soil is
         let tool_factor = economy::tool_factor(&world.tools, &workers, config);
-        let farm_output: Vec<f64> = (0..n).map(|v| config.businesses[farm].output * tool_factor.get(v, farm)).collect();
+        let technique = &world.knowledge.technique;
+        let farm_output: Vec<f64> = (0..n)
+            .map(|v| config.businesses[farm].output * tool_factor.get(v, farm) * technique.get(v, farm))
+            .collect();
         let per_plot: Vec<f64> = (0..n).map(|v| 12.0 * farm_output[v] * farm_mult[v]).collect();
         let farmed = economy::land_in_use(&world.land, &workers.column(farm), config, &per_plot);
         let making = if has_towns {
             mods.production_mult.zip_map(&world.skill, |m, s| m * s)
         } else {
             mods.production_mult.clone()
-        }; // town craftsmen
+        } // town craftsmen
+        .zip_map(technique, |m, t| m * t); // and how well each trade knows its work
         let mut possible = economy::capacity(
             &effort,
             &world.tools,
@@ -390,6 +401,7 @@ impl Simulation {
         if has_towns {
             per_worker = per_worker.zip_map(&world.skill, |p, s| p * s);
         }
+        per_worker = per_worker.zip_map(&world.knowledge.technique, |p, t| p * t);
         let mut fair = economy::fair_prices(&world.wage_level, &per_worker, &world.prices, config);
         if has_towns {
             // A town's grain costs what it takes to bring it in from where it
@@ -410,13 +422,13 @@ impl Simulation {
         let need_rows = rules::food_need(&world.population, config);
         let need = rules::by_location(&world.population, n, |i| need_rows[i]);
         let full_strength = economy::labor(&world.population, &force, config, None, true);
-        let no_events = Grid::new(n, nb, 1.0);
+        // (a normal year: no events, at the trade's technique)
         let normal_gross = economy::capacity(
             &full_strength,
             &world.tools,
             &workers,
             &world.land,
-            &no_events,
+            &world.knowledge.technique,
             config,
             Some(&farm_mult),
             None,
@@ -1283,7 +1295,13 @@ impl Simulation {
             })
             .collect();
         let willing = rules::marriage_factor(&prospects, config);
-        let born = rules::births(&mut world.population, &mods.fertility_mult, config, self.streams.get("births"), n);
+        // (families who read have fewer children: see `technology`)
+        let fertility = if config.technology.enabled {
+            technology::fertility(&mods.fertility_mult, &world.knowledge.literacy, &config.technology)
+        } else {
+            mods.fertility_mult.clone()
+        };
+        let born = rules::births(&mut world.population, &fertility, config, self.streams.get("births"), n);
         rules::grow_older(&mut world.population);
         let people = rules::people_by_location(&world.population, n);
         let formed_now = council::check_formation(&mut world.council, &people, config);
@@ -1389,7 +1407,10 @@ impl Simulation {
                 take_seen[v] = config.migration.usual_take;
             }
         }
-        let place = migration::appeal(&prospects, &world.memory, &people, &land_seen, &take_seen, config);
+        // (a living here against one in the world beyond, as good as its technique)
+        let outside = world.knowledge.outside;
+        let prospects_seen: Vec<f64> = prospects.iter().map(|p| p / outside).collect();
+        let place = migration::appeal(&prospects_seen, &world.memory, &people, &land_seen, &take_seen, config);
         let mut moves = migration::move_people(
             &mut world.population,
             &mut world.households,
@@ -1499,6 +1520,40 @@ impl Simulation {
             }
         }
 
+        // 10. Better ways of working: literacy, children's health and
+        // openness move, a trade's workers may find a better way, and the
+        // ways known spread (see `technology`).
+        let care_now: Vec<f64> = (0..n)
+            .map(|v| {
+                let full = people[v] / 1000.0 * config.healthcare.healers_per_1000;
+                if config.healthcare.enabled {
+                    div_or(healers_at_work[v], full, 0.0).min(1.0)
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let found = if config.technology.enabled {
+            let coins_here = world.households.by_place(n, |h| world.households.money[h]);
+            let necessities = metrics::cost_of_living(&world.prices, config);
+            let means: Vec<f64> = (0..n)
+                .map(|v| div_or(coins_here[v], people[v] * necessities[v], config.technology.means_months))
+                .collect();
+            let fed: Vec<f64> = (0..n).map(|v| 1.0 - div_or(underfed_here[v], people[v], 0.0)).collect();
+            let month = technology::Month {
+                workers: &workers,
+                child_health: &technology::child_health(&world.population, n),
+                is_town: &is_town,
+                council: &world.council.formed,
+                means: &means,
+                fed: &fed,
+                care: &care_now,
+            };
+            technology::advance(&mut world.knowledge, &month, &world.geo, config, self.streams.get("technology"))
+        } else {
+            Vec::new()
+        };
+
         // 11. Record the month.
         let pop = &world.population;
         let (children, working, elderly) = metrics::age_groups(pop, config);
@@ -1519,7 +1574,10 @@ impl Simulation {
         let output_here: Vec<f64> =
             (0..n).map(|v| (0..nb).map(|b| made.get(v, b) * world.prices.get(v, product_of[b])).sum()).collect();
         let living_here = metrics::cost_of_living(&world.prices, config);
-        let living = average(&living_here, &final_people.iter().map(|p| p.max(1e-9)).collect::<Vec<_>>());
+        let people_weights: Vec<f64> = final_people.iter().map(|p| p.max(1e-9)).collect();
+        let living = average(&living_here, &people_weights);
+        let technique_here = world.knowledge.level(&workers);
+        let sharpness_here = world.knowledge.sharpness(&care_now, config);
         let wage_now = if workers_total > 0.0 { earned.sum() / workers_total } else { 0.0 };
         let net_worth = metrics::family_wealth(world, &plot_price, config);
         let wealth_here = {
@@ -1690,6 +1748,9 @@ impl Simulation {
             accidents: hits.iter().map(|(_, k)| *k as i64).sum(),
             events: String::new(),
             output: sum(&output_here),
+            real_output: (0..n)
+                .map(|v| (0..nb).map(|b| made.get(v, b) * self.start_prices[product_of[b]]).sum::<f64>())
+                .sum(),
             cost_of_living: living,
             real_wage: div_or(wage_now, living, 0.0),
             coins_held: world.village_money(),
@@ -1711,10 +1772,20 @@ impl Simulation {
             lenders_land_taken: world.lenders.flows.land_taken,
             lenders_land_sold: world.lenders.flows.land_sold,
             lenders_rent: world.lenders.flows.rent,
+            technique: div_or(workers.zip_map(&world.knowledge.technique, |w, t| w * t).sum(), workers_total, 1.0),
+            farm_technique: {
+                let (level, farmers) = (world.knowledge.technique.column(farm), workers.column(farm));
+                let made_with: f64 = level.iter().zip(&farmers).map(|(t, w)| t * w).sum();
+                div_or(made_with, sum(&farmers), mean(&level))
+            },
+            literacy: average(&world.knowledge.literacy, &people_weights),
+            sharpness: average(&sharpness_here, &people_weights),
+            openness: average(&world.knowledge.openness, &people_weights),
+            inventions: found.len() as i64,
         };
         let staples_share: Vec<f64> =
             (0..n).map(|v| div_or(staples_bought_here[v], staples_needed_here[v], 1.0)).collect();
-        let series: [&[f64]; 18] = [
+        let series: [&[f64]; 20] = [
             &final_people,
             &born,
             &died,
@@ -1733,6 +1804,8 @@ impl Simulation {
             &world.interest,
             &world.lenders.claims,
             &world.lenders.land,
+            &technique_here,
+            &world.knowledge.literacy,
         ];
         for (k, values) in series.iter().enumerate() {
             self.places[k].push(values.to_vec());
@@ -1761,6 +1834,7 @@ impl Simulation {
             left: &moves.left,
             started: &started_now,
             councils: &councils,
+            inventions: &found,
         };
         self.chronicle.month(&month, config, &self.world.geo);
         self.records.push(record.clone());

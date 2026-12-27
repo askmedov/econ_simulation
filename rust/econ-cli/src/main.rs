@@ -78,6 +78,10 @@ enum Command {
         /// every village (always done above 5,000 places)
         #[arg(long)]
         by_town: bool,
+        /// Beside the run, the same seed from this starting point (econ-sim
+        /// starts --list), instead of with forced events
+        #[arg(long, value_name = "START")]
+        versus: Option<String>,
         #[command(flatten)]
         run: RunArgs,
     },
@@ -211,9 +215,9 @@ fn main() {
             threads(args.workers);
             args.config().and_then(|config| dump::logs(&config, &args.forced()?, args.runs, args.log_level, flat))
         }
-        Some(Command::View { page, title, by_town, run }) => {
+        Some(Command::View { page, title, by_town, versus, run }) => {
             threads(run.workers);
-            view::run(&run, page.as_deref(), title.as_deref(), by_town)
+            view::run(&run, page.as_deref(), title.as_deref(), by_town, versus.as_deref())
         }
         Some(Command::Bench { config: Some(path), months, .. }) => {
             econ_core::Config::from_file(&path).map_err(|e| e.to_string()).and_then(|c| bench::run_config(c, months))

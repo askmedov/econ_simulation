@@ -3252,3 +3252,192 @@ finance off the engine gives month for month the same results as before.
   a hundredth of any place's) put it below nothing and painted every
   place dark. The low end now stops at nothing.
 
+
+### 20. Better ways of working: technique that grows with schooling, health and culture (built)
+
+The user asked for the people to improve their means of production, so
+that output grows from a historic starting point: by chance, small
+improvements in one trade or another, found more often where people are
+educated and healthy (a child's health shaping how its mind grows), and
+where the culture welcomes new ways. Their view of 1300: growth was slow
+because the culture distrusted learning, health was bad, people drank
+ale because it was safer than water and so thought less clearly, and
+few could read. So 1300 is not the baseline to keep but the worst case,
+one that held growth back for centuries, with later eras as other
+starting points. Rust only, `TechnologyConfig` (25 settings), on by
+default; with `technology.enabled=false` (or `--start fixed-technique`)
+the engine gives month for month the same results as the previous
+commit.
+
+- **Technique:** each trade in each place works at a level of technique,
+  1 being England around 1300. What a worker makes, and so what its
+  goods fairly cost, follows it; so does the farmland a family can work
+  and the harvest it expects.
+- **Finding better ways:** each month, the workers of each trade in each
+  place may find a better way. The chance is `invention_rate` (0.02) per
+  1,000 workers, times how readily they learn (below), and the gain is
+  `step` (3%) times half to one and a half, divided by the trade's level
+  (`harder_to_find`: the easy ideas are found first). One draw each from
+  a new random stream, `technology`, so no other stream moves.
+- **How readily people learn** is the product of three things:
+  - *reading:* a worker who reads finds and takes up new ways four times
+    as readily as one who can't (`literate_weight`). Literacy starts at
+    3% in villages and 15% in towns, and moves over a generation (25
+    years) toward the share of children taught: `schooling` (3%), five
+    times that in a town, twice where a council keeps a schoolmaster,
+    more where families hold more coins than four months of necessities
+    a head (up to twice) and less where they go hungry;
+  - *sharpness:* the health of the young, averaged over a childhood (ten
+    years), less a `disease_burden` (0.4) of fevers, worms and foul water
+    that the council's healers lift by up to a quarter; times what the
+    ale leaves of their wits (80% of what is drunk is ale, `ale_share`,
+    dulling by up to 40%). As in 1300 people are 43% sharp;
+  - *openness* to new ways (0.2 in 1300), which grows toward 1 as more
+    people read, over 50 years.
+
+  As in 1300 these multiply to about a fortieth of full strength; with
+  schools, clean water and an open culture together, to two-fifths.
+- **Fewer children:** a family who reads has three-quarters of the
+  children (`literate_births`), so that more output need not all go to
+  feeding more people.
+- **Spreading:** each month a place moves toward the best way known in
+  its market area, a town also toward its neighbouring towns', by half
+  of how readily its people learn (`diffusion`). The world beyond starts
+  at the region's level and improves by 0.2% a year (`outside_growth`,
+  faster in later eras); its ways come in through the towns that trade
+  beyond the region, and to a village with no towns, through a town
+  outside. People deciding whether to come or go weigh a living here
+  against one there, so only a region that outgrows the world draws
+  them in.
+- **Starting points** (`econ-sim starts`, now up to a century): `era-1500`
+  (technique 1.2, 6% reading in the villages and a quarter in the
+  towns, fewer people after the plagues), `era-1650` (1.5, a quarter
+  and a half, printing and new science, the world beyond improving 0.4%
+  a year), `era-1750` (1.9, 45% and 65%, tea for ale, 0.6% a year); and the levers alone from 1300:
+  `schools-for-all` (half the children taught), `clean-water` (water
+  instead of ale, half the disease), `open-minds` (openness 0.8), all
+  three as `enlightened`; and `fixed-technique`.
+- **The records** gain `real_output` (what was made, at the start's
+  prices), `technique` (weighted by workers), `farm_technique`,
+  `literacy`, `sharpness`, `openness` (by people) and `inventions`; the
+  places, `technique` and `literacy`. Invariants: technique finite and
+  above nothing, the shares between nothing and one. The chronicle gives
+  each better way found (rank 3, "A better way of weaving found in Town
+  5", "1% more a worker") and the year's line counts them and the change
+  in technique.
+- **The viewer** maps technique and reading, gives them in the glance,
+  and charts them in a new group, "Growth and knowledge" (technique, of
+  farming, output a head at the start's prices, better ways found,
+  reading, sharpness, openness). `econ-sim view --versus START` sets the
+  run beside the same seed from another start, in place of an event:
+  for instance 1300 beside `enlightened`.
+- **Every run without it stays the same:** with `--set
+  technology.enabled=false`, the records (all 149 earlier columns; the 7
+  new ones come after) and the whole chronicle are the same byte for
+  byte as the previous commit's on the seven settings of section 18.
+  The Python model has no technique, so `scripts/parity.py` turns it off.
+- **How fast technique grows** (100,000 people, seed 42, 60 years):
+
+| Start | Technique, year 1 / 30 / 60 | A year | Reading, year 60 | Sharpness | Openness | People, year 1 / 50 | Output a head, year 1 / 50 | Woods left |
+|---|---|---|---|---|---|---|---|---|
+| fixed-technique | 1.00 / 1.00 / 1.00 | 0.00% | 4% | 41% | 0.20 | 100,376 / 124,759 | 15.9 / 18.3 | 75% |
+| as in 1300 (standard) | 1.00 / 1.06 / 1.15 | 0.23% | 9% | 43% | 0.25 | 100,352 / 155,452 | 15.9 / 18.9 | 62% |
+| clean-water | 1.00 / 1.11 / 1.27 | 0.40% | 9% | 72% | 0.25 | 100,352 / 188,224 | 15.9 / 18.4 | 46% |
+| schools-for-all | 1.00 / 1.11 / 1.49 | 0.67% | 64% | 44% | 0.49 | 100,351 / 218,233 | 15.9 / 19.6 | 30% |
+| open-minds | 1.00 / 1.20 / 1.53 | 0.71% | 9% | 43% | 0.81 | 100,352 / 233,144 | 15.9 / 17.8 | 20% |
+| enlightened | 1.00 / 1.64 / 3.15 | 1.93% | 49% | 73% | 0.87 | 100,351 / 413,106 | 15.9 / 25.3 | 1% |
+| era-1500 | 1.20 / 1.33 / 1.49 | 0.36% | 11% | 44% | 0.37 | 61,293 / 152,248 | 21.9 / 18.7 | 15% |
+| era-1650 | 1.50 / 1.94 / 2.50 | 0.85% | 29% | 51% | 0.67 | 110,763 / 281,188 | 22.8 / 24.1 | 12% |
+| era-1750 | 1.90 / 2.97 / 4.34 | 1.39% | 49% | 58% | 0.89 | 130,570 / 483,749 | 27.2 / 39.2 | 2% |
+
+  (output a head: what was made in a year, at the start's prices, over
+  the people)
+  - As in 1300, technique grows a fifth of a percent a year, with a
+    better way found about every two years in the whole region: at that
+    pace output a worker takes three centuries to double. Each lever
+    alone grows it two to three times as fast (clean water, under
+    twice); all three together, eight times (1.9% a year, technique
+    tripled in 60 years), because they multiply and because growth
+    feeds itself: cheaper goods leave families coins for school.
+  - Aimed at output a worker growing a tenth to a fifth of a percent a
+    year in medieval England. The 1750 start grows 1.4% a year, faster
+    than England did before 1800: that era's levers are generous.
+- **Where the gains go:** into people, unless the world cannot move in.
+  In every run births and deaths about cancel (as before this step), and
+  the region grows by those who come. A region that outgrows the world
+  draws them at the most the migration rules allow, about 6% a year.
+  Closing it (no arrivals or settlers from beyond; 60 years, seed 42):
+
+| | People, year 50 | Technique, year 60 | Output a head, year 1 / 30 / 50 | Real wage, year 30 / 50 | Woods left |
+|---|---|---|---|---|---|
+| as in 1300 | 155,452 | 1.15 | 15.9 / 19.2 / 18.9 | 4.13 / 1.77 | 62% |
+| as in 1300, closed | 76,249 | 1.13 | 15.9 / 19.6 / 23.7 | 8.96 / 7.26 | 95% |
+| enlightened | 413,105 | 3.15 | 15.9 / 24.8 / 25.3 | 5.13 / 0.65 | 1% |
+| enlightened, closed | 79,979 | 2.40 | 15.9 / 29.6 / 45.0 | 14.31 / 6.45 | 84% |
+
+  - Closed, the enlightened region nearly triples its output a head in
+    50 years, and its real wage in year 30 is half as much again as
+    1300's closed. Open, 664,000 people come and 184,000 leave in 60
+    years, nearly all its growth, and the gains go into six times the
+    people.
+  - **The woods run out:** better ways let each woodcutter cut more, but
+    trees grow back no faster, so an open, growing region burns its
+    woods (1% left after 60 years from `enlightened`, 2% from
+    `era-1750`): fuel, and with it iron and tools, grow dear, and the
+    real wage falls below 1300's. England met this with coal, which the
+    model does not have yet.
+- **Long-run problems this step did not cause** (all there with technique
+  fixed): salt's price rises about forty-fold over 60 years; seed 42
+  has a crisis around year 60 (with technique fixed, 84,000 underfed on
+  average that year); and the region's own births do not replace its deaths.
+- **A lone village fell behind the world:** the century test of a single
+  village (no towns) found one emptied. It could not learn the world's
+  ways, while its people weighed it against a world improving a fifth of
+  a percent a year; its young left, and in 40 century runs of 1,000
+  people three ended under 300 (two emptied; none with technique fixed).
+  Now a village with no towns learns from the world as through a town
+  outside: none of 40 ends under 300 (1,066 on average, against 858 with
+  technique fixed) and technique ends at 1.21.
+- **The page:** "Growth From 1300" (100,000 people, 50 years, seed 42, as
+  in 1300 beside enlightened; 8.1 MB). In year 50 technique is 1.12
+  against 2.68, reading 9% against 58%, and there are 159,752 people
+  against 423,556; the map shows better ways spreading unevenly out
+  from the places that found them.
+- **Checks:** the invariants and coins every month in every test that
+  runs a region; the full sanity check fails only the century setting,
+  as before (in fewer runs); the stress test flags five of 67 scenarios,
+  four of them flagged before. The new one is the region of 20 villages,
+  where after 40 years a day's wage buys 2.74 rations, over the test's
+  2.5: wages buying more is the growth itself. The Python tests (312)
+  and the Rust tests (199) pass.
+- **Checked by tests:** with technology off every trade keeps its
+  technique and nobody learns; where more people read, workers find
+  better ways more often; a childhood's health, less disease and the ale
+  drunk set how sharp the grown are; towns, councils and families with
+  coins to spare school more children, and hunger fewer; literacy moves
+  toward the share taught over a generation and openness follows it; a
+  village takes up the best way its market area knows and a town its
+  neighbours'; the world's better ways come in through the border towns
+  and to a lone village; the further a trade has come, the less a better
+  way adds; families who read have fewer children; from 1300 technique
+  grows slowly and every person and coin is accounted for; schools, clean
+  water and open minds grow technique far faster than 1300; a later era
+  starts with its technique and its goods cost less against the wage;
+  starting points are compared over a century at most; the viewer sets a
+  run beside the same seed from another start.
+- **Two fixes in the viewer:** over a long run the years under each chart
+  ran together; they are now spaced to fit (every year, every other, or
+  Y1 and every fifth or tenth). And a map whose values span very little
+  (technique early in a run, 1.000 to 1.005) wrote both ends of its key
+  as 1.00; it now gets the digits that tell them apart.
+- **The drought pages, remade:** fewer of the region's people read after
+  a drought (at a million, in its second summer, 3.7% against 4.8%
+  without it), mostly because the towns, where more read, empty into the
+  villages (at 100,000 the towns' 12,500 people fall to 5,600), and
+  because the hungry teach fewer children. Literacy belongs to a place,
+  not a person: a townsman who moves to a village counts as the village
+  reads.
+- **Next, if wanted:** coal (or another fuel) taken up with technique as
+  the woods run out; arrivals limited by the world's people and the
+  distance they come, so that a growing region keeps more of its gains;
+  and salt's price, which drifts up over decades.

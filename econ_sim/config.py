@@ -951,6 +951,90 @@ class FinanceConfig:
 
 
 @dataclass(frozen=True)
+class TechnologyConfig:
+    """Better ways of working: thought up, taken up and spread. (Rust only.)
+
+    Each trade in each place works at a level of technique, 1 being England
+    around 1300 (`initial_level` at the start); what its workers make, and
+    so what its goods fairly cost, follows it. Each month the workers of a
+    trade may find a better way, raising their place's level by `step`
+    (half to one and a half times), less the further the trade has come
+    (over its level to the power `harder_to_find`: the easy ideas are found
+    first). The chance is `invention_rate` per 1,000 workers at full
+    strength, and how near full strength they are is how readily they
+    learn:
+
+    - reading: a worker who can read thinks up and takes up new ways
+      `literate_weight` times as readily as one who can't. Literacy starts at
+      `village_literacy` (`town_literacy` in towns) and moves, over a
+      generation (`generation_months`), toward the share of children taught
+      to read: `schooling`, `town_schooling` times that in a town (its
+      grammar school), `council_schooling` times where a council keeps a
+      schoolmaster, more where families hold more coins than `means_months`
+      of necessities a head (up to twice, as the square root) and less
+      where they go hungry (children work instead);
+    - health: a child's mind grows with its body. The health of the young,
+      averaged over a childhood (`childhood_months`), less the
+      `disease_burden` of fevers, worms and foul water, makes the grown
+      sharp or dull (to the power `health_response`); the council's healers,
+      at their full number, lift a `healer_relief` share of the burden;
+    - drink: where the water is unsafe people drink ale instead, and
+      `ale_share` of what they drink dulls them by up to `ale_dulling`;
+    - culture: `openness` to new ways and new knowledge (England around
+      1300 distrusted them), which grows as more people read, toward
+      `literate_openness` times the share who read of the way to 1, over
+      `culture_months`.
+
+    A family who reads has `literate_births` times the children (they marry
+    later, space their children and put more into each), so that more
+    output need not all go to feeding more people.
+
+    Better ways spread: each month a place moves toward the best way its
+    market area knows, a town toward its neighbouring towns', by
+    `diffusion` times how readily its people learn. The world beyond starts
+    at the region's technique and improves by `outside_growth` a year; its
+    ways come in through the towns that trade beyond the region (and to a
+    village alone, through a town outside). People judge a living here
+    against one there, so only a region that outgrows the world draws them
+    in. 1300's schooling, health, drink and culture hold growth to about a
+    fifth of a percent a year; better ones let it run many times faster,
+    and growth feeds itself as cheaper goods leave families coins for
+    school.
+
+    Off, every trade keeps the technique it starts with."""
+
+    enabled: bool = True
+    initial_level: float = 1.0
+    invention_rate: float = 0.02
+    step: float = 0.03
+    harder_to_find: float = 1.0
+    literate_weight: float = 4.0
+    # Perhaps a twentieth of the English could read around 1300, more in the
+    # towns and among clergy and merchants.
+    village_literacy: float = 0.03
+    town_literacy: float = 0.15
+    schooling: float = 0.03
+    town_schooling: float = 5.0
+    council_schooling: float = 2.0
+    # (families held about four months of necessities a head in 1300)
+    means_months: float = 4.0
+    generation_months: float = 300.0
+    childhood_months: float = 120.0
+    disease_burden: float = 0.4
+    health_response: float = 1.0
+    healer_relief: float = 0.25
+    ale_share: float = 0.8
+    ale_dulling: float = 0.4
+    openness: float = 0.2
+    literate_openness: float = 1.0
+    culture_months: float = 600.0
+    diffusion: float = 0.5
+    literate_births: float = 0.75
+    # (about the pace of 1300: the world beyond is no better schooled)
+    outside_growth: float = 0.002
+
+
+@dataclass(frozen=True)
 class ChronicleConfig:
     """What the chronicle, the run's log ranked by importance, tells. (Rust only.)
 
@@ -1277,6 +1361,7 @@ class Config:
     chronicle: ChronicleConfig = field(default_factory=ChronicleConfig)
     crafts: CraftsConfig = field(default_factory=CraftsConfig)
     finance: FinanceConfig = field(default_factory=FinanceConfig)
+    technology: TechnologyConfig = field(default_factory=TechnologyConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

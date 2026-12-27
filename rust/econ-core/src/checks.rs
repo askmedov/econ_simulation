@@ -78,6 +78,15 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
     if world.soil.iter().any(|s| !(s.is_finite() && *s > 0.0)) || world.sown.iter().any(|s| *s < 0.0) {
         broken.push("soil or sowing out of range".into());
     }
+    // What places know: a technique above nothing; shares between 0 and 1.
+    let k = &world.knowledge;
+    if k.technique.data.iter().any(|t| !(t.is_finite() && *t > 0.0)) {
+        broken.push("technique out of range".into());
+    }
+    let share = |v: &[f64]| v.iter().all(|x| (0.0..=1.0).contains(x));
+    if !(share(&k.literacy) && share(&k.childhood) && share(&k.openness)) {
+        broken.push("literacy, childhood health or openness out of range".into());
+    }
     // People: whole, of a real age, in a household of their own place.
     if !pop.is_empty() {
         if pop.count.iter().any(|&c| c < 1) || pop.age_months.iter().any(|&a| a < 0) {

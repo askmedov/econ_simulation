@@ -92,8 +92,16 @@ fn a_famine_names_its_places_worst_first_and_counts_the_rest() {
         ration[v] = r;
     }
     let r = record(1);
-    let month =
-        Month { record: &r, people: &people, deaths: &none, ration: &ration, left: &none, started: &[], councils: &[] };
+    let month = Month {
+        record: &r,
+        people: &people,
+        deaths: &none,
+        ration: &ration,
+        left: &none,
+        started: &[],
+        councils: &[],
+        inventions: &[],
+    };
     let mut chronicle = Chronicle::new(n);
     chronicle.month(&month, &c, &geo);
     let famine = chronicle.entries.iter().find(|e| e.kind == "famine").expect("a famine");
@@ -132,6 +140,7 @@ fn deaths_within_what_chance_brings_are_no_surge() {
             left: &none,
             started: &[],
             councils: &[],
+            inventions: &[],
         };
         chronicle.month(&month, &c, &geo);
     }

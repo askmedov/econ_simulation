@@ -343,6 +343,21 @@ pub struct MonthRecord {
     pub lenders_land_sold: f64,
     /// Rations their land's share of the harvest brought them this month.
     pub lenders_rent: f64,
+    /// What the trades made this month at the start's prices (the region's
+    /// average, by people): output that only more goods, not dearer ones, raise.
+    pub real_output: f64,
+    /// Technique of the region's trades, weighted by their workers (1 = England around 1300).
+    pub technique: f64,
+    /// Technique of its farming, weighted by the farmers.
+    pub farm_technique: f64,
+    /// Share of the people who can read (of the grown, as each place's literacy).
+    pub literacy: f64,
+    /// How sharp a childhood's health, disease and drink leave the grown (0-1).
+    pub sharpness: f64,
+    /// Openness to new ways (0-1).
+    pub openness: f64,
+    /// Better ways found this month.
+    pub inventions: i64,
 }
 
 /// Coins a month for a grown-up's necessities at each place's prices: a
@@ -581,6 +596,13 @@ impl MonthRecord {
         f("lenders_land_taken", Cell::Float(self.lenders_land_taken));
         f("lenders_land_sold", Cell::Float(self.lenders_land_sold));
         f("lenders_rent", Cell::Float(self.lenders_rent));
+        f("real_output", Cell::Float(self.real_output));
+        f("technique", Cell::Float(self.technique));
+        f("farm_technique", Cell::Float(self.farm_technique));
+        f("literacy", Cell::Float(self.literacy));
+        f("sharpness", Cell::Float(self.sharpness));
+        f("openness", Cell::Float(self.openness));
+        f("inventions", Cell::Int(self.inventions));
     }
 
     /// The record as one flat row of (name, value).

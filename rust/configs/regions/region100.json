@@ -2839,6 +2839,33 @@
   "rate_months": 6.0,
   "supply_response": 0.5
  },
+ "technology": {
+  "enabled": true,
+  "initial_level": 1.0,
+  "invention_rate": 0.02,
+  "step": 0.03,
+  "harder_to_find": 1.0,
+  "literate_weight": 4.0,
+  "village_literacy": 0.03,
+  "town_literacy": 0.15,
+  "schooling": 0.03,
+  "town_schooling": 5.0,
+  "council_schooling": 2.0,
+  "means_months": 4.0,
+  "generation_months": 300.0,
+  "childhood_months": 120.0,
+  "disease_burden": 0.4,
+  "health_response": 1.0,
+  "healer_relief": 0.25,
+  "ale_share": 0.8,
+  "ale_dulling": 0.4,
+  "openness": 0.2,
+  "literate_openness": 1.0,
+  "culture_months": 600.0,
+  "diffusion": 0.5,
+  "literate_births": 0.75,
+  "outside_growth": 0.002
+ },
  "products": [
   {
    "name": "food",

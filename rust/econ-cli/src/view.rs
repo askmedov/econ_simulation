@@ -479,6 +479,32 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "high",
         ),
     ]);
+    if config.technology.enabled {
+        out.extend([
+            measure(
+                "technique",
+                "Technique",
+                "Knowledge",
+                "1 = England around 1300",
+                "How well the trades here know their work, weighted by their workers: what a worker makes, and so what goods fairly cost, follows it. A better way found here raises it; the place takes up the best its market area knows, faster the more readily its people learn.",
+                Kept::Scaled(1000.0),
+                Weight::People,
+                Show::Level,
+                "low",
+            ),
+            measure(
+                "literacy",
+                "Reading",
+                "Knowledge",
+                "of the grown",
+                "The share of the grown here who can read. It moves, over a generation, toward the share of children taught: more in towns, where a council keeps a schoolmaster and where families have coins to spare; fewer where they go hungry.",
+                Kept::Scaled(1000.0),
+                Weight::People,
+                Show::Share,
+                "low",
+            ),
+        ]);
+    }
     if config.products.iter().any(|p| p.use_ == "staple") {
         out.push(measure(
             "staples_bought",
@@ -970,6 +996,7 @@ pub fn page_data(
     arms: &[Watched],
     shown: &Shown,
     about: Value,
+    compared: Option<&Compared>,
 ) -> Result<Value, String> {
     let with_crafts = econ_core::crafts::with_crafts(config);
     let measures = measures(&with_crafts);
@@ -1020,17 +1047,23 @@ pub fn page_data(
         .collect();
     let events: Vec<Value> =
         forced.iter().map(|e| json!({"event": e.event, "month": e.month, "label": report::forced_label(e)})).collect();
-    let arm_labels: Vec<Value> = if arms.len() > 1 {
-        let what = forced_names(forced);
-        vec![
-            json!({"key": "without", "label": format!("Without {what}")}),
-            json!({"key": "with", "label": format!("With {what}")}),
-        ]
-    } else {
-        vec![json!({"key": "run", "label": "The run"})]
+    let arm_labels: Vec<Value> = match compared {
+        Some(c) => vec![
+            json!({"key": "without", "label": c.first, "short": c.first}),
+            json!({"key": "with", "label": c.second, "short": c.second}),
+        ],
+        None if arms.len() > 1 => {
+            let what = forced_names(forced);
+            vec![
+                json!({"key": "without", "label": format!("Without {what}"), "short": "Without"}),
+                json!({"key": "with", "label": format!("With {what}"), "short": "With"}),
+            ]
+        }
+        None => vec![json!({"key": "run", "label": "The run", "short": "The run"})],
     };
     Ok(json!({
         "about": about,
+        "versus": compared.is_some(),
         "months": months,
         "start_month": config.start_month,
         "arms": arm_labels,
@@ -1090,6 +1123,34 @@ fn forced_names(forced: &[ScheduledEvent]) -> String {
 }
 
 /// The title a page gets unless --title gives one: what was forced, and from where.
+/// Two starts side by side (`--versus`): what each run is called on the page.
+pub struct Compared {
+    pub first: String,
+    pub second: String,
+}
+
+impl Compared {
+    fn new(start: Option<&str>, versus: Option<&str>) -> Option<Compared> {
+        versus.map(|other| Compared { first: start_label(start), second: start_label(Some(other)) })
+    }
+
+    fn title(&self) -> String {
+        format!("{}, and {}", self.first, self.second.to_lowercase())
+    }
+}
+
+/// "schools-for-all" -> "Schools for all"; the standard start is 1300's.
+fn start_label(start: Option<&str>) -> String {
+    match start {
+        None | Some("standard") => "As in 1300".into(),
+        Some(name) => {
+            let mut label = name.replace('-', " ");
+            label[..1].make_ascii_uppercase();
+            label
+        }
+    }
+}
+
 fn default_title(args: &RunArgs, forced: &[ScheduledEvent]) -> String {
     let what = if forced.is_empty() {
         "The region".to_string()
@@ -1106,11 +1167,35 @@ fn default_title(args: &RunArgs, forced: &[ScheduledEvent]) -> String {
 
 /// `econ-sim view`: run the options' region (and, with forced events, the
 /// paired run) and write the page to `page`.
-pub fn run(args: &RunArgs, page_path: Option<&str>, title: Option<&str>, by_town: bool) -> Result<(), String> {
+pub fn run(
+    args: &RunArgs,
+    page_path: Option<&str>,
+    title: Option<&str>,
+    by_town: bool,
+    versus: Option<&str>,
+) -> Result<(), String> {
     let mut config = args.config()?;
     if args.months.is_none() {
         config.months = MONTHS;
     }
+    // Beside the run, the same seed from another start: the run's options
+    // with that start in place of its own.
+    let other = match versus {
+        Some(name) => {
+            if !args.forced()?.is_empty() {
+                return Err(
+                    "a page sets the run beside forced events or beside another start (--versus), not both".into()
+                );
+            }
+            let mut theirs = args.clone();
+            theirs.start = Some(starts::find(name)?.name);
+            let mut other = theirs.config()?;
+            other.months = config.months;
+            Some(other)
+        }
+        None => None,
+    };
+    let compared = Compared::new(args.start.as_deref(), versus);
     if !config.map.enabled {
         return Err("the viewer shows a region on a map: use --size, --region or a region's --config".into());
     }
@@ -1143,7 +1228,10 @@ pub fn run(args: &RunArgs, page_path: Option<&str>, title: Option<&str>, by_town
         }
     );
     let started = std::time::Instant::now();
-    let arms = if forced.is_empty() {
+    let arms = if let Some(other) = other {
+        let (first, second) = rayon::join(|| watch(config.clone()), || watch(other));
+        vec![first?, second?]
+    } else if forced.is_empty() {
         vec![watch(config.clone())?]
     } else {
         let (without, with) = rayon::join(|| watch(config.clone()), || watch(with_events));
@@ -1166,6 +1254,8 @@ pub fn run(args: &RunArgs, page_path: Option<&str>, title: Option<&str>, by_town
         "seed": config.seed,
         "start": args.start,
         "start_about": start_about,
+        "versus": versus,
+        "versus_about": versus.map(|name| starts::find(name).map(|s| s.about).unwrap_or_default()),
         "changes": args.sets.iter().chain(&args.scales).collect::<Vec<_>>(),
         "random_events": config.random_events,
         "minds": config.minds.enabled,
@@ -1173,8 +1263,11 @@ pub fn run(args: &RunArgs, page_path: Option<&str>, title: Option<&str>, by_town
         "map": geography::describe(&config, &geo),
     });
     let page = Page {
-        title: title.map_or_else(|| default_title(args, &forced), str::to_string),
-        data: page_data(&config, &forced, &arms, &shown, about)?,
+        title: title.map_or_else(
+            || compared.as_ref().map_or_else(|| default_title(args, &forced), Compared::title),
+            str::to_string,
+        ),
+        data: page_data(&config, &forced, &arms, &shown, about, compared.as_ref())?,
     };
     let html = page_html(&page);
     let path = match page_path {
@@ -1340,7 +1433,7 @@ mod tests {
         with.scheduled_events.extend_from_slice(&forced);
         let arms = vec![watch(config.clone()).unwrap(), watch(with).unwrap()];
         let shown = Shown::every_place(config.villages.len());
-        let data = page_data(&config, &forced, &arms, &shown, json!({"note": "</script><b>"})).unwrap();
+        let data = page_data(&config, &forced, &arms, &shown, json!({"note": "</script><b>"}), None).unwrap();
         assert_eq!(data["places"]["name"].as_array().unwrap().len(), config.villages.len());
         assert_eq!(data["records"][1]["population"].as_array().unwrap().len(), 6);
         assert_eq!(data["arms"][1]["label"], "With the drought");

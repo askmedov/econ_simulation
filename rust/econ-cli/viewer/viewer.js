@@ -8,6 +8,8 @@
   const M = DATA.months;
   const ARMS = DATA.arms.length;
   const PAIRED = ARMS > 1;
+  // What a run is called where there is little room ("Without", or a start's name).
+  const armShort = (a) => DATA.arms[a].short || DATA.arms[a].label;
   const SERIES = DATA.series;
   const SI = Object.fromEntries(SERIES.map((s, i) => [s.key, i]));
   const REC = DATA.records;
@@ -753,19 +755,26 @@
       tick(0, gap ? "no gap" : "as at the start");
       tick(scale.hi, formatShown(series, scale.hi, true), "last");
     } else {
-      const fmt = (v) => formatShown(series, v, false);
+      let fmt = (v) => formatShown(series, v, false);
+      // (a narrow span, as of technique early in a run, would read the same
+      // at both ends: give it the digits that tell them apart)
+      if (series.show === "level" && scale.hi > scale.lo && fmt(scale.lo) === fmt(scale.hi)) {
+        const digits = Math.min(6, Math.ceil(-Math.log10(scale.hi - scale.lo)) + 1);
+        fmt = (v) => v.toFixed(Math.max(0, digits));
+      }
       tick(scale.lo, fmt(scale.lo), "first");
       const mid = scale.log ? Math.sqrt(scale.lo * scale.hi) : (scale.lo + scale.hi) / 2;
       tick(mid, fmt(mid));
       tick(scale.hi, fmt(scale.hi), "last");
     }
-    const title = gap ? `${series.label}, ${DATA.arms[1].label.toLowerCase()} against without` : series.label;
+    const title = gap ? `${series.label}, ${DATA.arms[1].label.toLowerCase()} against ${armShort(0).toLowerCase()}` : series.label;
     box.replaceChildren(el("div", { class: "legend-title", text: `${title} (${unitText(series, gap)})` }), bar, ticks);
     let text = series.about;
     if (gap) {
+      const pair = DATA.versus ? `${DATA.arms[1].label.toLowerCase()} than ${DATA.arms[0].label.toLowerCase()}` : "with the forced events than without";
       text += series.show === "level" || series.show === "change"
-        ? " Coloured by how much higher or lower it is with the forced events than without, in the same month; red is worse."
-        : " Coloured by the difference with the forced events, in the same month; red is worse.";
+        ? ` Coloured by how much higher or lower it is ${pair}, in the same month; red is worse.`
+        : ` Coloured by the difference ${DATA.versus ? `${DATA.arms[1].label.toLowerCase()} makes` : "with the forced events"}, in the same month; red is worse.`;
     } else if (scale.kind === "sequential") {
       const whose = series.show === "level" && hasVillages ? "villages" : "places";
       text += ` Colours run from the 2nd to the 98th percentile of the ${whose} ${spanOf(s) === "month" ? "this month" : "over the whole run"}` + (scale.log ? ", on a log scale." : ".");
@@ -853,6 +862,8 @@
     { key: "wage", label: "Pay, a month", fmt: fmtLevel },
     { key: "real_wage", label: "Real wage", fmt: fmtLevel },
     { key: "interest_rate", label: "Interest, a year", fmt: (v) => fmtPct(v) },
+    { key: "technique", label: "Technique", fmt: (v) => (Number.isFinite(v) ? v.toFixed(3) : "–") },
+    { key: "literacy", label: "Reading", fmt: (v) => fmtPct(v) },
     { key: "deaths", label: "Deaths", fmt: fmtInt },
     { key: "emigrants", label: "Left", fmt: fmtInt },
     { key: "life_expectancy", label: "Life expectancy", fmt: (v) => (Number.isFinite(v) ? v.toFixed(1) + " years" : "–") },
@@ -862,8 +873,8 @@
     const now = armOf(state.view);
     const head = PAIRED
       ? el("tr", {}, el("th", { text: "This month" }),
-        el("th", {}, el("i", { class: "swatch without" }), "Without"),
-        el("th", {}, el("i", { class: "swatch with" }), "With"))
+        el("th", {}, el("i", { class: "swatch without" }), armShort(0)),
+        el("th", {}, el("i", { class: "swatch with" }), armShort(1)))
       : el("tr", {}, el("th", { text: "This month" }), el("th", { text: "The region" }));
     const rows = GLANCE.map((r) => {
       const cells = [el("td", { text: r.label })];
@@ -1066,11 +1077,17 @@
         t.textContent = text;
         plot.append(t);
       }
+      // Years along the bottom, as many as fit (a label wants about 26 units):
+      // every year or other year, or over a long run Y1 and every 5th, 10th...
       const years = Math.ceil(M / 12);
-      const every = years > 6 ? 2 : 1;
-      for (let yr = 0; yr < years; yr += every) {
-        const t = svg("text", { class: "axis-label", x: x(yr * 12 + 1), y: H - 3 });
-        t.textContent = `Y${yr + 1}`;
+      const room = (right - left) / years;
+      const every = [1, 2, 5, 10, 20, 25, 50, 100].find((k) => k * room >= 26) || 100;
+      const shown = every <= 2
+        ? Array.from({ length: Math.ceil(years / every) }, (_, k) => k * every + 1)
+        : [1, ...Array.from({ length: Math.floor(years / every) }, (_, k) => (k + 1) * every)].filter((yr, k, all) => k === 0 || (yr - all[k - 1]) * room >= 26);
+      for (const yr of shown) {
+        const t = svg("text", { class: "axis-label", x: x((yr - 1) * 12 + 1), y: H - 3 });
+        t.textContent = `Y${yr}`;
         plot.append(t);
       }
       if (spec.guides) {
@@ -1162,6 +1179,15 @@
       { label: "Underfed", unit: "share of people", make: (r) => ratio(r.underfed, r.population), fmt: (v) => fmtPct(v) },
       { label: "Landless", unit: "share of people", make: (r) => ratio(r.landless, r.population), fmt: (v) => fmtPct(v) },
       { label: "Debt against income", unit: "debts over the last twelve months' income", make: (r) => ratio(r.debt, lastYear(r.family_income)), fmt: (v) => fmtPct(v) },
+    ] },
+    { group: "Growth and knowledge", note: "Technique is how well the trades know their work, weighted by their workers: 1 is England around 1300, and what a worker makes follows it. Better ways are found more often, and spread faster, where more people read, a healthy childhood has left them sharp, they drink less ale and their culture welcomes new ways. Output at the start's prices counts only more goods, not dearer ones.", items: [
+      { key: "technique", label: "Technique", unit: "1 = England around 1300", fmt: (v) => (Number.isFinite(v) ? v.toFixed(3) : "–") },
+      { key: "farm_technique", label: "Technique of farming", unit: "1 = England around 1300", fmt: (v) => (Number.isFinite(v) ? v.toFixed(3) : "–") },
+      { label: "Output a head at the start's prices", unit: "the last twelve months, coins", make: (r) => ratio(lastYear(r.real_output), r.population), fmt: fmtLevel },
+      { label: "Better ways found", unit: "the last twelve months", make: (r) => lastYear(r.inventions), fmt: fmtInt },
+      { key: "literacy", label: "Reading", unit: "share of the grown who can read", fmt: (v) => fmtPct(v) },
+      { key: "sharpness", label: "Sharpness", unit: "what childhood health, disease and drink leave of their wits", fmt: (v) => fmtPct(v) },
+      { key: "openness", label: "Openness to new ways", unit: "0 to 1", fmt: (v) => (Number.isFinite(v) ? v.toFixed(2) : "–") },
     ] },
     { group: "People and food", items: [
       { key: "population", label: "People", fmt: fmtInt },
@@ -1259,7 +1285,7 @@
     const years = [...new Set(REC[0].year)];
     const head = el("tr", {}, el("th", { text: "Year" }));
     for (const c of items) {
-      for (let a = 0; a < ARMS; a++) head.append(el("th", { text: PAIRED ? `${c.label} (${a ? "with" : "without"})` : c.label }));
+      for (let a = 0; a < ARMS; a++) head.append(el("th", { text: PAIRED ? `${c.label} (${armShort(a).toLowerCase()})` : c.label }));
     }
     const rows = years.map((yr) => {
       const tr = el("tr", {}, el("th", { text: String(yr) }));
@@ -1357,7 +1383,7 @@
   function buildControls() {
     const sw = $("arm-switch");
     if (PAIRED) {
-      const views = [["without", DATA.arms[0].label, "Without"], ["with", DATA.arms[1].label, "With"], ["gap", "The gap between them", "Gap"]];
+      const views = [["without", DATA.arms[0].label, armShort(0)], ["with", DATA.arms[1].label, armShort(1)], ["gap", "The gap between them", "Gap"]];
       sw.replaceChildren(...views.map(([key, text, short]) => el("button", {
         type: "button", role: "radio", "aria-checked": String(state.view === key), "data-view": key,
         "aria-label": text, onclick: () => setView(key),
@@ -1423,7 +1449,7 @@
     const about = DATA.about;
     const parts = [
       el("p", { text: about.map }),
-      el("p", { text: `Seed ${about.seed}; ${M} months; ${about.random_events ? "random events on" : "only the forced events"}; families ${about.minds ? "with minds of their own" : "following the rules"}.${about.start ? ` Started from “${about.start}”: ${about.start_about}` : ""}${about.changes.length ? ` Changed: ${about.changes.join(", ")}.` : ""}` }),
+      el("p", { text: `Seed ${about.seed}; ${M} months; ${about.random_events ? "random events on" : "only the forced events"}; families ${about.minds ? "with minds of their own" : "following the rules"}.${about.start ? ` Started from “${about.start}”: ${about.start_about}` : ""}${about.versus ? ` Beside it, the same seed from “${about.versus}”: ${about.versus_about}` : ""}${about.changes.length ? ` Changed: ${about.changes.join(", ")}.` : ""}` }),
       el("p", {}, "Made by ", el("code", { text: about.command }), ". The chronicle's ranks: ", DATA.ranks.join("; "), "."),
     ];
     if (DATA.by_town) parts.push(el("p", { text: "Each market town is shown with the villages that market there: counts are added up, the rest weighed by people." }));
@@ -1433,11 +1459,14 @@
     const sub = [`${fmtInt(about.people)} people in ${fmtInt(about.places)} places`, years];
     if (about.start) sub.push(`from the “${about.start}” start`);
     if (events) sub.push(`${events}, beside the same seed without it`);
+    if (DATA.versus) sub.push(`beside the same seed from the “${about.versus}” start`);
     $("subtitle").textContent = sub.join(" · ");
   }
 
-  // The month to open at: the hungriest after the forced events begin.
+  // The month to open at: the hungriest after the forced events begin
+  // (beside another start, the last month, where they have gone furthest apart).
   function openingMonth() {
+    if (DATA.versus) return M;
     const a = PAIRED ? 1 : 0;
     const from = firstEvent || 1;
     let best = from, worst = Infinity;

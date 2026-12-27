@@ -172,6 +172,7 @@ fn starting_points_are_compared_side_by_side() {
     assert!(report.contains("2 starting points") && report.contains("Where each start leads"));
     assert!(report.lines().any(|l| l.starts_with("crowded ")));
     assert!(report.contains("People at the end of each year"));
+    assert!(report.contains("How far the trades came"));
     let csv = std::fs::read_to_string(out.join("starts.csv")).unwrap();
     assert_eq!(csv.lines().count(), 3);
     let output = econ_sim(&["starts", "--list"]);
@@ -179,11 +180,11 @@ fn starting_points_are_compared_side_by_side() {
 }
 
 #[test]
-fn starting_points_are_compared_over_ten_years_at_most() {
+fn starting_points_are_compared_over_a_century_at_most() {
     let out = folder("starts-long");
-    let output = econ_sim(&["starts", "--size", "100k", "--months", "180", "--out", out.to_str().unwrap()]);
+    let output = econ_sim(&["starts", "--size", "100k", "--months", "1212", "--out", out.to_str().unwrap()]);
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("10 years"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("a century"));
 }
 
 #[test]
@@ -264,6 +265,30 @@ fn a_big_region_can_be_viewed_by_its_market_towns() {
     let people: i64 = data["places"]["people"].as_array().unwrap().iter().map(|p| p.as_i64().unwrap()).sum();
     assert_eq!(people, data["about"]["people"].as_i64().unwrap(), "every village is in its town's countryside");
     assert_eq!(data["arms"].as_array().unwrap().len(), 1, "without forced events there is one run");
+}
+
+#[test]
+fn the_viewer_sets_a_run_beside_the_same_seed_from_another_start() {
+    let out = folder("view-versus");
+    let page = out.join("versus.html");
+    run(
+        &["view", "--size", "100k", "--months", "3", "--versus", "enlightened", "--page", page.to_str().unwrap()],
+        &out,
+    );
+    let html = std::fs::read_to_string(&page).unwrap();
+    assert!(html.contains("<title>As in 1300, and enlightened</title>"));
+    let data = page_data(&html);
+    assert_eq!(data["versus"], true);
+    assert_eq!(data["arms"][0]["label"], "As in 1300");
+    assert_eq!(data["arms"][1]["label"], "Enlightened");
+    assert_eq!(data["about"]["versus"], "enlightened");
+    // (the second run reads more from the first month)
+    let reading = |a: usize| data["records"][a]["literacy"][2].as_f64().unwrap();
+    assert!(reading(1) > reading(0));
+    let output =
+        econ_sim(&["view", "--size", "100k", "--months", "3", "--versus", "enlightened", "--event", "drought@2"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("not both"));
 }
 
 #[test]
