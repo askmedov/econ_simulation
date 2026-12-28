@@ -622,3 +622,18 @@ pub fn assign_starting_jobs(
         }
     }
 }
+
+/// What each household's workers earn in a month at their trades' usual
+/// `pay` (places x businesses), by their skill (the council's staff, paid
+/// from its purse, are not counted here).
+pub fn family_pay(population: &Population, pay: &Grid, n_households: usize) -> Vec<f64> {
+    let mut earned = vec![0.0; n_households];
+    for i in 0..population.len() {
+        let job = population.job[i];
+        if job >= 0 && (job as usize) < pay.cols {
+            let usual = pay.get(population.location[i] as usize, job as usize);
+            earned[population.household[i] as usize] += population.count[i] as f64 * population.skill[i] * usual;
+        }
+    }
+    earned
+}

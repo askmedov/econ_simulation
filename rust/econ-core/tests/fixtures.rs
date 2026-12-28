@@ -76,7 +76,11 @@ fn run_case(fx: &Fixture, function: &str, a: &Value, out: &Value) {
         "rules.death_chance" => {
             let pop = fx.population(&a["population"]);
             let care = vecf(&a["care"]);
-            check(&rules::death_chance(&pop, &vecf(&a["mortality_mult"]), cfg, Some(&care)), &out["returned"], &what)
+            check(
+                &rules::death_chance(&pop, &vecf(&a["mortality_mult"]), None, cfg, Some(&care)),
+                &out["returned"],
+                &what,
+            )
         }
         "rules.wage_cover" => check(
             &rules::wage_cover(

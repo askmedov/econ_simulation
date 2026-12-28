@@ -12,6 +12,7 @@ use crate::finance::Lenders;
 use crate::geography::{self, Geography};
 use crate::grid::{average, div_or, Grid, Grid3};
 use crate::households::{self, Households};
+use crate::lives::Lives;
 use crate::livestock;
 use crate::lords::{self, Lords};
 use crate::migration::Memory;
@@ -89,6 +90,9 @@ pub struct World {
     pub around: Option<Around>,
     /// Who digs and burns coal (see `coal`; `None`: there is none).
     pub coal: Option<Coal>,
+    /// How heavily disease lies on each place (see `lives`; `None`: deaths
+    /// don't follow riches).
+    pub lives: Option<Lives>,
 }
 
 impl World {
@@ -255,6 +259,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         crafts::price_brought_in(&mut prices, &made_here, &Grid::zeros(n, np), &supply);
     }
 
+    let lives = Lives::start(&knowledge.literacy, config);
     let coal = Coal::start(config, &geo, &land, &prices, &knowledge.level(&workers));
 
     // Every family starts with a few months of food and firewood money saved.
@@ -437,6 +442,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         knowledge,
         around,
         coal,
+        lives,
     })
 }
 

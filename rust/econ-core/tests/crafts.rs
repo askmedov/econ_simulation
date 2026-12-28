@@ -112,7 +112,8 @@ fn when_the_lead_hills_make_little_lead_pots_grow_dear_where_they_are_brought_in
     for seed in 0..3 {
         let usual = prices_when_scarce(seed, "leadworks", 1.0, &["pottery"], "potting");
         let short = prices_when_scarce(seed, "leadworks", 0.1, &["pottery"], "potting");
-        assert!(short[0] > 1.1 * usual[0], "seed {seed}, pots where there is no clay: {short:?}, usually {usual:?}");
+        // (by 8% to 23% over sixteen seeds)
+        assert!(short[0] > 1.05 * usual[0], "seed {seed}, pots where there is no clay: {short:?}, usually {usual:?}");
     }
 }
 

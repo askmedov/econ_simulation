@@ -966,7 +966,7 @@
       return el("li", {}, el("span", { class: `rank r${rank}`, text: rank }), el("span", { text: m ? m[2] : line }));
     });
     brief.replaceChildren(el("h3", { text: `Year ${year} in brief` }), el("p", { class: "totals", text: y.line.replace(/^Year \d+ /, "") }),
-      items.length ? el("ul", {}, ...items) : null);
+      ...(items.length ? [el("ul", {}, ...items)] : []));
     const news = newsSteps(a);
     $("news-prev").disabled = !news.some((t) => t < state.step);
     $("news-next").disabled = !news.some((t) => t > state.step && t <= M);
@@ -1202,7 +1202,7 @@
   const eventsShown = () => DATA.events.filter((e) => e.step <= M);
   const ratio = (a, b) => a.map((v, t) => (b[t] > 0 ? v / b[t] : NaN));
   const REGION_CHARTS = [
-    { group: "Economy and welfare", note: "The cost of living is a grown-up's grain, firewood and salt for a month. Output (everything the trades made, at each month's prices) and families' income are in months of those necessities, so that a dearth or more coins don't make them look bigger. Wealth is what families own (land, animals, grain, coins and claims) less what they owe. Life expectancy is at birth, at the last twelve months' chances of dying.", items: [
+    { group: "Economy and welfare", note: "The cost of living is a grown-up's grain, firewood and salt for a month. Output (everything the trades made, at each month's prices) and families' income are in months of those necessities, so that a dearth or more coins don't make them look bigger. Wealth is what families own (land, animals, grain, coins and claims) less what they owe. Life expectancy is at birth, at the last twelve months' chances of dying; the poorest and the best-off quarter of people are told by what their families' work and property bring them a head. Disease is how heavily fevers and foul water lie on them: it eases as people live better, as their villages and towns build wells and drains, and as more of them read.", items: [
       { label: "Output a head", unit: "the last twelve months, in months of necessities", make: (r) => ratio(lastYear(ratio(r.output, r.cost_of_living)), r.population), fmt: fmtLevel },
       { label: "Families' income a head", unit: "the last twelve months, in months of necessities", make: (r) => ratio(lastYear(ratio(r.family_income, r.cost_of_living)), r.population), fmt: fmtLevel },
       { key: "cost_of_living", label: "Cost of living", unit: "coins a month for a grown-up", fmt: fmtLevel },
@@ -1213,7 +1213,12 @@
       { key: "wealth_gini", label: "Inequality of wealth", unit: "Gini, among people", fmt: (v) => (Number.isFinite(v) ? v.toFixed(2) : "–") },
       { key: "top_tenth_wealth", label: "The richest tenth's share", unit: "of all families' wealth", fmt: (v) => fmtPct(v) },
       { key: "life_expectancy", label: "Life expectancy", unit: "years, at birth", fmt: (v) => (Number.isFinite(v) ? v.toFixed(1) : "–") },
+      { key: "life_expectancy_poor", label: "Life expectancy of the poorest", unit: "years, the poorest quarter", fmt: (v) => (Number.isFinite(v) ? v.toFixed(1) : "–") },
+      { key: "life_expectancy_rich", label: "Life expectancy of the best-off", unit: "years, the best-off quarter", fmt: (v) => (Number.isFinite(v) ? v.toFixed(1) : "–") },
       { key: "under_five_deaths", label: "Deaths before five", unit: "of 1,000 born", fmt: fmtInt },
+      { label: "Death rate", unit: "a year, per 1,000 people", make: (r) => ratio(lastYear(r.deaths), r.population).map((v) => 1000 * v), fmt: fmtLevel },
+      { label: "Birth rate", unit: "a year, per 1,000 people", make: (r) => ratio(lastYear(r.births), r.population).map((v) => 1000 * v), fmt: fmtLevel },
+      { key: "disease", label: "Disease", unit: "against England around 1300", fmt: (v) => fmtPct(v) },
       { label: "Underfed", unit: "share of people", make: (r) => ratio(r.underfed, r.population), fmt: (v) => fmtPct(v) },
       { label: "Landless", unit: "share of people", make: (r) => ratio(r.landless, r.population), fmt: (v) => fmtPct(v) },
       { label: "Debt against income", unit: "debts over the last twelve months' income", make: (r) => ratio(r.debt, lastYear(r.family_income)), fmt: (v) => fmtPct(v) },
@@ -1299,7 +1304,7 @@
       legend.replaceChildren(
         el("span", {}, el("i", { class: "swatch without" }), DATA.arms[0].label),
         el("span", {}, el("i", { class: "swatch with" }), DATA.arms[1].label),
-        DATA.events.length ? el("span", {}, el("i", { class: "event-mark" }), "The forced events begin") : null);
+        ...(DATA.events.length ? [el("span", {}, el("i", { class: "event-mark" }), "The forced events begin")] : []));
     }
     regionCharts = [];
     const groups = [];

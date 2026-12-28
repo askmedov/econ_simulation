@@ -276,19 +276,27 @@ impl MortalityTable {
     }
 }
 
-/// Monthly chance of dying for each row: age risk (scaled by events) plus
-/// hunger risk, both scaled by `care` (per row; below 1 for people treated).
+/// Monthly chance of dying for each row: age risk (scaled by events, and the
+/// part of it that is disease by the `disease` on each family against
+/// 1300's: see `lives`) plus hunger risk, both scaled by `care` (per row;
+/// below 1 for people treated).
 pub fn death_chance(
     population: &Population,
     mortality_mult: &[f64],
+    disease: Option<&[f64]>,
     config: &Config,
     care: Option<&[f64]>,
 ) -> Vec<f64> {
     let table = MortalityTable::new(config);
+    let from_disease = crate::lives::disease_share(config);
     let cfg = &config.health;
     (0..population.len())
         .map(|i| {
-            let age_risk = table.rate(population.age_years(i)) * mortality_mult[population.location[i] as usize];
+            let mut age_risk = table.rate(population.age_years(i)) * mortality_mult[population.location[i] as usize];
+            if let Some(disease) = disease {
+                let share = from_disease[(population.age_years(i).max(0) as usize).min(OLDEST)];
+                age_risk *= 1.0 - share * (1.0 - disease[population.household[i] as usize]);
+            }
             let weakness = clip((cfg.danger_threshold - population.health[i]) / cfg.danger_threshold, 0.0, 1.0);
             let mut risk = age_risk + cfg.max_extra_mortality * weakness * weakness;
             if let Some(care) = care {
@@ -317,24 +325,43 @@ impl Default for AtRisk {
     }
 }
 
-/// The people who die this month leave their rows (emptied rows are removed
-/// at the end of the month); returns deaths per place, and adds the people
-/// of each age and their chances of dying to `at_risk`.
+impl AtRisk {
+    fn add(&mut self, age: usize, count: f64, chance: f64) {
+        self.people[age] += count;
+        self.dying[age] += count * chance;
+    }
+}
+
+/// Those at risk over some months: everyone, and the poorest and the
+/// best-off quarter of people (see `lives::quarters_by_living`).
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct AtRiskByLiving {
+    pub all: AtRisk,
+    pub poorest: AtRisk,
+    pub best_off: AtRisk,
+}
+
+/// The people who die this month, at their `chance` of it (see
+/// `death_chance`), leave their rows (emptied rows are removed at the end
+/// of the month); returns deaths per place, and adds the people of each age
+/// and their chances of dying to `at_risk`, by the `quarter` of each family.
 pub fn deaths(
     population: &mut Population,
-    mortality_mult: &[f64],
-    config: &Config,
+    chance: &[f64],
     rng: &mut Rng,
     n_locations: usize,
-    care: Option<&[f64]>,
-    at_risk: &mut AtRisk,
+    quarter: &[u8],
+    at_risk: &mut AtRiskByLiving,
 ) -> Vec<f64> {
-    let chance = death_chance(population, mortality_mult, config, care);
     for (i, &p) in chance.iter().enumerate() {
         let age = (population.age_years(i).max(0) as usize).min(OLDEST);
         let count = population.count[i] as f64;
-        at_risk.people[age] += count;
-        at_risk.dying[age] += count * p;
+        at_risk.all.add(age, count, p);
+        match quarter[population.household[i] as usize] {
+            0 => at_risk.poorest.add(age, count, p),
+            2 => at_risk.best_off.add(age, count, p),
+            _ => {}
+        }
     }
     let mut by_village = vec![0.0; n_locations];
     for (i, &p) in chance.iter().enumerate() {

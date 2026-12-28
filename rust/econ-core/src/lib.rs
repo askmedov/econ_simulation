@@ -24,6 +24,7 @@ pub mod geography;
 pub mod grid;
 pub mod healthcare;
 pub mod households;
+pub mod lives;
 pub mod livestock;
 pub mod lords;
 pub mod market;

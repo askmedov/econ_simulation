@@ -304,6 +304,9 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
         // (already over the last twelve months)
         life_expectancy: last.life_expectancy,
         under_five_deaths: last.under_five_deaths,
+        life_expectancy_poor: last.life_expectancy_poor,
+        life_expectancy_rich: last.life_expectancy_rich,
+        disease: last.disease,
         interest_rate: mean(|m| m.interest_rate),
         lenders_coins: last.lenders_coins,
         lenders_claims: last.lenders_claims,
@@ -333,9 +336,8 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
 pub fn place_series(name: &str) -> Over {
     match name {
         "births" | "deaths" | "left" | "arrived" | "sent" | "wool" | "output" => Over::Sum,
-        "population" | "wealth" | "owed_to_lenders" | "lenders_land" | "technique" | "literacy" | "homes_on_coal" => {
-            Over::End
-        }
+        "population" | "wealth" | "owed_to_lenders" | "lenders_land" | "technique" | "literacy" | "homes_on_coal"
+        | "disease" => Over::End,
         "ration" | "food_price" | "staples_bought" | "cost_of_living" | "underfed" | "land_price" | "interest_rate" => {
             Over::Mean
         }

@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-coal` (Rust); the
+- **Latest work:** branch `claude/rust-longer-lives` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-coal`), each
+  one per step (`claude/village-model` ... `claude/rust-longer-lives`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -184,7 +184,7 @@ validation runs.
   dearer, the real wage 29% lower, deaths the same, 1.7% fewer people);
   `--set town.wage_ties=false` gives the old ones, month for month. A century
   says more about directions than sizes: no new villages appear, and
-  deaths hardly fall as people grow rich.
+  births fall little as people grow rich (deaths do fall since: see below).
 - **The world beyond can run out of people** (branch
   `claude/rust-arrivals`; PLAN.md, "Rust engine", section 22; the user's
   direction): those who come to a region now come from the country within
@@ -205,6 +205,16 @@ validation runs.
   woods stand instead of 16%. The start `no-coal` has none; with `--set
   environment.thin_woods_cost=false` too, the old results come back,
   month for month.
+- **Longer lives as people grow rich** (branch `claude/rust-longer-lives`;
+  PLAN.md, "Rust engine", section 24; the user's direction): most deaths
+  of 1300 were from disease, and that now eases as a family lives better,
+  as its place builds wells and drains over a generation, and as more
+  people read; clean water saves lives too. A century from 1300 hardly
+  changes. In the enlightened one deaths fall to 23.6 per 1,000 a year
+  instead of 43.9, life expectancy reaches 38 years instead of 21, and 27%
+  of children die before five instead of 49%. Births stay high, so it ends
+  with nearly three times the people and pay that buys over a third less.
+  The start `short-lives` gives the old results, month for month.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size

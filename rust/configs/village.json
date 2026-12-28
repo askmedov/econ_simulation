@@ -706,6 +706,47 @@
   "easy_coal": 10000.0,
   "depth_exponent": 0.5
  },
+ "lives": {
+  "enabled": true,
+  "disease_share": [
+   [
+    0,
+    0.7
+   ],
+   [
+    1,
+    0.85
+   ],
+   [
+    5,
+    0.8
+   ],
+   [
+    15,
+    0.65
+   ],
+   [
+    40,
+    0.5
+   ],
+   [
+    60,
+    0.3
+   ],
+   [
+    80,
+    0.1
+   ]
+  ],
+  "burden_in_1300": 0.4,
+  "most": 0.75,
+  "own_part": 0.5,
+  "living_in_1300": 0.65,
+  "living_months": 60.0,
+  "unread": 0.3,
+  "works_months": 240.0,
+  "initial_works": 0.0
+ },
  "products": [
   {
    "name": "food",

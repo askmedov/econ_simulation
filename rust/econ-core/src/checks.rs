@@ -98,6 +98,12 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
             broken.push("coal fires out of range".into());
         }
     }
+    // Disease: works against it no more than full, and a burden of 0 to 1.
+    if let Some(l) = &world.lives {
+        if l.works.iter().any(|w| !(-1.0..=1.0).contains(w)) || !share(&l.burden) {
+            broken.push("works against disease or its burden out of range".into());
+        }
+    }
     // People: whole, of a real age, in a household of their own place.
     if !pop.is_empty() {
         if pop.count.iter().any(|&c| c < 1) || pop.age_months.iter().any(|&a| a < 0) {

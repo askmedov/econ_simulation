@@ -143,6 +143,7 @@ STARTS: tuple[Start, ...] = (
             ("technology.openness", 0.3),
             ("technology.ale_share", 0.75),
             ("technology.disease_burden", 0.38),
+            ("lives.initial_works", 0.05),
         ),
         scale=(("villages.population", 0.6),),
     ),
@@ -157,6 +158,7 @@ STARTS: tuple[Start, ...] = (
             ("technology.openness", 0.55),
             ("technology.ale_share", 0.6),
             ("technology.disease_burden", 0.35),
+            ("lives.initial_works", 0.15),
             ("technology.outside_growth", 0.004),
         ),
         scale=(("villages.population", 1.1),),
@@ -172,6 +174,7 @@ STARTS: tuple[Start, ...] = (
             ("technology.openness", 0.8),
             ("technology.ale_share", 0.45),
             ("technology.disease_burden", 0.3),
+            ("lives.initial_works", 0.25),
             ("technology.outside_growth", 0.006),
         ),
         scale=(("villages.population", 1.3),),
@@ -184,7 +187,7 @@ STARTS: tuple[Start, ...] = (
     ),
     Start(
         "clean-water",
-        "Clean wells and drains: fewer fevers, and water to drink instead of ale",
+        "Clean wells and drains: fewer fevers, longer lives, and water to drink instead of ale",
         set=(("technology.ale_share", 0.2), ("technology.disease_burden", 0.2)),
     ),
     Start(
@@ -216,5 +219,10 @@ STARTS: tuple[Start, ...] = (
         "no-coal",
         "No coal under the hills: every fire burns wood",
         set=(("coal.enabled", False),),
+    ),
+    Start(
+        "short-lives",
+        "However rich people get, they die as young as in 1300",
+        set=(("lives.enabled", False),),
     ),
 )

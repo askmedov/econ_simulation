@@ -320,6 +320,12 @@ pub struct MonthRecord {
     pub life_expectancy: f64,
     /// Of 1,000 born, deaths before the age of five at those chances.
     pub under_five_deaths: f64,
+    /// Life expectancy among the poorest quarter of people, by how well
+    /// their families live (see `lives::family_living`), and the best-off.
+    pub life_expectancy_poor: f64,
+    pub life_expectancy_rich: f64,
+    /// The burden of disease on them against 1300's (1: as heavy; see `lives`).
+    pub disease: f64,
     // The towns' lenders and the interest rate (Rust only: see `finance`).
     /// The yearly interest rate on debts, averaged over people.
     pub interest_rate: f64,
@@ -592,6 +598,9 @@ impl MonthRecord {
         f("wealth", Cell::Float(self.wealth));
         f("life_expectancy", Cell::Float(self.life_expectancy));
         f("under_five_deaths", Cell::Float(self.under_five_deaths));
+        f("life_expectancy_poor", Cell::Float(self.life_expectancy_poor));
+        f("life_expectancy_rich", Cell::Float(self.life_expectancy_rich));
+        f("disease", Cell::Float(self.disease));
         f("interest_rate", Cell::Float(self.interest_rate));
         f("lenders_coins", Cell::Float(self.lenders_coins));
         f("lenders_claims", Cell::Float(self.lenders_claims));

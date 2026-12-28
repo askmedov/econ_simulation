@@ -57,6 +57,8 @@ pub struct Month<'a> {
     pub fed: &'a [f64],
     /// The council's healers against their full number (0-1).
     pub care: &'a [f64],
+    /// The burden of disease on each place (0-1).
+    pub burden: &'a [f64],
 }
 
 impl Knowledge {
@@ -75,12 +77,12 @@ impl Knowledge {
 
     /// How sharp a childhood's health, the place's diseases and its drink
     /// leave the grown (0-1).
-    pub fn sharpness(&self, care: &[f64], config: &Config) -> Vec<f64> {
+    pub fn sharpness(&self, burden: &[f64], care: &[f64], config: &Config) -> Vec<f64> {
         let cfg = &config.technology;
         let sober = sobriety(cfg);
         (0..self.childhood.len())
             .map(|v| {
-                let burden = cfg.disease_burden * (1.0 - cfg.healer_relief * care[v].clamp(0.0, 1.0));
+                let burden = burden[v] * (1.0 - cfg.healer_relief * care[v].clamp(0.0, 1.0));
                 (self.childhood[v] * (1.0 - burden)).clamp(0.0, 1.0).powf(cfg.health_response) * sober
             })
             .collect()
@@ -88,9 +90,9 @@ impl Knowledge {
 
     /// How readily each place's workers think up and take up new ways, 0-1:
     /// 1 if all read, are sharp and sober, and welcome new ways.
-    pub fn learning(&self, care: &[f64], config: &Config) -> Vec<f64> {
+    pub fn learning(&self, burden: &[f64], care: &[f64], config: &Config) -> Vec<f64> {
         let cfg = &config.technology;
-        let sharp = self.sharpness(care, config);
+        let sharp = self.sharpness(burden, care, config);
         (0..self.literacy.len())
             .map(|v| {
                 let reading = (1.0 - self.literacy[v] + self.literacy[v] * cfg.literate_weight) / cfg.literate_weight;
@@ -179,7 +181,7 @@ pub fn advance(
         let open = (cfg.openness + cfg.literate_openness * knowledge.literacy[v] * (1.0 - cfg.openness)).min(1.0);
         knowledge.openness[v] += (open - knowledge.openness[v]) / cfg.culture_months.max(1.0);
     }
-    let learning = knowledge.learning(month.care, config);
+    let learning = knowledge.learning(month.burden, month.care, config);
     // The ways each place could learn from: the best its market area knows
     // (a town's also its neighbouring towns', a border town's the world's),
     // as they stood this month.

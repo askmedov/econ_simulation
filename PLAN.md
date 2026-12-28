@@ -3735,3 +3735,113 @@ the warmth they need.
   century, shown as a range on the page's charts; and deaths that fall as
   people grow rich, which they hardly do now (44 per 1,000 a year in the
   enlightened century's last decade, against 46 in its first).
+
+### 24. Longer lives as people grow rich (built)
+
+"Make deaths fall as people get richer." In the enlightened century pay
+came to buy seven times as much, yet people died at 44 per 1,000 a year,
+life expectancy stayed at 21 and half of all children died before five.
+Clean water helped only their wits.
+
+- **What people died of** (`lives.rs`; `LivesConfig`, Rust only): most
+  deaths of 1300 were from the diseases of dirt, cold and crowding, and
+  most of the dead were children. So a share of each age's usual deaths
+  (85% from one to four, 65% at twenty, 10% at eighty) now follows how
+  heavily disease lies on the family. Hunger, cold and events kill
+  besides, as before.
+- **What eases it,** by up to three-quarters:
+  - *the family's own living,* half of it: a sound house, clean linen, a
+    good table. What pay buys a head in its place, averaged over five
+    years, is shared among the families by what their workers earn and
+    what they own;
+  - *what its place has built,* the other half: wells, drains, privies.
+    It follows how its people live over twenty years;
+  - *both only as far as people know what keeps them well.* Where nobody
+    reads, riches do three-tenths of what they can: the lords of 1300
+    died nearly as young as their people. Where all read, all of it.
+- A living of 1300 leaves disease as it was, a better one eases it by
+  less and less, a worse one brings more. Clean water
+  (`technology.disease_burden`) now saves lives too, and healthier
+  children learn better, as section 20 has it.
+- New measures: `disease` (against 1300's, also by place) and
+  `life_expectancy_poor` and `life_expectancy_rich` (the quarters of
+  people who live worst and best). The page charts them with the death and
+  birth rates, and maps disease.
+- **Off:** the start `short-lives` (or `--set lives.enabled=false`). The
+  monthly records and places (but for the new columns) and the whole log
+  are then the same byte for byte as the previous commit's on the seven
+  settings of section 18. The Python model has none of this, so
+  `scripts/parity.py` turns it off.
+- **Centuries** (100,000 people at the start; the last ten years' means):
+
+| Start, seed | | Deaths per 1,000 | Births | Life expectancy | Dead before five, of 1,000 | People | Real wage | Real output a head | Technique |
+|---|---|---|---|---|---|---|---|---|---|
+| 1300, 42 | before | 51.5 | 45.8 | 19.2 | 511 | 115,991 | 1.85 | 18.7 | 1.24 |
+| | longer lives | 50.8 | 45.9 | 20.1 | 495 | 117,662 | 1.84 | 18.5 | 1.25 |
+| 1300, 1 | before | 49.2 | 48.0 | 19.8 | 511 | 109,830 | 2.60 | 21.4 | 1.22 |
+| | longer lives | 47.3 | 48.1 | 20.7 | 496 | 112,658 | 2.55 | 21.0 | 1.22 |
+| enlightened, 42 | before | 43.9 | 41.0 | 21.3 | 494 | 197,385 | 12.05 | 77.5 | 4.74 |
+| | longer lives | 23.6 | 39.4 | 38.4 | 269 | 537,369 | 7.65 | 66.3 | 5.51 |
+| | but foul water | 29.9 | 39.4 | 31.9 | 346 | 318,646 | 8.69 | 63.5 | 4.59 |
+| enlightened, 1 | before | 43.7 | 40.7 | 21.2 | 496 | 194,124 | 11.99 | 77.7 | 4.60 |
+| | longer lives | 23.4 | 38.5 | 38.2 | 268 | 554,284 | 7.41 | 76.4 | 5.78 |
+
+  - *Riches and reading do about three-fifths of it, clean water the rest.*
+    With 1300's water the enlightened century still goes from 21 years to
+    32. With clean water it starts at 32 and reaches 38.
+  - *Births do not fall with deaths,* so the region ends with nearly three
+    times the people it had before this step, and pay buys over a third
+    less. It grows by 1.6% a year from within, about as fast as England at
+    its fastest (the 1810s and 1820s), but for a century. Its woods fall
+    to 5%, against 27%.
+  - *A century from 1300 hardly changes:* people live little better and
+    few read. Disease eases by 6 to 7%, life expectancy by a year.
+- **Later eras start healthier** (years 2 to 10, then 11 to 20; seed 42):
+  life expectancy 22 and 22 from 1500, 25 and 25 from 1650, 29 and 31
+  from 1750, against 21 and 19 from 1300.
+- **Against England** (historians' figures as remembered, not looked up:
+  about 25 years in 1300, the mid-thirties around 1750, 41 to 47 from 1870
+  to 1900): the rule alone gives 25, 32 to 38 and 41 to 50 for livings and
+  reading like those. The region itself is lower, 21 years from 1300 and
+  31 from 1750, for its hunger, its crowded towns and its events.
+- **Ten years hardly change** (100,000 people, 6 seeds): 97,124 people at
+  the end against 96,853, deaths 48.5 per 1,000 a year against 48.8, and
+  the same grain price and real wage.
+- **The pages with the new engine:**
+  - *A drought across a million:* deaths over two years 133,477 against
+    93,749 without it; the region eats 84% of its need in its hungriest
+    month, the towns 33%; the towns' 133,215 people fall to 54,898; after
+    ten years there are 939,870 people against 1,016,407.
+  - *On crowded land* (100,000 at the start of `crowded`): 26,748 deaths
+    over two years against 17,946, 71% fed in the hungriest month, the
+    towns 43%.
+  - *Growth from 1300* is the first two centuries of the table, seed 42.
+  - Its chart legend no longer ends in a stray "null" (an empty item,
+    since section 20).
+- **Limits:** the poorest and the best-off quarter differ by only a year
+  or two, less than England's classes did by 1900. Nobody has fewer
+  children because more of them live. Medicines that cure are left out.
+- **Chosen, not measured:** the shares of deaths by age, the
+  three-quarters, the halves, and the five and twenty years.
+- **Checks:** the Rust tests (233) and the Python tests (312) pass. The
+  full sanity check fails only the century setting, for the one village
+  that failed it before; the year of too many births is gone. The stress
+  test flags 2 of 67 scenarios, from 3. A month of a million people takes
+  about a twentieth longer.
+- **Two older tests have wider margins now.** Coal must raise pay by 5% in
+  a small growing region, not 20%: over six seeds it raises it by 17%,
+  against 27% with short lives, as part of the gain feeds more people. And
+  pots must grow dearer by 5% where lead is scarce, not 10%: over sixteen
+  seeds they do by 16%, against 18%, but one seed missed the old margin
+  before this step too.
+- **Checked by tests:** a living of 1300 leaves disease as it was and a
+  worse one brings more; the better people live and the more of them read,
+  the less there is; a house does its part at once, wells and drains take
+  a generation; England's life expectancy comes out near its historians'
+  figures; few hands, many children and nothing owned make a family live
+  poorly; less disease spares children most, and hunger kills as before;
+  off, people die as in 1300; and over forty years from 1750 deaths fall
+  while every invariant holds.
+- **Next, if wanted:** births that fall as more children live and parents
+  read, which now matters most for the long runs; and new villages on
+  empty land.

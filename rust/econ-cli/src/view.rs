@@ -544,6 +544,20 @@ fn monthly_measures(config: &Config) -> Vec<Measure> {
             ),
         ]);
     }
+    if config.lives.enabled {
+        out.push(measure(
+            "disease",
+            "Disease",
+            "People",
+            "of 1300's",
+            "How heavily fevers, foul water and dirt lie on the people here, against England around 1300. Most deaths, and nearly all of young children's, follow it. It eases as people live better, as the place builds wells and drains, and as more of them read; it grows where they live worse than in 1300.",
+            Kept::Scaled(1000.0),
+            Weight::People,
+            Over::End,
+            Show::Share,
+            "high",
+        ));
+    }
     if config.products.iter().any(|p| p.use_ == "staple") {
         out.push(measure(
             "staples_bought",

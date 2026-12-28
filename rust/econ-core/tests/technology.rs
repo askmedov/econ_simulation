@@ -32,6 +32,7 @@ struct Plain {
     means: Vec<f64>,
     fed: Vec<f64>,
     care: Vec<f64>,
+    burden: Vec<f64>,
 }
 
 impl Plain {
@@ -43,6 +44,7 @@ impl Plain {
             means: vec![config.technology.means_months; n],
             fed: vec![1.0; n],
             care: vec![0.0; n],
+            burden: vec![config.technology.disease_burden; n],
         }
     }
 
@@ -55,6 +57,7 @@ impl Plain {
             means: &self.means,
             fed: &self.fed,
             care: &self.care,
+            burden: &self.burden,
         }
     }
 }
@@ -99,18 +102,19 @@ fn a_childhood_s_health_less_disease_and_the_ale_drunk_set_how_sharp_the_grown_a
     let cfg = &config.technology;
     let mut knowledge = Knowledge::start(1, 1, &[false], &[Some(100.0)], &config);
     let sober = 1.0 - cfg.ale_share * cfg.ale_dulling;
-    let sharp = knowledge.sharpness(&[0.0], &config)[0];
+    let burden = [cfg.disease_burden];
+    let sharp = knowledge.sharpness(&burden, &[0.0], &config)[0];
     assert!((sharp - (1.0 - cfg.disease_burden) * sober).abs() < 1e-12);
     // healers at their full number lift part of the burden
-    let cared = knowledge.sharpness(&[1.0], &config)[0];
+    let cared = knowledge.sharpness(&burden, &[1.0], &config)[0];
     assert!((cared - (1.0 - cfg.disease_burden * (1.0 - cfg.healer_relief)) * sober).abs() < 1e-12);
     // a hungry childhood leaves them duller
     knowledge.childhood = vec![0.5];
-    assert!((knowledge.sharpness(&[0.0], &config)[0] - 0.5 * sharp).abs() < 1e-12);
+    assert!((knowledge.sharpness(&burden, &[0.0], &config)[0] - 0.5 * sharp).abs() < 1e-12);
     // and clean water leaves them their wits
     let mut water = config.clone();
     water.technology.ale_share = 0.0;
-    assert!(knowledge.sharpness(&[0.0], &water)[0] > knowledge.sharpness(&[0.0], &config)[0]);
+    assert!(knowledge.sharpness(&burden, &[0.0], &water)[0] > knowledge.sharpness(&burden, &[0.0], &config)[0]);
 }
 
 #[test]

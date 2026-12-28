@@ -1113,6 +1113,63 @@ class CoalConfig:
 
 
 @dataclass(frozen=True)
+class LivesConfig:
+    """Longer lives: deaths that fall as people get richer. (Rust only.)
+
+    Most of the deaths in `DemographyConfig.annual_mortality` were from the
+    diseases of dirt, cold and crowding (`disease_share` of them, by age:
+    nearly all of young children's, few of the old's). Those scale with the
+    burden of disease on a family, which starts at 1300's
+    (`burden_in_1300`: TechnologyConfig.disease_burden, whose fevers also
+    dull the wits) and falls by up to `most` of itself with
+
+    - the family's own living (`own_part` of it: a sound and roomy house,
+      clean linen, soap, a good table). What the pay of its place buys a
+      head, in months of a grown-up's necessities, averaged over
+      `living_months` (a house and linen last), is shared among its
+      families as farm income is: `FoodConfig.labor_share` of it by what
+      their workers earn a head, so that few hands and many small children
+      live poorly, and the rest by what they own. Families who live as in
+      1300 have `living_in_1300`;
+    - what its place has built (the rest: wells, drains, privies, brick for
+      timber), which follows its people's living over `works_months` and
+      starts at `initial_works` (0 as in 1300, 1 the most);
+    - and only as far as people know what keeps them well. In 1300 the rich
+      did not, and England's peers lived no longer than its people until
+      about 1750. Where nobody reads a good living does `unread` of what it
+      can; where all do, all of it.
+
+    A living of 1300 leaves disease as it was; twice as good does a third of
+    what riches can, nine times as good four fifths, and a poorer one than
+    1300's brings more. Clean water (a lower `disease_burden`) saves lives
+    as well as wits. What remains, with nothing left to gain, is about
+    England's life around 1900: medicines that cure came later. Hunger,
+    cold and events kill besides, as before, and an epidemic takes fewer
+    where disease finds less to feed on.
+
+    Off, people die at 1300's rates however they live."""
+
+    enabled: bool = True
+    disease_share: tuple[tuple[int, float], ...] = (
+        (0, 0.7),
+        (1, 0.85),
+        (5, 0.8),
+        (15, 0.65),
+        (40, 0.5),
+        (60, 0.3),
+        (80, 0.1),
+    )
+    burden_in_1300: float = 0.4
+    most: float = 0.75
+    own_part: float = 0.5
+    living_in_1300: float = 0.65
+    living_months: float = 60.0
+    unread: float = 0.3
+    works_months: float = 240.0
+    initial_works: float = 0.0
+
+
+@dataclass(frozen=True)
 class AroundConfig:
     """The country around a region: whom it can send. (Rust only.)
 
@@ -1473,6 +1530,7 @@ class Config:
     technology: TechnologyConfig = field(default_factory=TechnologyConfig)
     around: AroundConfig = field(default_factory=AroundConfig)
     coal: CoalConfig = field(default_factory=CoalConfig)
+    lives: LivesConfig = field(default_factory=LivesConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

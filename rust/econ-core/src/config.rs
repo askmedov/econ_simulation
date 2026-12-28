@@ -461,6 +461,23 @@ pub struct CoalConfig {
     pub depth_exponent: f64,
 }
 
+/// Deaths that fall as people get richer (see `lives.rs`; Python's
+/// `LivesConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LivesConfig {
+    pub enabled: bool,
+    pub disease_share: Vec<(i64, f64)>,
+    pub burden_in_1300: f64,
+    pub most: f64,
+    pub own_part: f64,
+    pub living_in_1300: f64,
+    pub living_months: f64,
+    pub unread: f64,
+    pub works_months: f64,
+    pub initial_works: f64,
+}
+
 /// The country around a region, and whom it can send (see `around.rs`;
 /// Python's `AroundConfig`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -603,6 +620,7 @@ pub struct Config {
     pub technology: TechnologyConfig,
     pub around: AroundConfig,
     pub coal: CoalConfig,
+    pub lives: LivesConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

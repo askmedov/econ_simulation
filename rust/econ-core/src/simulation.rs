@@ -16,6 +16,7 @@ use crate::finance;
 use crate::grid::{average, div_or, Grid};
 use crate::healthcare;
 use crate::households;
+use crate::lives;
 use crate::livestock;
 use crate::lords;
 use crate::market;
@@ -39,8 +40,9 @@ use crate::world::{create_world, World};
 /// `metrics::family_wealth`), the yearly interest rate, what its borrowers
 /// owe the town's lenders and the plots those lenders took there for debts
 /// (see `finance`), how well its trades know their work and the share who
-/// read (see `technology`), and the share of homes' heat from coal.
-pub const PLACE_SERIES: [&str; 21] = [
+/// read (see `technology`), the share of homes' heat from coal, and the
+/// burden of disease against 1300's (see `lives`).
+pub const PLACE_SERIES: [&str; 22] = [
     "population",
     "births",
     "deaths",
@@ -62,6 +64,7 @@ pub const PLACE_SERIES: [&str; 21] = [
     "technique",
     "literacy",
     "homes_on_coal",
+    "disease",
 ];
 
 const MONTH_ABBR: [&str; 13] = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -71,12 +74,12 @@ pub struct Simulation {
     pub streams: RandomStreams,
     pub world: World,
     pub records: Vec<MonthRecord>,
-    pub log: Vec<String>,                               // notable happenings, in order (as Python's)
-    pub chronicle: Chronicle,                           // what happened, ranked by importance
-    short_since: Vec<Option<i64>>,                      // place -> month rationing began
-    pub places: Vec<Vec<Vec<f64>>>,                     // per series in PLACE_SERIES: month by month, per place
-    at_risk: std::collections::VecDeque<rules::AtRisk>, // the last twelve months, for the life table
-    start_prices: Vec<f64>, // each product's price at the start, by people: output at them is real output
+    pub log: Vec<String>,           // notable happenings, in order (as Python's)
+    pub chronicle: Chronicle,       // what happened, ranked by importance
+    short_since: Vec<Option<i64>>,  // place -> month rationing began
+    pub places: Vec<Vec<Vec<f64>>>, // per series in PLACE_SERIES: month by month, per place
+    at_risk: std::collections::VecDeque<rules::AtRiskByLiving>, // the last twelve months, for the life tables
+    start_prices: Vec<f64>,         // each product's price at the start, by people: output at them is real output
 }
 
 /// What the world beyond pays a unit of a craft at each place (0: it buys
@@ -1326,7 +1329,30 @@ impl Simulation {
         } else {
             mods.mortality_mult.clone()
         };
-        let risk = rules::death_chance(&world.population, &mortality, config, None);
+        // How heavily disease lies on each family follows how well its place
+        // and it live, what the place has built and how many read (see
+        // `lives`).
+        let necessities = metrics::cost_of_living(&prices_at_home, config);
+        let family_size = households::sizes(&world.population, world.households.len());
+        let mut family_pay = economy::family_pay(&world.population, &world.pay, world.households.len());
+        for h in 0..n_hh {
+            family_pay[h] += staff_income[h] + healer_income[h];
+        }
+        let family_worth = metrics::family_wealth(world, &plot_price, config);
+        let home = &world.households.location;
+        let pay_buys = lives::pay_buys(&family_size, home, &family_pay, &necessities);
+        if let Some(lives) = &mut world.lives {
+            lives.month(&pay_buys, config);
+        }
+        let place_living = world.lives.as_ref().map_or(&pay_buys, |lives| &lives.living);
+        let family_living = lives::family_living(&family_size, home, &family_pay, &family_worth, place_living, config);
+        let literacy = &world.knowledge.literacy;
+        let disease = world.lives.as_mut().map(|l| l.on_families(&family_size, home, &family_living, literacy, config));
+        let burden = match &world.lives {
+            Some(lives) => lives.burden.clone(),
+            None => vec![config.technology.disease_burden; n],
+        };
+        let risk = rules::death_chance(&world.population, &mortality, disease.as_deref(), config, None);
         let healers_at_work: Vec<f64> =
             (0..n).map(|v| if world.council.formed[v] { healers[v] } else { 0.0 }).collect();
         let (care, treated) = healthcare::treat(&mut world.population, &healers_at_work, &risk, config);
@@ -1334,16 +1360,11 @@ impl Simulation {
         // 9. Deaths, births, ageing. Businesses with more orders than workers
         // take people on; those with too many let some go to trades that are
         // short. Farms aim to grow a little more than the place eats.
-        let mut at_risk = rules::AtRisk::default();
-        let died = rules::deaths(
-            &mut world.population,
-            &mortality,
-            config,
-            self.streams.get("deaths"),
-            n,
-            Some(&care),
-            &mut at_risk,
-        );
+        let mut at_risk = rules::AtRiskByLiving::default();
+        let chance = rules::death_chance(&world.population, &mortality, disease.as_deref(), config, Some(&care));
+        let quarter = lives::quarters_by_living(&family_size, &family_living);
+        let deaths_stream = self.streams.get("deaths");
+        let died = rules::deaths(&mut world.population, &chance, deaths_stream, n, &quarter, &mut at_risk);
         let cover = rules::wage_cover(&average_pay, &food_price, &need, &all_workers);
         // How well a family can live here: by its wage, or by what the land
         // yields per person after seed and the lord's share (a place thinned
@@ -1620,7 +1641,6 @@ impl Simulation {
             .collect();
         let found = if config.technology.enabled {
             let coins_here = world.households.by_place(n, |h| world.households.money[h]);
-            let necessities = metrics::cost_of_living(&prices_at_home, config);
             let means: Vec<f64> = (0..n)
                 .map(|v| div_or(coins_here[v], people[v] * necessities[v], config.technology.means_months))
                 .collect();
@@ -1633,6 +1653,7 @@ impl Simulation {
                 means: &means,
                 fed: &fed,
                 care: &care_now,
+                burden: &burden,
             };
             technology::advance(&mut world.knowledge, &month, &world.geo, config, self.streams.get("technology"))
         } else {
@@ -1674,7 +1695,12 @@ impl Simulation {
         let living_here = metrics::cost_of_living(&prices_at_home, config);
         let people_weights: Vec<f64> = final_people.iter().map(|p| p.max(1e-9)).collect();
         let living = average(&living_here, &people_weights);
-        let sharpness_here = world.knowledge.sharpness(&care_now, config);
+        let sharpness_here = world.knowledge.sharpness(&burden, &care_now, config);
+        // (against 1300's; with `lives` off, as many die of it as then)
+        let disease_here: Vec<f64> = match &world.lives {
+            Some(lives) => lives.burden.iter().map(|b| b / config.lives.burden_in_1300).collect(),
+            None => vec![1.0; n],
+        };
         let wage_now = if workers_total > 0.0 { earned.sum() / workers_total } else { 0.0 };
         let net_worth = metrics::family_wealth(world, &plot_price, config);
         let wealth_here = {
@@ -1690,17 +1716,18 @@ impl Simulation {
         if self.at_risk.len() > 12 {
             self.at_risk.pop_front();
         }
-        let (life_expectancy, under_five_deaths) = {
+        let usual_chances = rules::MortalityTable::new(config);
+        let life_table = |of: fn(&rules::AtRiskByLiving) -> &rules::AtRisk| {
             let mut window = rules::AtRisk::default();
-            for month in &self.at_risk {
+            for month in self.at_risk.iter().map(of) {
                 for age in 0..=rules::OLDEST {
                     window.people[age] += month.people[age];
                     window.dying[age] += month.dying[age];
                 }
             }
-            let usual = rules::MortalityTable::new(config);
-            metrics::life_table(&window.people, &window.dying, |age| usual.rate(age as i32))
+            metrics::life_table(&window.people, &window.dying, |age| usual_chances.rate(age as i32))
         };
+        let (life_expectancy, under_five_deaths) = life_table(|m| &m.all);
         let record = MonthRecord {
             month_number,
             year: world.year(),
@@ -1858,6 +1885,9 @@ impl Simulation {
             wealth: div_or(net_worth.iter().sum(), sum(&final_people), 0.0),
             life_expectancy,
             under_five_deaths,
+            life_expectancy_poor: life_table(|m| &m.poorest).0,
+            life_expectancy_rich: life_table(|m| &m.best_off).0,
+            disease: average(&disease_here, &people_weights),
             interest_rate: average(&world.interest, &final_people.iter().map(|p| p.max(1e-9)).collect::<Vec<_>>()),
             lenders_coins: sum(&world.lenders.cash),
             lenders_claims: sum(&world.lenders.claims),
@@ -1885,7 +1915,7 @@ impl Simulation {
         };
         let staples_share: Vec<f64> =
             (0..n).map(|v| div_or(staples_bought_here[v], staples_needed_here[v], 1.0)).collect();
-        let series: [&[f64]; 21] = [
+        let series: [&[f64]; 22] = [
             &final_people,
             &born,
             &died,
@@ -1907,6 +1937,7 @@ impl Simulation {
             &technique_here,
             &world.knowledge.literacy,
             &homes_on_coal,
+            &disease_here,
         ];
         for (k, values) in series.iter().enumerate() {
             self.places[k].push(values.to_vec());
