@@ -7,10 +7,10 @@ Rust is [docs/RUST_HANDOFF.md](docs/RUST_HANDOFF.md); the viewer to watch the
 country evolve is built (`econ-sim view`; its hand-off was
 [docs/GUI_HANDOFF.md](docs/GUI_HANDOFF.md)).
 
-Last updated: October 2026, after the Rust engine's milestones 1-7 and its
+Last updated: December 2026, after the Rust engine's milestones 1-7 and its
 Phase 3 work through ten million people, starting points, a ranked log, a
-richer economy of four resources and a viewer (the Python model at the end
-of Phase 3 step 4).
+richer economy of four resources, a viewer, lenders, growing technique and
+runs of a century by quarter (the Python model at the end of Phase 3 step 4).
 
 ## What this is
 
@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-technology` (Rust); the
+- **Latest work:** branch `claude/rust-quarterly` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-technology`), each
+  one per step (`claude/village-model` ... `claude/rust-quarterly`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -73,9 +73,8 @@ validation runs.
   plague, crowded, lean or full barns, short of coin, heavy lords, free
   peasants, in debt, war-torn, worn land, open or closed trade...), any
   parameter changed from the command line (`--set`, `--scale`), and
-  `econ-sim starts` to compare them from the same seeds for up to ten
-  years, with or without an event. Runs need not be longer than ten years
-  (the user's direction).
+  `econ-sim starts` to compare them from the same seeds, with or without
+  an event.
 - **The log is ranked by importance** (branch `claude/rust-chronicle`;
   PLAN.md, "Rust engine", section 13): year by year, the year in brief
   first, then each month's entries from rank 1 (much of the region, or a
@@ -169,6 +168,22 @@ validation runs.
   a region that outgrows the world draws 6% a year from it and burns its
   woods (no coal yet); closed to arrivals, the enlightened region nearly
   triples its output a head in 50 years.
+- **Ten, fifty or a hundred years, by quarter** (branch
+  `claude/rust-quarterly`; PLAN.md, "Rust engine", section 21; the user's
+  direction): people still decide every month, and what a run leaves is
+  gathered into calendar quarters: its files, tables, log and page. Ten
+  years by default, `--years 50` or `100` for longer, `--every month` for
+  the months; `records` and `places` stay monthly. The page has a switch
+  for the first 10 or 50 years or all 100. Century runs showed pay and
+  prices drifting without limit (grain at 0.05 coins against the world's
+  1.61, salt at 71), so customary pay is now tied to what the world pays
+  for grain, carting included, and a town's to its countryside's: prices
+  stay near the world's over a century. Ten-year results move
+  too (at 100,000 people in year ten: grain and tools over two-fifths
+  dearer, the real wage 29% lower, deaths the same, 1.7% fewer people);
+  `--set town.wage_ties=false` gives the old ones, month for month. A century
+  says more about directions than sizes: arrivals from beyond have no
+  limit, there is no coal, and no new villages appear.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size

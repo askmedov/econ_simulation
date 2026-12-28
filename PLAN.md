@@ -3441,3 +3441,120 @@ commit.
   the woods run out; arrivals limited by the world's people and the
   distance they come, so that a growing region keeps more of its gains;
   and salt's price, which drifts up over decades.
+
+### 21. Ten, fifty or a hundred years, shown by quarter (built)
+
+Branch `claude/rust-quarterly`. The user's direction: "do it quarterly",
+going "the next 10, 50 or 100 years", with "the decisions made on a
+monthly cadence". So the engine's month stays as it is, and what a run
+leaves is gathered into quarters. Century runs turned out to be wrong in
+a way ten years had hidden (pay and prices drifted without limit), so
+this step also ties pay to the world beyond.
+
+- **Quarters** (`quarters.rs`): calendar quarters, read from the monthly
+  records and changing none of them. What happened over the quarter is
+  added up (births, deaths, harvests, coins paid), what there is at a
+  moment is taken at its end (people, savings, debts, woods), prices, pay
+  and shares are averaged; `worst_ration` keeps the hungriest month,
+  which an average would hide. A quarter the run starts or ends inside
+  has fewer months, and says so.
+- **The command line:** `--years 10` (or 50, or 100) beside `--months`;
+  a plain run and `view` cover ten years unless told otherwise. `--every
+  month` gives the months as before. `run1.csv`, `summary.csv`, the
+  printed tables, the log and the page go by quarter; in the log and the
+  page each entry keeps its month ("[1] Apr: Drought in ..."). `records`
+  and `places`, which other programs read (`scripts/parity.py`), stay
+  monthly unless given `--every quarter`.
+- **The viewer** goes quarter by quarter, with a switch for the first 10
+  or 50 years or all of a longer run: the first ten years of a century
+  are exactly the ten-year run of the same seed, so one page holds all
+  three. The switch sets the timeline, the charts, the news buttons and
+  the span of the colours. Deaths, births and moves are mapped as yearly
+  rates. Speeds run from a quarter to five years a second.
+- **What was wrong over a century.** A place's customary wage, which
+  every fair price is reckoned in, rose or fell up to 1% a month with
+  the coins its families held against what they earned. Nothing tied
+  that to the world: villages sank for good, towns and salt makers rose.
+  100,000 people from 1300, seed 42, with the previous commit: grain at
+  0.05 coins while the world beyond paid 1.61, salt at 71 (0.13 at the
+  start), and in the last decade 101 deaths per 1,000 a year.
+- **Ties** (`towns::wage_pull`, `TownConfig.wage_ties`): two pulls on the
+  customary wage, at most the same 1% a month.
+  - *One price for grain:* where a village's grain costs more to grow
+    than bringing it from the world beyond would, carting included, its
+    pay falls; where it costs less than the world pays after carting,
+    its pay rises. Between the two the old rule holds.
+  - *One countryside:* a town pays between 1 and 1.5 times what the
+    villages of its market area pay (`town_wages`); beyond that, folk
+    would move.
+  - The pull reaches its full strength a fifth past the limit
+    (`tie_slack`). These three numbers are chosen, not measured.
+- **With `--set town.wage_ties=false`** the monthly records, places and
+  the whole log are the same byte for byte as the previous commit's on
+  the seven settings of section 18. The Python model has no ties, so
+  `scripts/parity.py` turns them off.
+- **Centuries before and after** (100,000 people; means over the years
+  given; one run each):
+
+| Start, seed | Years | Grain (world) | Salt | Real wage | Deaths per 1,000 a year | Real output a head | People |
+|---|---|---|---|---|---|---|---|
+| 1300, 42, before | 1-10 | 1.18 (1.46) | 0.13 | 1.69 | 46 | 17.7 | 100,506 |
+| | 41-50 | 0.37 (1.50) | 3.07 | 2.55 | 47 | 17.8 | 131,662 |
+| | 91-100 | 0.05 (1.61) | 70.94 | 0.13 | 101 | 11.7 | 155,406 |
+| 1300, 42, tied | 1-10 | 1.41 (1.46) | 0.12 | 1.47 | 46 | 17.4 | 99,749 |
+| | 41-50 | 1.28 (1.50) | 0.22 | 2.38 | 46 | 20.2 | 105,953 |
+| | 91-100 | 2.03 (1.61) | 0.35 | 1.64 | 55 | 18.7 | 129,368 |
+| 1300, 1, before | 91-100 | 0.04 (1.57) | 60.00 | 0.13 | 68 | 13.3 | 176,510 |
+| 1300, 1, tied | 91-100 | 1.36 (1.57) | 0.32 | 2.63 | 49 | 22.8 | 127,778 |
+| enlightened, 42, before | 91-100 | 0.01 (1.61) | 33.77 | 0.05 | 52 | 27.2 | 2,094,223 |
+| enlightened, 42, tied | 91-100 | 1.02 (1.61) | 0.49 | 2.42 | 44 | 82.7 | 1,055,285 |
+
+  - The worst year with technique fixed (seed 42) killed 310 per 1,000
+    before and 112 after; from 1300, 269 and 102 (seed 42), 175 and 95
+    (seed 1).
+  - Bad years still come in clusters, about every twenty years (seed 42:
+    years 19-20, 38-40, 60-61, 72-75, 98-100 have a month under 90%
+    fed), when droughts follow one another; in the worst, about a tenth die.
+- **Ten years change too** (100,000 people, 6 seeds, the last year's
+  means): grain 1.36 to 1.96, tools 3.74 to 5.33, salt 0.21 to 0.14, the
+  real wage 1.81 to 1.29, interest 15% to 20%. Deaths stay at 49 per
+  1,000 a year, and the region ends with 97,635 people against 99,274.
+  Sections 14 to 20 were measured without the ties.
+- **How far to trust a century.** The direction of things more than their
+  size. Known to be missing or weak:
+  - births do not quite replace deaths, so a growing region grows by
+    those who come, and the world beyond never runs out of people: the
+    enlightened region reaches a million in the same 250 places;
+  - there is no coal: that region has 1% of its woods left;
+  - no new villages, towns or roads appear, and institutions, taxes and
+    the world beyond stay as they are in 1300;
+  - most of these rows are one run; over a century the luck of a seed
+    counts for much (`--runs` gives the range).
+- **The pages** (updated): "Growth From 1300" is now a century by quarter
+  (100,000 people, seed 42, 8.5 MB, made in 7 minutes beside other
+  work), and the two drought pages are remade by quarter with the ties.
+  - *The century:* in year 100 technique is 1.28 as in 1300 and 6.86
+    enlightened, reading 9% and 91%, people 115,381 and 1,073,161; the
+    enlightened region has a month under 90% fed in six years, 1300's in
+    sixteen.
+  - *A drought across a million:* deaths over two years 133,574 against
+    94,054 without it; the region eats 84% of its need in its hungriest
+    month, the towns 33%; the towns' 133,186 people fall to 54,842;
+    credit reaches 41% a year; after ten years there are 972,450 people
+    against 1,032,016.
+  - *On crowded land* (100,000 at the start of `crowded`): 26,290 deaths
+    over two years against 18,008, 72% fed in the hungriest month, the
+    towns 41%.
+- **Checks:** the Rust tests (210) and the Python tests (312)
+  pass. The full sanity check fails only the century setting, as
+  before. The stress test flags 3 of 67 scenarios, against 5: wages in
+  the two regions no longer run past the test's limit; the three left
+  (a village of 300, a ruinous climate, 95% farmers) were flagged before.
+- **Checked by tests:** a quarter is its three months, added, averaged or
+  taken at the end by measure; runs that start inside a quarter; `--years`,
+  `--every` and the files each writes; a page by quarter holds what the
+  months add up to, with its events and chronicle in the right quarter;
+  the pull on pay at, within and beyond both limits; and over forty years
+  tied prices stay near the world's where untied ones run away.
+- **Next, if wanted:** arrivals limited by the world's people; coal; and
+  several seeds a century, shown as a range on the page's charts.

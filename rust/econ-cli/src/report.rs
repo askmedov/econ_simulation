@@ -2,6 +2,8 @@
 
 use econ_core::config::{Config, Duration, EffectValue, ScheduledEvent};
 use econ_core::geography::{self, thousands};
+use econ_core::metrics::MonthRecord;
+use econ_core::quarters::{self, Every};
 use econ_core::scenarios::{effect_by, series, spread_by_month, Comparison, Effect, Run, Spread};
 
 const MONTH_ABBR: [&str; 13] = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -52,8 +54,34 @@ fn g(x: f64) -> String {
     }
 }
 
-fn label(month_number: i64, month: i64, year: i64) -> String {
-    format!("{month_number:>3}  {} Y{year}", MONTH_ABBR[month as usize])
+/// The step's number and when it is: "  4  Apr Y1", or "  2  Apr-Jun Y1".
+fn label(step: usize, record: &MonthRecord, every: Every) -> String {
+    let month = record.month as usize;
+    let when = match every {
+        Every::Month => MONTH_ABBR[month].to_string(),
+        Every::Quarter => {
+            let q = quarters::quarter_of(record.month) as usize;
+            format!("{}-{}", MONTH_ABBR[3 * q - 2], MONTH_ABBR[3 * q])
+        }
+    };
+    format!("{:>3}  {when} Y{}", step + 1, record.year)
+}
+
+/// "18 months", or "10 years".
+pub fn span(months: i64) -> String {
+    if months >= 24 && months % 12 == 0 {
+        format!("{} years", months / 12)
+    } else {
+        format!("{months} month{}", if months == 1 { "" } else { "s" })
+    }
+}
+
+/// The heading of the first column.
+fn heading(every: Every) -> &'static str {
+    match every {
+        Every::Month => "Month",
+        Every::Quarter => "Quarter",
+    }
 }
 
 pub fn event_label(forced: &[ScheduledEvent]) -> String {
@@ -68,7 +96,7 @@ pub fn forced_label(e: &ScheduledEvent) -> String {
     format!("{} in month {}{place}", e.event.replace('_', " "), e.month)
 }
 
-pub fn print_header(config: &Config, forced: &[ScheduledEvent], runs: usize) {
+pub fn print_header(config: &Config, forced: &[ScheduledEvent], runs: usize, every: Every) {
     let v = &config.villages[0];
     if config.map.enabled {
         let geo = geography::build(config).expect("a valid map");
@@ -83,9 +111,10 @@ pub fn print_header(config: &Config, forced: &[ScheduledEvent], runs: usize) {
     }
     let randomness = if config.random_events { "random events on" } else { "no random events" };
     println!(
-        "{} months from {} of year 1; seed {}; {runs} run{}; {randomness}",
-        config.months,
+        "{} from {} of year 1, shown by {} (people decide every month); seed {}; {runs} run{}; {randomness}",
+        span(config.months),
         MONTH_NAME[config.start_month as usize],
+        every.name(),
         config.seed,
         if runs != 1 { "s" } else { "" }
     );
@@ -124,16 +153,34 @@ fn range(s: &Spread, f: &dyn Fn(f64) -> String) -> String {
     format!("{} ({}-{})", f(s.mean), f(s.low), f(s.high))
 }
 
-pub fn print_months(runs: &[Run]) {
+/// The runs step by step; `by_month` are the same runs month by month (a
+/// quarter also shows its hungriest month).
+pub fn print_steps(runs: &[Run], by_month: &[Run], every: Every) {
     if runs.len() == 1 {
+        let months = &by_month[0].records;
+        let worst: Vec<f64> = quarters::steps(months, every)
+            .into_iter()
+            .map(|step| months[step].iter().map(|m| m.ration).fold(f64::INFINITY, f64::min))
+            .collect();
+        let quarterly = every == Every::Quarter;
         println!(
-            "{:<12} {:>9} {:>6} {:>6} {:>11} {:>6} {:>6} {:>7} {:>8} {:>7}  Events",
-            "Month", "Pop", "Born", "Died", "Stock", "Price", "Wage", "Ration", "Poorest", "Health"
+            "{:<16} {:>9} {:>6} {:>6} {:>11} {:>6} {:>6} {:>7} {}{:>8} {:>7}  Events",
+            heading(every),
+            "Pop",
+            "Born",
+            "Died",
+            "Stock",
+            "Price",
+            "Wage",
+            "Ration",
+            if quarterly { format!("{:>7} ", "Worst") } else { String::new() },
+            "Poorest",
+            "Health"
         );
-        for r in &runs[0].records {
+        for (i, r) in runs[0].records.iter().enumerate() {
             println!(
-                "{:<12} {:>9} {:>6} {:>6} {:>11} {:>6.2} {:>6.2} {:>7} {:>8} {:>7.0}  {}",
-                label(r.month_number, r.month, r.year),
+                "{:<16} {:>9} {:>6} {:>6} {:>11} {:>6.2} {:>6.2} {:>7} {}{:>8} {:>7.0}  {}",
+                label(i, r, every),
                 commas(r.population as f64, 0),
                 r.births,
                 r.deaths,
@@ -141,18 +188,28 @@ pub fn print_months(runs: &[Run]) {
                 r.food_price,
                 r.wage,
                 pct(r.ration),
+                if quarterly { format!("{:>7} ", pct(worst[i])) } else { String::new() },
                 pct(r.poorest_fifth_ration),
                 r.avg_health,
                 r.events.replace('_', " ").replace('+', ", ")
             );
+        }
+        if quarterly {
+            println!("(Ration: the quarter's average; Worst: its hungriest month)");
         }
         return;
     }
     // Many runs: averages, with the range 80% of runs fall into.
     println!("Averages across runs (80% of runs fall in the range in brackets)");
     println!(
-        "{:<12} {:>18} {:>16} {:>17} {:>17} {:>17} {:>7}",
-        "Month", "Pop", "Died so far", "Food price", "Ration", "Poorest fifth", "Health"
+        "{:<16} {:>18} {:>16} {:>17} {:>17} {:>17} {:>7}",
+        heading(every),
+        "Pop",
+        "Died so far",
+        "Food price",
+        "Ration",
+        "Poorest fifth",
+        "Health"
     );
     let cumulative: Vec<Vec<f64>> = series(runs, "deaths")
         .iter()
@@ -174,8 +231,8 @@ pub fn print_months(runs: &[Run]) {
     let health = spread_by_month(&series(runs, "avg_health"));
     for (i, r) in runs[0].records.iter().enumerate() {
         println!(
-            "{:<12} {:>18} {:>16} {:>17} {:>17} {:>17} {:>7.0}",
-            label(r.month_number, r.month, r.year),
+            "{:<16} {:>18} {:>16} {:>17} {:>17} {:>17} {:>7.0}",
+            label(i, r, every),
             range(&pop[i], &|x| format!("{x:.0}")),
             range(&deaths[i], &|x| format!("{x:.1}")),
             range(&price[i], &|x| format!("{x:.2}")),
@@ -203,18 +260,28 @@ fn cumulative_gap(a: &[Run], b: &[Run], metric: &str) -> Vec<f64> {
     out
 }
 
-pub fn print_comparison(baseline: &[Run], scenario: &[Run]) {
+pub fn print_comparison(baseline: &[Run], scenario: &[Run], every: Every) {
     let averaged = baseline.len() > 1;
     if averaged {
         println!("Averages of {} paired runs", baseline.len());
     }
     println!(
-        "{:<12} {:>21} {:>15} {:>15} {:>13} {:>9} {:>9}",
+        "{:<16} {:>21} {:>15} {:>15} {:>13} {:>9} {:>9}",
         "", "Food in store", "Food price", "Ration", "Health", "Extra", "Fewer"
     );
     println!(
-        "{:<12} {:>10}{:>11} {:>8}{:>7} {:>8}{:>7} {:>8}{:>5} {:>9} {:>9}",
-        "Month", "without", "with", "without", "with", "without", "with", "without", "with", "deaths", "births"
+        "{:<16} {:>10}{:>11} {:>8}{:>7} {:>8}{:>7} {:>8}{:>5} {:>9} {:>9}",
+        heading(every),
+        "without",
+        "with",
+        "without",
+        "with",
+        "without",
+        "with",
+        "without",
+        "with",
+        "deaths",
+        "births"
     );
     let stock = (mean_by_month(baseline, "food_stock"), mean_by_month(scenario, "food_stock"));
     let price = (mean_by_month(baseline, "food_price"), mean_by_month(scenario, "food_price"));
@@ -225,8 +292,8 @@ pub fn print_comparison(baseline: &[Run], scenario: &[Run]) {
     let count = |x: f64| if averaged { format!("{x:>9.1}") } else { format!("{x:>9.0}") };
     for (i, r) in baseline[0].records.iter().enumerate() {
         println!(
-            "{:<12} {:>10}{:>11} {:>8.2}{:>7.2} {:>8}{:>7} {:>8.0}{:>5.0} {} {}",
-            label(r.month_number, r.month, r.year),
+            "{:<16} {:>10}{:>11} {:>8.2}{:>7.2} {:>8}{:>7} {:>8.0}{:>5.0} {} {}",
+            label(i, r, every),
             commas(stock.0[i], 0),
             commas(stock.1[i], 0),
             price.0[i],
@@ -256,7 +323,7 @@ fn number(value: f64, sign: bool, decimals: usize) -> String {
 }
 
 pub fn print_effect(result: &Effect, forced: &[ScheduledEvent], runs: usize, months: i64) {
-    print!("\nEffect of {} over {months} months", event_label(forced));
+    print!("\nEffect of {} over {}", event_label(forced), span(months));
     if runs == 1 {
         println!(" (one run):");
     } else {
@@ -395,7 +462,7 @@ pub fn print_outlook(runs: &[Run]) {
     let months = pop[0].len();
     let end = pop.iter().map(|v| v[months - 1]).sum::<f64>() / runs.len() as f64;
     let average = if runs.len() == 1 { String::new() } else { format!(" (average of {} runs)", runs.len()) };
-    println!("\nAfter {months} months{average}:");
+    println!("\nAfter {}{average}:", span(months as i64));
     println!("  Population {start} -> {end:.0}; births {:.0}, deaths {:.0}", total("births"), total("deaths"));
     println!("  Months the village ate under 97% of its food need: {hungry:.1}");
 }
@@ -443,8 +510,9 @@ pub fn print_events(config: &Config) {
 
 /// The first run's chronicle of each arm: as text, from rank 1 down to
 /// `most_rank`, and every entry as JSON.
-pub fn chronicles(arms: &[(&str, &econ_core::scenarios::Run)], most_rank: u8) -> (String, String) {
-    let mut text = String::from("What happened, year by year and month by month, the most important first. Ranks:\n");
+pub fn chronicles(arms: &[(&str, &econ_core::scenarios::Run)], most_rank: u8, every: Every) -> (String, String) {
+    let step = every.name();
+    let mut text = format!("What happened, year by year and {step} by {step}, the most important first. Ranks:\n");
     for rank in econ_core::chronicle::RANKS.iter().take(most_rank as usize) {
         text += &format!("  [{rank}\n").replacen(':', "]", 1);
     }
@@ -452,7 +520,7 @@ pub fn chronicles(arms: &[(&str, &econ_core::scenarios::Run)], most_rank: u8) ->
     json.insert("ranks".into(), serde_json::json!(econ_core::chronicle::RANKS));
     for (title, run) in arms {
         text += &format!("\n{title} (seed {}):\n", run.config.seed);
-        text += &run.chronicle.text(&run.records, most_rank);
+        text += &run.chronicle.text(&run.records, most_rank, every);
         let key = if title.starts_with("With") { "with_forced_events" } else { "without_forced_events" };
         json.insert(key.into(), serde_json::json!(run.chronicle.entries));
     }

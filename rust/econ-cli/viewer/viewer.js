@@ -1,11 +1,16 @@
-// The viewer: a finished run of econ-sim, replayed month by month. The data
-// is in the page (written by `econ-sim view`); nothing here changes it.
+// The viewer: a finished run of econ-sim, replayed quarter by quarter (or
+// month by month: DATA.every). The data is in the page (written by
+// `econ-sim view`); nothing here changes it. A "step" below is a quarter,
+// or a month, of the run, from 1.
 (function () {
   "use strict";
 
   const DATA = JSON.parse(document.getElementById("run").textContent);
   const P = DATA.places.name.length;
-  const M = DATA.months;
+  const EVERY = DATA.every;         // "quarter" or "month"
+  const A_YEAR = DATA.a_year;       // steps in a year
+  const STEPS = DATA.steps;         // in the whole run
+  let M = STEPS;                    // shown: fewer for the first 10 or 50 years
   const ARMS = DATA.arms.length;
   const PAIRED = ARMS > 1;
   // What a run is called where there is little room ("Without", or a start's name).
@@ -16,6 +21,7 @@
   const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August",
     "September", "October", "November", "December"];
   const SHORT_MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const EVERY_NAME = EVERY[0].toUpperCase() + EVERY.slice(1);
   const FAMINE = DATA.thresholds.famine;
   const SHORT = DATA.thresholds.short;
 
@@ -41,18 +47,18 @@
 
   // ---------------------------------------------------------------- state
 
-  const firstEvent = DATA.events.length ? Math.min(...DATA.events.map((e) => e.month)) : null;
+  const firstEvent = DATA.events.length ? Math.min(...DATA.events.map((e) => e.step)) : null;
   const state = {
-    month: 1,                    // 1 = the first month of the run
+    step: 1,                     // 1 = the first quarter of the run
     view: PAIRED ? "with" : "run", // "without", "with", "gap" or "run"
     measure: "food_price" in SI ? "food_price" : SERIES[0].key,
     selected: -1,                // a place, chosen on the map
     lit: [],                     // places of the chosen chronicle entry
     litEntry: null,
     rankMax: 3,
-    span: {},                    // per measure: colours span the whole "run", or this "month"
+    span: {},                    // per measure: colours span the whole "run", or this "step"
     playing: false,
-    speed: 2,
+    speed: EVERY === "quarter" ? 4 : 2, // steps a second
     roads: true,
     resources: false,
     villages: false,
@@ -111,7 +117,7 @@
 
   // ------------------------------------------------------- the packed data
 
-  // values[arm][series] holds month by month (rows), place by place.
+  // values[arm][series] holds step by step (rows), place by place.
   let values = null;
 
   function bytesOf(base64) {
@@ -134,11 +140,11 @@
       const arm = [];
       for (let s = 0; s < SERIES.length; s++) {
         const kept = SERIES[s].kept;
-        const out = new Float32Array(M * P);
-        const whole = a === 0 ? new Int32Array(M * P) : null;
+        const out = new Float32Array(STEPS * P);
+        const whole = a === 0 ? new Int32Array(STEPS * P) : null;
         for (let p = 0; p < P; p++) {
           let q = 0;
-          for (let t = 0; t < M; t++) {
+          for (let t = 0; t < STEPS; t++) {
             let x = 0, mult = 1, b;
             do { b = raw[at++]; x += (b & 0x7f) * mult; mult *= 128; } while (b >= 0x80);
             q += x % 2 === 1 ? -(x + 1) / 2 : x / 2;
@@ -159,7 +165,13 @@
   const raw = (a, s, t, p) => values[a][s][(t - 1) * P + p];
   const peopleIn = (a, t, p) => raw(a, SI.population, t, p);
 
-  // The value of measure s at place p in month t, as the map shows it.
+  // The months of the run in step t: three to a quarter, but for one cut
+  // short by the run's start or end.
+  const PER = 12 / A_YEAR;
+  const monthsBefore = (DATA.start_month - 1) % PER;
+  const monthsIn = (t) => Math.min(t * PER - monthsBefore, DATA.months) - Math.max(0, (t - 1) * PER - monthsBefore);
+
+  // The value of measure s at place p in step t, as the map shows it.
   function shown(s, a, t, p) {
     const series = SERIES[s];
     const v = raw(a, s, t, p);
@@ -169,7 +181,7 @@
         const start = DATA.places.people[p];
         return start > 0 ? v / start - 1 : NaN;
       }
-      case "rate": return people > 0 ? (1000 * v) / people : NaN;
+      case "rate": return people > 0 ? (1000 * v * 12) / monthsIn(t) / people : NaN;
       case "count": return v;
       default: return people > 0 ? v : NaN;
     }
@@ -267,7 +279,7 @@
   // ------------------------------------------------------- colour scales
 
   // A scale turns a value into a colour; its domain is fixed over the
-  // whole run, so a colour means the same in every month.
+  // years shown, so a colour means the same in every quarter.
   const scaleCache = new Map();
   function percentile(sorted, q) {
     if (!sorted.length) return NaN;
@@ -279,15 +291,14 @@
   // which grows no grain, would stretch it and pale the countryside)
   const isVillage = DATA.places.kind.map((k) => k === "village");
   const hasVillages = isVillage.some(Boolean);
-  function sample(fn, arms, month, villagesOnly) {
+  function sample(fn, arms, only, villagesOnly) {
     const out = [];
-    const months = month ? 1 : M;
-    const step = Math.max(1, Math.floor((months * P * arms.length) / 120000));
+    const each = Math.max(1, Math.floor(((only ? 1 : M) * P * arms.length) / 120000));
     let k = 0;
     for (const a of arms) {
-      for (let t = month || 1; t <= (month || M); t++) {
+      for (let t = only || 1; t <= (only || M); t++) {
         for (let p = 0; p < P; p++) {
-          if (k++ % step) continue;
+          if (k++ % each) continue;
           if (villagesOnly && !isVillage[p]) continue;
           const v = fn(a, t, p);
           if (Number.isFinite(v)) out.push(v);
@@ -302,19 +313,19 @@
     const f = rough / mag;
     return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
   }
-  // Prices and sums are coloured by this month's spread at first (where it
+  // Prices and sums are coloured by this quarter's spread at first (where it
   // is dear now); famine, deaths, leaving and people by the whole run's, so
-  // a colour means the same in every month.
+  // a colour means the same in every quarter.
   function spanOf(s) {
     const key = SERIES[s].key;
-    return state.span[key] || (SERIES[s].show === "level" ? "month" : "run");
+    return state.span[key] || (SERIES[s].show === "level" ? "step" : "run");
   }
   function scaleFor(s, view) {
     const gap = view === "gap";
-    // (this month's colours: the month shown, in the run shown)
-    const month = spanOf(s) === "month" ? state.month : 0;
-    const arms = month ? [armOf(view)] : PAIRED ? [0, 1] : [0];
-    const key = `${SERIES[s].key}:${gap ? "gap" : "level"}:${month}:${month ? arms[0] : ""}`;
+    // (this quarter's colours: the quarter shown, in the run shown)
+    const only = spanOf(s) === "step" ? state.step : 0;
+    const arms = only ? [armOf(view)] : PAIRED ? [0, 1] : [0];
+    const key = `${SERIES[s].key}:${gap ? "gap" : "level"}:${only}:${only ? arms[0] : ""}`;
     if (scaleCache.has(key)) return scaleCache.get(key);
     const series = SERIES[s];
     const worseHigh = series.worse === "high";
@@ -333,9 +344,9 @@
         position: (v) => (Math.min(1.15, Math.max(0.5, v)) - 0.5) / 0.65,
       };
     } else if (gap || series.show === "change") {
-      const vals = gap ? sample((a, t, p) => gapShown(s, t, p), [0], month)
-        : sample((a, t, p) => shown(s, a, t, p), arms, month);
-      const floor = series.show === "share" ? 0.01 : series.show === "rate" ? 0.5 : series.show === "count" ? 1 : 0.02;
+      const vals = gap ? sample((a, t, p) => gapShown(s, t, p), [0], only)
+        : sample((a, t, p) => shown(s, a, t, p), arms, only);
+      const floor = series.show === "share" ? 0.01 : series.show === "rate" ? 5 : series.show === "count" ? 1 : 0.02;
       let d = Math.max(Math.abs(percentile(vals, 0.02)), Math.abs(percentile(vals, 0.98)), floor);
       const step = niceStep(d, 2);
       d = Math.ceil(d / step) * step;
@@ -352,7 +363,7 @@
         position: (v) => (Math.max(-d, Math.min(d, v)) + d) / (2 * d),
       };
     } else {
-      const vals = sample((a, t, p) => shown(s, a, t, p), arms, month, series.show === "level" && hasVillages);
+      const vals = sample((a, t, p) => shown(s, a, t, p), arms, only, series.show === "level" && hasVillages);
       let lo = percentile(vals, 0.02), hi = percentile(vals, 0.98);
       if (series.show === "count" || series.show === "rate") lo = 0;
       // (a share gets at least five points of colour, but never below nothing:
@@ -501,7 +512,7 @@
     }
     const s = SI[state.measure];
     const scale = scaleFor(s, state.view);
-    for (let p = 0; p < P; p++) out[p] = scale.colour(mapValue(s, state.month, p));
+    for (let p = 0; p < P; p++) out[p] = scale.colour(mapValue(s, state.step, p));
     return out;
   }
 
@@ -541,7 +552,7 @@
     const unit = Math.max(1.2, map.spacing * 0.09);
     for (let p = 0; p < P; p++) {
       if (DATA.places.kind[p] !== "village") continue;
-      const people = peopleIn(a, state.month, p);
+      const people = peopleIn(a, state.step, p);
       if (!(people > 0)) continue;
       const r = Math.max(0.8, Math.min(map.spacing * 0.3, unit * Math.sqrt(people / 300)));
       g.beginPath(); g.arc(map.px[p], map.py[p], r, 0, 2 * Math.PI); g.fill();
@@ -687,16 +698,16 @@
       for (const a of [0, 1]) {
         out.push(el("div", { class: "tip-row" },
           el("span", { class: "tip-label" }, el("i", { class: "swatch " + (a ? "with" : "without") }), DATA.arms[a].label),
-          el("b", { text: formatShown(series, shown(s, a, state.month, p), false) })));
+          el("b", { text: formatShown(series, shown(s, a, state.step, p), false) })));
       }
       out.push(el("div", { class: "tip-row" }, el("span", { class: "tip-label", text: "The gap" }),
-        el("b", { text: formatShown(series, gapShown(s, state.month, p), true) })));
+        el("b", { text: formatShown(series, gapShown(s, state.step, p), true) })));
     } else {
-      out.push(el("div", { class: "tip-row" }, el("span", { class: "tip-label", text: "This month" }),
-        el("b", { text: formatShown(series, shown(s, 0, state.month, p), false) })));
+      out.push(el("div", { class: "tip-row" }, el("span", { class: "tip-label", text: `This ${EVERY}` }),
+        el("b", { text: formatShown(series, shown(s, 0, state.step, p), false) })));
     }
     out.push(el("div", { class: "tip-row" }, el("span", { class: "tip-label", text: "People" }),
-      el("span", { text: fmtInt(peopleIn(armOf(state.view), state.month, p)) })));
+      el("span", { text: fmtInt(peopleIn(armOf(state.view), state.step, p)) })));
     return out;
   }
 
@@ -773,11 +784,11 @@
     if (gap) {
       const pair = DATA.versus ? `${DATA.arms[1].label.toLowerCase()} than ${DATA.arms[0].label.toLowerCase()}` : "with the forced events than without";
       text += series.show === "level" || series.show === "change"
-        ? ` Coloured by how much higher or lower it is ${pair}, in the same month; red is worse.`
-        : ` Coloured by the difference ${DATA.versus ? `${DATA.arms[1].label.toLowerCase()} makes` : "with the forced events"}, in the same month; red is worse.`;
+        ? ` Coloured by how much higher or lower it is ${pair}, in the same ${EVERY}; red is worse.`
+        : ` Coloured by the difference ${DATA.versus ? `${DATA.arms[1].label.toLowerCase()} makes` : "with the forced events"}, in the same ${EVERY}; red is worse.`;
     } else if (scale.kind === "sequential") {
       const whose = series.show === "level" && hasVillages ? "villages" : "places";
-      text += ` Colours run from the 2nd to the 98th percentile of the ${whose} ${spanOf(s) === "month" ? "this month" : "over the whole run"}` + (scale.log ? ", on a log scale." : ".");
+      text += ` Colours run from the 2nd to the 98th percentile of the ${whose} ${spanOf(s) === "step" ? `this ${EVERY}` : M < STEPS ? "over the years shown" : "over the whole run"}` + (scale.log ? ", on a log scale." : ".");
     }
     $("scale").disabled = scale.kind === "hunger";
     $("scale").value = spanOf(s);
@@ -820,30 +831,42 @@
     box.replaceChildren(...items);
   }
 
-  // ---------------------------------------------------------- the month
+  // -------------------------------------------------------- the quarter
 
   const recordAt = (a, key, t) => (REC[a][key] ? REC[a][key][t - 1] : NaN);
+  // A step's year, and its first and last calendar months.
   function dateOf(t) {
-    return { year: REC[0].year[t - 1], month: REC[0].month[t - 1] };
+    const last = REC[0].month[t - 1];
+    return { year: REC[0].year[t - 1], first: last - monthsIn(t) + 1, last };
   }
-  function seasonOf(month) {
+  // "April to June, year 3", or short, "Apr–Jun year 3".
+  function dateText(t, short) {
+    const { year, first, last } = dateOf(t);
+    const names = short ? SHORT_MONTHS : MONTH_NAMES;
+    const span = first === last ? names[first] : names[first] + (short ? "–" : " to ") + names[last];
+    return `${span}${short ? "" : ","} year ${year}`;
+  }
+  const seasonName = (month) => ([12, 1, 2].includes(month) ? "Winter" : month <= 5 ? "Spring" : month <= 8 ? "Summer" : "Autumn");
+  function seasonOf(t) {
+    const { first, last } = dateOf(t);
     const c = DATA.calendar;
+    const falls = (months) => months.some((m) => m >= first && m <= last);
     const parts = [];
-    if (c.shearing === month) parts.push("shearing");
-    if (c.harvest.includes(month)) parts.push("harvest");
-    if (c.sowing.includes(month)) parts.push("sowing");
-    if (c.tax === month) parts.push("the state's tax");
-    const season = [12, 1, 2].includes(month) ? "Winter" : month <= 5 ? "Spring" : month <= 8 ? "Summer" : "Autumn";
+    if (falls([c.shearing])) parts.push("shearing");
+    if (falls(c.harvest)) parts.push("harvest");
+    if (falls(c.sowing)) parts.push("sowing");
+    if (falls([c.tax])) parts.push("the state's tax");
+    const from = seasonName(first), to = seasonName(last);
+    const season = from === to ? from : `${from} into ${to.toLowerCase()}`;
     return parts.length ? `${season}: ${parts.join(", ")}` : season;
   }
 
   function drawDate() {
-    const { year, month } = dateOf(state.month);
-    $("date").textContent = `${MONTH_NAMES[month]}, year ${year}`;
-    $("season").textContent = seasonOf(month);
-    $("month-label").textContent = `Month ${state.month} of ${M}`;
-    $("month").value = String(state.month);
-    $("month").setAttribute("aria-valuetext", `${MONTH_NAMES[month]}, year ${year}`);
+    $("date").textContent = dateText(state.step);
+    $("season").textContent = seasonOf(state.step);
+    $("step-label").textContent = `${EVERY_NAME} ${state.step} of ${M}`;
+    $("step").value = String(state.step);
+    $("step").setAttribute("aria-valuetext", dateText(state.step));
   }
 
   function famineChip(v) {
@@ -855,6 +878,7 @@
   const GLANCE = [
     { key: "population", label: "People", fmt: fmtInt },
     { key: "ration", label: "Food eaten", fmt: (v) => fmtPct(v), chip: true },
+    { key: "worst_ration", label: "In its hungriest month", fmt: (v) => fmtPct(v), chip: true },
     { key: "town_ration", label: "In the towns", fmt: (v) => fmtPct(v), chip: true },
     { key: "food_price", label: "Grain, a ration", fmt: fmtLevel },
     { key: "price_tools", label: "Tools", fmt: fmtLevel },
@@ -872,14 +896,14 @@
     const table = $("glance");
     const now = armOf(state.view);
     const head = PAIRED
-      ? el("tr", {}, el("th", { text: "This month" }),
+      ? el("tr", {}, el("th", { text: `This ${EVERY}` }),
         el("th", {}, el("i", { class: "swatch without" }), armShort(0)),
         el("th", {}, el("i", { class: "swatch with" }), armShort(1)))
-      : el("tr", {}, el("th", { text: "This month" }), el("th", { text: "The region" }));
+      : el("tr", {}, el("th", { text: `This ${EVERY}` }), el("th", { text: "The region" }));
     const rows = GLANCE.map((r) => {
       const cells = [el("td", { text: r.label })];
       for (let a = 0; a < ARMS; a++) {
-        const v = recordAt(a, r.key, state.month);
+        const v = recordAt(a, r.key, state.step);
         const strong = !PAIRED || a === now || state.view === "gap";
         cells.push(el("td", { class: strong ? "now" : "other" }, r.fmt(v), r.chip ? famineChip(v) : null));
       }
@@ -891,16 +915,22 @@
   // ----------------------------------------------------------- chronicle
 
   const CHRON = DATA.chronicle;
+  // each run's entries, by the step they came in
+  const byStep = CHRON.map((c) => {
+    const steps = new Map();
+    for (const e of c.entries) { if (!steps.has(e.t)) steps.set(e.t, []); steps.get(e.t).push(e); }
+    return steps;
+  });
   function entriesOf(a, t, rankMax) {
-    return CHRON[a].entries.filter((e) => e.m === t && e.r <= rankMax)
+    return (byStep[a].get(t) || []).filter((e) => e.r <= rankMax)
       .sort((x, y) => x.r - y.r || y.n - x.n);
   }
   function drawChronicle() {
     const a = armOf(state.view);
     const list = $("entries");
-    const here = entriesOf(a, state.month, state.rankMax);
+    const here = entriesOf(a, state.step, state.rankMax);
     if (!here.length) {
-      list.replaceChildren(el("li", { class: "empty-note", text: `Nothing of ${state.rankMax === 4 ? "any rank" : "rank " + (state.rankMax === 1 ? "1" : "1 to " + state.rankMax)} this month.` }));
+      list.replaceChildren(el("li", { class: "empty-note", text: `Nothing of ${state.rankMax === 4 ? "any rank" : "rank " + (state.rankMax === 1 ? "1" : "1 to " + state.rankMax)} this ${EVERY}.` }));
     } else {
       list.replaceChildren(...here.map((e) => {
         const where = [];
@@ -923,10 +953,10 @@
           onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); light(e); } },
         },
         el("span", { class: `rank r${e.r}`, "aria-label": `rank ${e.r}`, text: String(e.r) }),
-        el("div", {}, el("p", { class: "what", text: e.w }), where.length ? el("p", { class: "where" }, ...where) : null));
+        el("div", {}, el("p", { class: "what" }, PER > 1 ? el("span", { class: "in-month", text: SHORT_MONTHS[e.m] }) : null, e.w), where.length ? el("p", { class: "where" }, ...where) : null));
       }));
     }
-    const { year } = dateOf(state.month);
+    const { year } = dateOf(state.step);
     const y = CHRON[a].years.find((x) => x.year === year);
     const brief = $("year-brief");
     if (!y) { brief.replaceChildren(); return; }
@@ -937,13 +967,13 @@
     });
     brief.replaceChildren(el("h3", { text: `Year ${year} in brief` }), el("p", { class: "totals", text: y.line.replace(/^Year \d+ /, "") }),
       items.length ? el("ul", {}, ...items) : null);
-    const news = newsMonths(a);
-    $("news-prev").disabled = !news.some((t) => t < state.month);
-    $("news-next").disabled = !news.some((t) => t > state.month);
+    const news = newsSteps(a);
+    $("news-prev").disabled = !news.some((t) => t < state.step);
+    $("news-next").disabled = !news.some((t) => t > state.step && t <= M);
   }
   const newsCache = [];
-  function newsMonths(a) {
-    if (!newsCache[a]) newsCache[a] = [...new Set(CHRON[a].entries.filter((e) => e.r <= 2).map((e) => e.m))].sort((x, y) => x - y);
+  function newsSteps(a) {
+    if (!newsCache[a]) newsCache[a] = [...new Set(CHRON[a].entries.filter((e) => e.r <= 2).map((e) => e.t))].sort((x, y) => x - y);
     return newsCache[a];
   }
   function light(entry) {
@@ -993,7 +1023,7 @@
     if (DATA.places.border[p]) facts.push(el("li", { text: "Trades beyond the region" }));
     if (DATA.by_town && DATA.places.villages[p]) facts.push(el("li", { text: `With its ${DATA.places.villages[p]} villages` }));
     const start = DATA.places.people[p];
-    const now = peopleIn(armOf(state.view), state.month, p);
+    const now = peopleIn(armOf(state.view), state.step, p);
     const stats = el("p", { class: "place-stats", text: `${fmtInt(start)} people at the start, ${fmtInt(now)} now (${fmtSigned(fmtPct(Math.abs(now / start - 1)), now / start - 1)})` });
     const grid = el("div", { class: "place-charts" });
     placeCharts = PLACE_CHARTS.map((c) => {
@@ -1004,7 +1034,7 @@
         for (let t = 1; t <= M; t++) arr[t - 1] = raw(a, s, t, p);
         lines.push(arr);
       }
-      const chart = makeChart({ title: c.label, unit: c.key === "deaths" || c.key === "left" || c.key === "arrived" ? "people a month" : SERIES[s].unit, lines, fmt: c.fmt, guides: c.lines, compact: true });
+      const chart = makeChart({ title: c.label, unit: c.key === "deaths" || c.key === "left" || c.key === "arrived" ? `people a ${EVERY}` : SERIES[s].unit, lines, fmt: c.fmt, guides: c.lines, compact: true });
       grid.append(chart.node);
       return chart;
     });
@@ -1031,8 +1061,8 @@
 
   // -------------------------------------------------------------- charts
 
-  // A small chart of a measure over the run: the run without the forced
-  // events, and with them; a cursor at the month shown.
+  // A small chart of a measure over the years shown: the run without the
+  // forced events, and with them; a cursor at the quarter shown.
   function makeChart(spec) {
     const node = el("div", { class: "chart" });
     const values = el("div", { class: "chart-values" });
@@ -1040,7 +1070,7 @@
       el("div", { class: "chart-title" }, spec.title, spec.unit ? el("span", { class: "chart-unit", text: spec.unit }) : null), values));
     const plot = svg("svg", { role: "img" });
     const titleNode = svg("title", {});
-    titleNode.textContent = `${spec.title}${spec.unit ? ", " + spec.unit : ""}, month by month`;
+    titleNode.textContent = `${spec.title}${spec.unit ? ", " + spec.unit : ""}, ${EVERY} by ${EVERY}`;
     plot.append(titleNode);
     node.append(plot);
     const tip = el("div", { class: "chart-tip", hidden: true });
@@ -1079,21 +1109,28 @@
       }
       // Years along the bottom, as many as fit (a label wants about 26 units):
       // every year or other year, or over a long run Y1 and every 5th, 10th...
-      const years = Math.ceil(M / 12);
+      const years = dateOf(M).year;
       const room = (right - left) / years;
       const every = [1, 2, 5, 10, 20, 25, 50, 100].find((k) => k * room >= 26) || 100;
       const shown = every <= 2
         ? Array.from({ length: Math.ceil(years / every) }, (_, k) => k * every + 1)
         : [1, ...Array.from({ length: Math.floor(years / every) }, (_, k) => (k + 1) * every)].filter((yr, k, all) => k === 0 || (yr - all[k - 1]) * room >= 26);
-      for (const yr of shown) {
-        const t = svg("text", { class: "axis-label", x: x((yr - 1) * 12 + 1), y: H - 3 });
-        t.textContent = `Y${yr}`;
+      // (the last label, as Y100, is kept within the chart, and one it would
+      // run into is left out)
+      const labelled = shown.map((yr) => {
+        const text = `Y${yr}`, wide = 6 * text.length;
+        return { text, wide, at: Math.min(x(REC[0].year.indexOf(yr) + 1), W - wide) };
+      });
+      labelled.forEach(({ text, wide, at }, k) => {
+        if (k + 1 < labelled.length && at + wide + 4 > labelled[k + 1].at) return;
+        const t = svg("text", { class: "axis-label", x: at, y: H - 3 });
+        t.textContent = text;
         plot.append(t);
-      }
+      });
       if (spec.guides) {
         for (const g of spec.guides) plot.append(svg("line", { class: "event-line", x1: left, x2: right, y1: y(g), y2: y(g), style: "stroke: var(--muted)" }));
       }
-      if (PAIRED) for (const e of DATA.events) plot.append(svg("line", { class: "event-line", x1: x(e.month), x2: x(e.month), y1: top, y2: H - bottom }));
+      if (PAIRED) for (const e of eventsShown()) plot.append(svg("line", { class: "event-line", x1: x(e.step), x2: x(e.step), y1: top, y2: H - bottom }));
       spec.lines.forEach((line, a) => {
         let path = "";
         let pen = false;
@@ -1115,13 +1152,13 @@
       });
       geom.hover = svg("line", { class: "hover-line", y1: top, y2: H - bottom, visibility: "hidden" });
       plot.append(geom.hover);
-      setMonth(state.month);
+      setStep(state.step);
     }
     function valueLine(a, v) {
       const cls = PAIRED ? (a ? "with" : "without") : "with";
       return el("span", {}, el("i", { class: `swatch ${cls}` }), spec.fmt(v));
     }
-    function setMonth(t) {
+    function setStep(t) {
       if (!geom) return;
       const cx = geom.x(t);
       geom.cursor.setAttribute("x1", cx); geom.cursor.setAttribute("x2", cx);
@@ -1132,36 +1169,37 @@
       });
       values.replaceChildren(...spec.lines.map((line, a) => valueLine(a, line[t - 1])));
     }
-    function monthAt(event) {
+    function stepAt(event) {
       const rect = plot.getBoundingClientRect();
       const fx = ((event.clientX - rect.left) / rect.width) * geom.W;
       return Math.max(1, Math.min(M, Math.round(1 + ((fx - geom.left) / (geom.right - geom.left)) * (M - 1))));
     }
     plot.addEventListener("pointermove", (event) => {
       if (!geom) return;
-      const t = monthAt(event);
+      const t = stepAt(event);
       const cx = geom.x(t);
       geom.hover.setAttribute("x1", cx); geom.hover.setAttribute("x2", cx); geom.hover.setAttribute("visibility", "visible");
-      const { year, month } = dateOf(t);
-      tip.replaceChildren(el("div", { text: `${SHORT_MONTHS[month]} year ${year}` }), ...spec.lines.map((line, a) => valueLine(a, line[t - 1])));
+      tip.replaceChildren(el("div", { text: dateText(t, true) }), ...spec.lines.map((line, a) => valueLine(a, line[t - 1])));
       tip.hidden = false;
       const rect = node.getBoundingClientRect();
       const px = event.clientX - rect.left;
       tip.style.left = (px > rect.width / 2 ? px - tip.offsetWidth - 10 : px + 10) + "px";
     });
     plot.addEventListener("pointerleave", () => { if (geom) geom.hover.setAttribute("visibility", "hidden"); tip.hidden = true; });
-    plot.addEventListener("click", (event) => { if (geom) goTo(monthAt(event)); });
-    return { node, draw, setMonth };
+    plot.addEventListener("click", (event) => { if (geom) goTo(stepAt(event)); });
+    return { node, draw, setStep };
   }
 
-  // A measure over the last twelve months, month by month (in the first
+  // What happened over the last twelve months, step by step (in the first
   // year, the months so far as a year's worth).
   function lastYear(values) {
-    const out = [];
-    let sum = 0;
-    values.forEach((v, t) => { sum += v; if (t >= 12) sum -= values[t - 12]; out.push((sum * 12) / Math.min(t + 1, 12)); });
-    return out;
+    return values.map((_, t) => {
+      let sum = 0, months = 0;
+      for (let k = Math.max(0, t - A_YEAR + 1); k <= t; k++) { sum += values[k]; months += monthsIn(k + 1); }
+      return (sum * 12) / months;
+    });
   }
+  const eventsShown = () => DATA.events.filter((e) => e.step <= M);
   const ratio = (a, b) => a.map((v, t) => (b[t] > 0 ? v / b[t] : NaN));
   const REGION_CHARTS = [
     { group: "Economy and welfare", note: "The cost of living is a grown-up's grain, firewood and salt for a month. Output (everything the trades made, at each month's prices) and families' income are in months of those necessities, so that a dearth or more coins don't make them look bigger. Wealth is what families own (land, animals, grain, coins and claims) less what they owe. Life expectancy is at birth, at the last twelve months' chances of dying.", items: [
@@ -1170,7 +1208,7 @@
       { key: "cost_of_living", label: "Cost of living", unit: "coins a month for a grown-up", fmt: fmtLevel },
       { key: "real_wage", label: "Real wage", unit: "months of necessities a month's pay buys", fmt: fmtLevel },
       { key: "coins_held", label: "Coins in the region", unit: "held by families, trades, councils and dealers", fmt: fmtInt },
-      { key: "coins_gained", label: "Coins gained or lost", unit: "a month, with the world beyond, lords and state", fmt: fmtInt },
+      { key: "coins_gained", label: "Coins gained or lost", unit: `a ${EVERY}, with the world beyond, lords and state`, fmt: fmtInt },
       { key: "wealth", label: "Wealth a head", unit: "coins", fmt: fmtLevel },
       { key: "wealth_gini", label: "Inequality of wealth", unit: "Gini, among people", fmt: (v) => (Number.isFinite(v) ? v.toFixed(2) : "–") },
       { key: "top_tenth_wealth", label: "The richest tenth's share", unit: "of all families' wealth", fmt: (v) => fmtPct(v) },
@@ -1192,10 +1230,11 @@
     { group: "People and food", items: [
       { key: "population", label: "People", fmt: fmtInt },
       { key: "ration", label: "Food eaten", unit: "share of need", fmt: (v) => fmtPct(v), guides: [SHORT, FAMINE] },
+      { key: "worst_ration", label: "In its hungriest month", unit: "share of need", fmt: (v) => fmtPct(v), guides: [SHORT, FAMINE] },
       { key: "town_ration", label: "Food eaten in the towns", unit: "share of need", fmt: (v) => fmtPct(v), guides: [SHORT, FAMINE] },
-      { key: "deaths", label: "Deaths", unit: "a month", fmt: fmtInt },
-      { key: "births", label: "Births", unit: "a month", fmt: fmtInt },
-      { key: "emigrants", label: "Leaving their homes", unit: "a month", fmt: fmtInt },
+      { key: "deaths", label: "Deaths", unit: `a ${EVERY}`, fmt: fmtInt },
+      { key: "births", label: "Births", unit: `a ${EVERY}`, fmt: fmtInt },
+      { key: "emigrants", label: "Leaving their homes", unit: `a ${EVERY}`, fmt: fmtInt },
       { key: "food_stock", label: "Grain in store", unit: "rations", fmt: fmtInt },
       { key: "underfed", label: "Underfed", unit: "people below 90% of their need", fmt: fmtInt },
     ] },
@@ -1216,22 +1255,22 @@
       { key: "savings", label: "Coins families hold", unit: "coins", fmt: fmtInt },
       { key: "debt", label: "Debts owed", unit: "coins", fmt: fmtInt },
       { key: "debtors", label: "Families in debt", fmt: fmtInt },
-      { key: "interest", label: "Interest", unit: "coins added to debts a month", fmt: fmtInt },
-      { key: "borrowed", label: "Borrowed", unit: "coins a month", fmt: fmtInt },
+      { key: "interest", label: "Interest", unit: `coins added to debts a ${EVERY}`, fmt: fmtInt },
+      { key: "borrowed", label: "Borrowed", unit: `coins a ${EVERY}`, fmt: fmtInt },
       { key: "land_price", label: "A plot of land", unit: "coins", fmt: fmtLevel },
-      { key: "land_foreclosed", label: "Land taken for debts", unit: "plots a month", fmt: fmtLevel },
+      { key: "land_foreclosed", label: "Land taken for debts", unit: `plots a ${EVERY}`, fmt: fmtLevel },
       { key: "landless", label: "Landless", unit: "people in families with no land", fmt: fmtInt },
       { key: "interest_rate", label: "Interest rate", unit: "a year, averaged over people", fmt: (v) => fmtPct(v) },
       { key: "lenders_coins", label: "Town lenders' coins", unit: "in their purses", fmt: fmtInt },
       { key: "lenders_claims", label: "Owed to town lenders", unit: "coins", fmt: fmtInt },
-      { key: "lenders_lent", label: "Lent by town lenders", unit: "coins a month", fmt: fmtInt },
-      { key: "lenders_repaid", label: "Repaid to town lenders", unit: "coins a month", fmt: fmtInt },
-      { key: "lenders_lost", label: "Lost by town lenders", unit: "written off or cancelled, a month", fmt: fmtInt },
-      { key: "lenders_spent", label: "Spent by town lenders", unit: "in their towns, coins a month", fmt: fmtInt },
+      { key: "lenders_lent", label: "Lent by town lenders", unit: `coins a ${EVERY}`, fmt: fmtInt },
+      { key: "lenders_repaid", label: "Repaid to town lenders", unit: `coins a ${EVERY}`, fmt: fmtInt },
+      { key: "lenders_lost", label: "Lost by town lenders", unit: `written off or cancelled, a ${EVERY}`, fmt: fmtInt },
+      { key: "lenders_spent", label: "Spent by town lenders", unit: `in their towns, coins a ${EVERY}`, fmt: fmtInt },
       { key: "lenders_land", label: "Land of town lenders", unit: "plots taken for debts, held", fmt: fmtLevel },
-      { key: "lenders_land_taken", label: "Land taken by town lenders", unit: "plots a month", fmt: fmtLevel },
-      { key: "lenders_land_sold", label: "Land sold on by town lenders", unit: "plots a month, to families", fmt: fmtLevel },
-      { key: "lenders_rent", label: "Grain from town lenders' land", unit: "rations a month, their share of the harvest", fmt: fmtInt },
+      { key: "lenders_land_taken", label: "Land taken by town lenders", unit: `plots a ${EVERY}`, fmt: fmtLevel },
+      { key: "lenders_land_sold", label: "Land sold on by town lenders", unit: `plots a ${EVERY}, to families`, fmt: fmtLevel },
+      { key: "lenders_rent", label: "Grain from town lenders' land", unit: `rations a ${EVERY}, their share of the harvest`, fmt: fmtInt },
     ] },
     { group: "Towns, trades and beyond", items: [
       { key: "town_people", label: "People in the towns", fmt: fmtInt },
@@ -1241,8 +1280,8 @@
       { key: "jobs_saltworks", label: "Salt boilers", fmt: fmtInt },
       { key: "jobs_potting", label: "Potters", fmt: fmtInt },
       { key: "jobs_leadworks", label: "Leadworkers", fmt: fmtInt },
-      { key: "crafts_sold", label: "Crafts sold beyond", unit: "coins a month", fmt: fmtInt },
-      { key: "wool_sold", label: "Wool sold beyond", unit: "coins a month", fmt: fmtInt },
+      { key: "crafts_sold", label: "Crafts sold beyond", unit: `coins a ${EVERY}`, fmt: fmtInt },
+      { key: "wool_sold", label: "Wool sold beyond", unit: `coins a ${EVERY}`, fmt: fmtInt },
       { key: "woods", label: "Woods", unit: "against the start", fmt: (v) => fmtPct(v) },
     ] },
   ];
@@ -1263,7 +1302,7 @@
       // records lack, or nothing but zeros, gets no chart)
       const items = group.items.map((c) => {
         try {
-          return { ...c, lines: REC.map((r) => (c.make ? c.make(r) : r[c.key])) };
+          return { ...c, lines: REC.map((r) => (c.make ? c.make(r) : r[c.key]).slice(0, M)) };
         } catch (error) {
           return { ...c, lines: null };
         }
@@ -1282,7 +1321,7 @@
   }
   // The same numbers as a table: each year's mean.
   function yearTable(items) {
-    const years = [...new Set(REC[0].year)];
+    const years = [...new Set(REC[0].year.slice(0, M))];
     const head = el("tr", {}, el("th", { text: "Year" }));
     for (const c of items) {
       for (let a = 0; a < ARMS; a++) head.append(el("th", { text: PAIRED ? `${c.label} (${armShort(a).toLowerCase()})` : c.label }));
@@ -1297,7 +1336,7 @@
       }
       return tr;
     });
-    return el("details", { class: "numbers" }, el("summary", { text: "These numbers by year (the mean of each year's months)" }),
+    return el("details", { class: "numbers" }, el("summary", { text: `These numbers by year (the mean of each year's ${EVERY}s)` }),
       el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...rows))));
   }
 
@@ -1323,14 +1362,19 @@
       g.fillRect(x(t) - cw / 2, 5, cw + 0.5, 6);
     }
     g.fillStyle = tokens.muted;
-    for (let t = 1; t <= M; t++) if (dateOf(t).month === 1 && t > 1) g.fillRect(x(t) - 0.5 - cw / 2, 3, 1, 10);
+    // a tick at each new year, or over a long run every 5th or 10th
+    const apart = [1, 5, 10, 50].find((k) => k * A_YEAR * cw >= 12) || 100;
+    for (let t = 2; t <= M; t++) {
+      const { year } = dateOf(t);
+      if (year !== dateOf(t - 1).year && (year - 1) % apart === 0) g.fillRect(x(t) - 0.5 - cw / 2, 3, 1, 10);
+    }
     // the chronicle's biggest news
     g.fillStyle = tokens.ink;
-    for (const t of new Set(CHRON[a].entries.filter((e) => e.r === 1).map((e) => e.m))) g.fillRect(x(t) - 1, 0, 2, 4);
+    for (const t of new Set(CHRON[a].entries.filter((e) => e.r === 1 && e.t <= M).map((e) => e.t))) g.fillRect(x(t) - 1, 0, 2, 4);
     g.fillStyle = tokens.withColour;
     if (PAIRED && state.view !== "without") {
-      for (const e of DATA.events) {
-        g.beginPath(); g.moveTo(x(e.month) - 4, 16); g.lineTo(x(e.month) + 4, 16); g.lineTo(x(e.month), 11); g.fill();
+      for (const e of eventsShown()) {
+        g.beginPath(); g.moveTo(x(e.step) - 4, 16); g.lineTo(x(e.step) + 4, 16); g.lineTo(x(e.step), 11); g.fill();
       }
     }
   }
@@ -1343,8 +1387,8 @@
     if (carried >= 1) {
       const step = Math.floor(carried);
       carried -= step;
-      if (state.month >= M) { setPlaying(false); return; }
-      goTo(Math.min(M, state.month + step));
+      if (state.step >= M) { setPlaying(false); return; }
+      goTo(Math.min(M, state.step + step));
     }
     requestAnimationFrame(tick);
   }
@@ -1353,26 +1397,26 @@
     $("play").setAttribute("aria-label", on ? "Pause" : "Play");
     $("play-icon").setAttribute("d", on ? "M4 2.5h3v11H4zM9 2.5h3v11H9z" : "M4 2.5v11l9-5.5z");
     if (on) {
-      if (state.month >= M) goTo(1);
+      if (state.step >= M) goTo(1);
       lastFrame = 0; carried = 0;
       requestAnimationFrame(tick);
     }
   }
 
   function goTo(t) {
-    state.month = Math.max(1, Math.min(M, t));
-    if (state.litEntry && state.litEntry.m !== state.month) { state.litEntry = null; state.lit = []; }
+    state.step = Math.max(1, Math.min(M, t));
+    if (state.litEntry && state.litEntry.t !== state.step) { state.litEntry = null; state.lit = []; }
     drawDate();
-    if (state.measure !== "terrain" && spanOf(SI[state.measure]) === "month") { if (scaleCache.size > 200) scaleCache.clear(); drawLegend(); }
+    if (state.measure !== "terrain" && spanOf(SI[state.measure]) === "step") { if (scaleCache.size > 200) scaleCache.clear(); drawLegend(); }
     drawMap();
     drawGlance();
     drawChronicle();
-    regionCharts.forEach((c) => c.setMonth(state.month));
-    placeCharts.forEach((c) => c.setMonth(state.month));
+    regionCharts.forEach((c) => c.setStep(state.step));
+    placeCharts.forEach((c) => c.setStep(state.step));
     if (state.selected >= 0) {
       const stats = document.querySelector(".place-stats");
       if (stats) {
-        const p = state.selected, start = DATA.places.people[p], now = peopleIn(armOf(state.view), state.month, p);
+        const p = state.selected, start = DATA.places.people[p], now = peopleIn(armOf(state.view), state.step, p);
         stats.textContent = `${fmtInt(start)} people at the start, ${fmtInt(now)} now (${fmtSigned(fmtPct(Math.abs(now / start - 1)), now / start - 1)})`;
       }
     }
@@ -1380,7 +1424,55 @@
 
   // ------------------------------------------------------------ controls
 
+  // The years the page can show: the first 10 or 50 of a longer run (the
+  // same years a run of that length gives), and all of it.
+  const stepOfMonth = (month) => Math.floor((monthsBefore + month - 1) / PER) + 1;
+  const HORIZONS = [...[120, 600].filter((months) => months < DATA.months), DATA.months];
+  function spanText(months) {
+    if (months % 12) return `${months} months`;
+    return `${months / 12} year${months === 12 ? "" : "s"}`;
+  }
+  function buildHorizons() {
+    const box = $("horizon");
+    box.hidden = HORIZONS.length < 2;
+    box.replaceChildren(...HORIZONS.map((months) => {
+      const steps = stepOfMonth(months), text = spanText(months);
+      return el("button", { type: "button", role: "radio", "aria-checked": String(steps === M), "data-steps": steps, "aria-label": `Show ${steps === STEPS ? "all" : "the first"} ${text}`, onclick: () => setHorizon(steps), text });
+    }));
+  }
+  function setHorizon(steps) {
+    M = steps;
+    for (const b of $("horizon").querySelectorAll("button")) b.setAttribute("aria-checked", String(Number(b.dataset.steps) === M));
+    $("step").max = String(M);
+    scaleCache.clear();
+    nameSpans();
+    buildRegionCharts();
+    drawStrip();
+    state.step = Math.min(state.step, M);
+    drawLegend();
+    drawPlace();
+    goTo(state.step);
+  }
+  const nameSpans = () => { $("span-run").textContent = M < STEPS ? "the years shown" : "the whole run"; };
+
+  // The page's words for its steps, and how fast they go by.
+  function nameSteps() {
+    $("charts-title").textContent = `The region, ${EVERY} by ${EVERY}`;
+    $("side").setAttribute("aria-label", `This ${EVERY}`);
+    $("step").setAttribute("aria-label", `${EVERY_NAME} of the run`);
+    $("span-step").textContent = `this ${EVERY}`;
+    $("news-prev").title = `The last ${EVERY} before this one with news of rank 1 or 2`;
+    $("news-next").title = `The next ${EVERY} with news of rank 1 or 2`;
+    const speeds = EVERY === "quarter"
+      ? [[1, "1 quarter a second"], [2, "2 quarters a second"], [4, "1 year a second"], [8, "2 years a second"], [20, "5 years a second"]]
+      : [[1, "1 month a second"], [2, "2 months a second"], [4, "4 months a second"], [8, "8 months a second"]];
+    $("speed").replaceChildren(...speeds.map(([speed, text]) => el("option", { value: speed, selected: speed === state.speed, text })));
+  }
+
   function buildControls() {
+    nameSteps();
+    nameSpans();
+    buildHorizons();
     const sw = $("arm-switch");
     if (PAIRED) {
       const views = [["without", DATA.arms[0].label, armShort(0)], ["with", DATA.arms[1].label, armShort(1)], ["gap", "The gap between them", "Gap"]];
@@ -1402,8 +1494,8 @@
     const layer = (id, key) => $(id).addEventListener("change", (e) => { state[key] = e.target.checked; drawSymbols(); drawMap(); });
     $("layer-villages").parentElement.hidden = !hasVillages;
     layer("layer-roads", "roads"); layer("layer-resources", "resources"); layer("layer-villages", "villages");
-    $("month").max = String(M);
-    $("month").addEventListener("input", (e) => goTo(Number(e.target.value)));
+    $("step").max = String(M);
+    $("step").addEventListener("input", (e) => goTo(Number(e.target.value)));
     $("play").addEventListener("click", () => setPlaying(!state.playing));
     $("speed").addEventListener("change", (e) => { state.speed = Number(e.target.value); });
     $("rank").addEventListener("change", (e) => { state.rankMax = Number(e.target.value); drawChronicle(); });
@@ -1412,11 +1504,11 @@
       scaleCache.clear(); drawLegend(); drawMap();
     });
     $("news-prev").addEventListener("click", () => {
-      const before = newsMonths(armOf(state.view)).filter((t) => t < state.month);
+      const before = newsSteps(armOf(state.view)).filter((t) => t < state.step);
       if (before.length) goTo(before[before.length - 1]);
     });
     $("news-next").addEventListener("click", () => {
-      const after = newsMonths(armOf(state.view)).find((t) => t > state.month);
+      const after = newsSteps(armOf(state.view)).find((t) => t > state.step && t <= M);
       if (after) goTo(after);
     });
     $("tab-chronicle").addEventListener("click", () => showTab("chronicle"));
@@ -1432,8 +1524,8 @@
       const tag = (e.target.tagName || "").toLowerCase();
       if (["input", "select", "textarea", "button"].includes(tag) || e.target.getAttribute("role") === "button") return;
       if (e.key === " ") { e.preventDefault(); setPlaying(!state.playing); }
-      if (e.key === "ArrowRight") { e.preventDefault(); goTo(state.month + 1); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); goTo(state.month - 1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); goTo(state.step + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); goTo(state.step - 1); }
     });
   }
   function setView(view) {
@@ -1441,7 +1533,7 @@
     for (const b of $("arm-switch").querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.view === view));
     drawLegend();
     drawStrip();
-    goTo(state.month);
+    goTo(state.step);
     drawPlace();
   }
 
@@ -1449,28 +1541,28 @@
     const about = DATA.about;
     const parts = [
       el("p", { text: about.map }),
-      el("p", { text: `Seed ${about.seed}; ${M} months; ${about.random_events ? "random events on" : "only the forced events"}; families ${about.minds ? "with minds of their own" : "following the rules"}.${about.start ? ` Started from “${about.start}”: ${about.start_about}` : ""}${about.versus ? ` Beside it, the same seed from “${about.versus}”: ${about.versus_about}` : ""}${about.changes.length ? ` Changed: ${about.changes.join(", ")}.` : ""}` }),
+      el("p", { text: `Seed ${about.seed}; ${spanText(DATA.months)}. People decide every month${EVERY === "quarter" ? "; the page gathers the months into quarters (births, deaths, harvests and coins paid are added up, people and savings are as at its end, prices, pay and shares are its average)" : ""}. ${about.random_events ? "Random events on" : "Only the forced events"}; families ${about.minds ? "with minds of their own" : "following the rules"}.${about.start ? ` Started from “${about.start}”: ${about.start_about}` : ""}${about.versus ? ` Beside it, the same seed from “${about.versus}”: ${about.versus_about}` : ""}${about.changes.length ? ` Changed: ${about.changes.join(", ")}.` : ""}` }),
       el("p", {}, "Made by ", el("code", { text: about.command }), ". The chronicle's ranks: ", DATA.ranks.join("; "), "."),
     ];
     if (DATA.by_town) parts.push(el("p", { text: "Each market town is shown with the villages that market there: counts are added up, the rest weighed by people." }));
     $("colophon").replaceChildren(...parts);
     const events = DATA.events.map((e) => e.label).join(", ");
-    const years = M % 12 === 0 ? `${M / 12} year${M === 12 ? "" : "s"}` : `${M} months`;
-    const sub = [`${fmtInt(about.people)} people in ${fmtInt(about.places)} places`, years];
+    const sub = [`${fmtInt(about.people)} people in ${fmtInt(about.places)} places`, `${spanText(DATA.months)}, by ${EVERY}`];
     if (about.start) sub.push(`from the “${about.start}” start`);
     if (events) sub.push(`${events}, beside the same seed without it`);
     if (DATA.versus) sub.push(`beside the same seed from the “${about.versus}” start`);
     $("subtitle").textContent = sub.join(" · ");
   }
 
-  // The month to open at: the hungriest after the forced events begin
-  // (beside another start, the last month, where they have gone furthest apart).
-  function openingMonth() {
+  // Where to open: the hungriest quarter after the forced events begin
+  // (beside another start, the last one, where they have gone furthest apart).
+  function openingStep() {
     if (DATA.versus) return M;
     const a = PAIRED ? 1 : 0;
+    // (within ten years of them: a later famine is another story)
     const from = firstEvent || 1;
     let best = from, worst = Infinity;
-    for (let t = from; t <= M; t++) {
+    for (let t = from; t <= Math.min(M, from + 10 * A_YEAR); t++) {
       const v = recordAt(a, "ration", t);
       if (v < worst) { worst = v; best = t; }
     }
@@ -1502,13 +1594,13 @@
       throw error;
     }
     $("loading").hidden = true;
-    state.month = openingMonth();
+    state.step = openingStep();
     layoutMap();
     drawLegend();
     buildRegionCharts();
     drawPlace();
     drawStrip();
-    goTo(state.month);
+    goTo(state.step);
     let timer = 0;
     new ResizeObserver(() => {
       clearTimeout(timer);

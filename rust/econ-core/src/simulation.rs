@@ -403,6 +403,7 @@ impl Simulation {
         }
         per_worker = per_worker.zip_map(&world.knowledge.technique, |p, t| p * t);
         let mut fair = economy::fair_prices(&world.wage_level, &per_worker, &world.prices, config);
+        let grain_cost = fair.column(food);
         if has_towns {
             // A town's grain costs what it takes to bring it in from where it
             // is cheapest: its villages, at their prices, or a neighbouring town.
@@ -1194,17 +1195,29 @@ impl Simulation {
         // The customary wage that fair prices are reckoned in rises slowly
         // while families hold more money than `money_months` of their coin
         // earnings (averaged over a year), and falls while they hold less:
-        // prices follow the money there is.
+        // prices follow the money there is, within the limits set by trade
+        // with the world beyond and between a town and its countryside.
         let this_month = market::by_village(&all_income, &hh_loc, n);
         let previous = world.coin_earnings.take().unwrap_or_else(|| this_month.clone());
         let earnings: Vec<f64> = (0..n).map(|v| (1.0 - 1.0 / 12.0) * previous[v] + this_month[v] / 12.0).collect();
         let held = market::by_village(&world.households.money, &hh_loc, n);
+        let pull = if has_towns && config.town.wage_ties {
+            towns::wage_pull(&world.wage_level, &grain_cost, world.town.level, &people_here, &world.geo, config)
+        } else {
+            vec![0.0; n]
+        };
         for v in 0..n {
             let usual_months =
                 if has_towns && is_town[v] { config.town.money_months } else { config.trade.money_months };
             let months_held = div_or(held[v], usual_months * earnings[v], 1.0);
             let months_held = if earnings[v] > 0.0 { months_held } else { 1.0 };
-            world.wage_level[v] *= 1.0 + config.trade.wage_adjustment * (months_held - 1.0).clamp(-1.0, 1.0);
+            let mut push = (months_held - 1.0).clamp(-1.0, 1.0);
+            if pull[v] > 0.0 {
+                push = push.max(pull[v]);
+            } else if pull[v] < 0.0 {
+                push = push.min(pull[v]);
+            }
+            world.wage_level[v] *= 1.0 + config.trade.wage_adjustment * push;
         }
         world.coin_earnings = Some(earnings.clone());
 

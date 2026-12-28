@@ -1,5 +1,5 @@
-//! A page to watch a run (`econ-sim view`): the region's map month by
-//! month, coloured by a measure of each place, with the region's measures
+//! A page to watch a run (`econ-sim view`): the region's map quarter by
+//! quarter, coloured by a measure of each place, with the region's measures
 //! over time and its chronicle alongside, and the paired run with the
 //! forced events beside the one without.
 //!
@@ -7,10 +7,14 @@
 //! seed and settings, so the same records, month for month); the page only
 //! reads them. Each month it also reads, from the world, what the engine
 //! doesn't keep per place: the prices of every good, pay, coins and debts,
-//! grain in store, the woods and the workers of the resource trades.
+//! grain in store, the woods and the workers of the resource trades. The
+//! months are then gathered into quarters (see `econ_core::quarters`),
+//! unless the page is asked for by month: a century is 400 of them, which
+//! fit in a page and can be told apart on a chart.
 //! Everything goes into one HTML file with the data in it, to open in any
 //! browser, offline too (the page's code is in `econ-cli/viewer/`).
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use econ_core::chronicle::{self, Chronicle};
@@ -18,6 +22,7 @@ use econ_core::config::{Config, ScheduledEvent};
 use econ_core::geography;
 use econ_core::households;
 use econ_core::metrics::{self, Cell, MonthRecord};
+use econ_core::quarters::{self, Every, Over};
 use econ_core::rules;
 use econ_core::starts;
 use econ_core::Simulation;
@@ -30,10 +35,6 @@ const PAGE: &str = include_str!("../viewer/page.html");
 const STYLE: &str = include_str!("../viewer/viewer.css");
 const SCRIPT: &str = include_str!("../viewer/viewer.js");
 
-/// Months a page shows unless --months says otherwise: ten years, the
-/// longest a run need be.
-pub const MONTHS: i64 = 120;
-
 /// Above this many places the map shows each market town with its
 /// countryside added in, rather than every village (ten million people
 /// make 25,584 places: too many to draw and too much data for one page).
@@ -43,7 +44,7 @@ pub const MOST_PLACES: usize = 5_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Show {
     Change, // against the start (people)
-    Rate,   // a count, per 1,000 people a month
+    Rate,   // a count, per 1,000 people a year
     Count,  // a count as it is (workers)
     Level,  // a price or a sum, as it is
     Share,  // a share, 0 to 1
@@ -138,6 +139,8 @@ pub struct Measure {
     /// How finely the page keeps it.
     pub kept: Kept,
     pub weight: Weight,
+    /// How its months make a quarter.
+    pub over: Over,
     pub show: Show,
     /// Which way is worse: "low" (fewer people, less food) or "high"
     /// (dearer, more deaths).
@@ -153,10 +156,11 @@ fn measure(
     about: &str,
     kept: Kept,
     weight: Weight,
+    over: Over,
     show: Show,
     worse: &'static str,
 ) -> Measure {
-    Measure { key: key.into(), label: label.into(), group, unit, about: about.into(), kept, weight, show, worse }
+    Measure { key: key.into(), label: label.into(), group, unit, about: about.into(), kept, weight, over, show, worse }
 }
 
 /// Prices and coins are kept to `RELATIVE` of their value, down to a
@@ -193,8 +197,17 @@ fn workers_name(business: &str) -> String {
 }
 
 /// The measures of each place a run of `config` (with its crafts added, as
-/// the simulation has it) can show, in the order the page lists them.
-pub fn measures(config: &Config) -> Vec<Measure> {
+/// the simulation has it) can show, in the order the page lists them, as
+/// the page tells of them when it shows the run every month or quarter.
+pub fn measures(config: &Config, every: Every) -> Vec<Measure> {
+    let mut out = monthly_measures(config);
+    for measure in &mut out {
+        measure.about = measure.about.replace("this month", &format!("this {}", every.name()));
+    }
+    out
+}
+
+fn monthly_measures(config: &Config) -> Vec<Measure> {
     let mut out = vec![
         measure(
             "ration",
@@ -204,6 +217,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "The share of the food they need that people ate this month: under 97% they go short, under 80% it is famine.",
             SHARE,
             Weight::People,
+            Over::Mean,
             Show::Share,
             "low",
         ),
@@ -215,6 +229,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "Grain held by families, farms and grain dealers, in rations a head (a ration feeds a grown-up for a month).",
             Kept::Relative { unit: 0.01 },
             Weight::People,
+            Over::End,
             Show::Level,
             "low",
         ),
@@ -222,10 +237,11 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "deaths",
             "Deaths",
             "Food",
-            "a month per 1,000",
-            "People who died this month, per 1,000 people.",
+            "a year per 1,000",
+            "People who died this month, as a yearly rate per 1,000 people.",
             WHOLE,
             Weight::Sum,
+            Over::Sum,
             Show::Rate,
             "high",
         ),
@@ -237,6 +253,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "People living here, against how many lived here at the start.",
             WHOLE,
             Weight::Sum,
+            Over::End,
             Show::Change,
             "low",
         ),
@@ -244,10 +261,11 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "left",
             "Leaving",
             "People",
-            "a month per 1,000",
-            "People who left this month, for a town, another village or beyond the region, per 1,000 people.",
+            "a year per 1,000",
+            "People who left this month, for a town, another village or beyond the region, as a yearly rate per 1,000 people.",
             WHOLE,
             Weight::Sum,
+            Over::Sum,
             Show::Rate,
             "high",
         ),
@@ -255,10 +273,11 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "arrived",
             "Arriving",
             "People",
-            "a month per 1,000",
-            "People who came this month, from another place or from beyond the region, per 1,000 people.",
+            "a year per 1,000",
+            "People who came this month, from another place or from beyond the region, as a yearly rate per 1,000 people.",
             WHOLE,
             Weight::Sum,
+            Over::Sum,
             Show::Rate,
             "low",
         ),
@@ -266,10 +285,11 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "births",
             "Births",
             "People",
-            "a month per 1,000",
-            "Children born this month, per 1,000 people.",
+            "a year per 1,000",
+            "Children born this month, as a yearly rate per 1,000 people.",
             WHOLE,
             Weight::Sum,
+            Over::Sum,
             Show::Rate,
             "low",
         ),
@@ -281,6 +301,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "What a ration of grain costs here this month.",
             COINS,
             Weight::People,
+            Over::Mean,
             Show::Level,
             "high",
         ),
@@ -304,6 +325,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             unit: "coins a unit",
             kept: COINS,
             weight: Weight::People,
+            over: Over::Mean,
             show: Show::Level,
             worse: "high",
         });
@@ -317,6 +339,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "What a worker earns here in a month (a running average over the trades, by their workers).",
             COINS,
             Weight::People,
+            Over::Mean,
             Show::Level,
             "low",
         ),
@@ -328,6 +351,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "Coins families hold, a head.",
             COINS,
             Weight::People,
+            Over::End,
             Show::Level,
             "low",
         ),
@@ -342,6 +366,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             ),
             kept: COINS,
             weight: Weight::Families,
+            over: Over::End,
             show: Show::Level,
             worse: "high",
         },
@@ -353,6 +378,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "The share of people in families that hold no land (all of a town's).",
             SHARE,
             Weight::People,
+            Over::End,
             Show::Share,
             "high",
         ),
@@ -364,6 +390,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "What a plot of land fetches here: some years of its rent at the usual grain price.",
             COINS,
             Weight::People,
+            Over::Mean,
             Show::Level,
             "low",
         ),
@@ -384,6 +411,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
                 ),
                 kept: Kept::Scaled(1000.0),
                 weight: Weight::People,
+                over: Over::Mean,
                 show: Show::Share,
                 worse: "high",
             },
@@ -395,6 +423,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
                 "What families here owe the moneylenders of their market town, a family.",
                 COINS,
                 Weight::Families,
+                Over::End,
                 Show::Level,
                 "high",
             ),
@@ -406,6 +435,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
                 "The share of the place's farmland its market town's moneylenders hold, taken for debts: they take its share of the harvest, and sell it on to families with coins to spare.",
                 Kept::Scaled(10_000.0),
                 Weight::People,
+                Over::End,
                 Show::Share,
                 "high",
             ),
@@ -420,6 +450,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "Everything the trades here made in the last twelve months (the farms' grain at harvest), a head, valued at each month's prices over that month's cost of living: in months of a grown-up's grain, firewood and salt.",
             COINS,
             Weight::People,
+            Over::End,
             Show::Level,
             "low",
         ),
@@ -431,6 +462,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "What a grown-up's grain, firewood and salt cost here for a month.",
             COINS,
             Weight::People,
+            Over::Mean,
             Show::Level,
             "high",
         ),
@@ -442,6 +474,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "A month's pay here over the cost of living: how many months of a grown-up's grain, firewood and salt it buys.",
             COINS,
             Weight::People,
+            Over::Mean,
             Show::Level,
             "low",
         ),
@@ -453,6 +486,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "What families here own (land, animals, grain, coins and what they are owed) less what they owe, a head.",
             COINS,
             Weight::People,
+            Over::End,
             Show::Level,
             "low",
         ),
@@ -464,6 +498,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "How unequal families' wealth a head is among the people here: 0 if everyone had the same, near 1 if one family had it all.",
             SHARE,
             Weight::People,
+            Over::End,
             Show::Share,
             "high",
         ),
@@ -475,6 +510,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "The share of people in families that ate under 90% of their need this month.",
             SHARE,
             Weight::People,
+            Over::Mean,
             Show::Share,
             "high",
         ),
@@ -489,6 +525,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
                 "How well the trades here know their work, weighted by their workers: what a worker makes, and so what goods fairly cost, follows it. A better way found here raises it; the place takes up the best its market area knows, faster the more readily its people learn.",
                 Kept::Scaled(1000.0),
                 Weight::People,
+                Over::End,
                 Show::Level,
                 "low",
             ),
@@ -500,6 +537,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
                 "The share of the grown here who can read. It moves, over a generation, toward the share of children taught: more in towns, where a council keeps a schoolmaster and where families have coins to spare; fewer where they go hungry.",
                 Kept::Scaled(1000.0),
                 Weight::People,
+                Over::End,
                 Show::Share,
                 "low",
             ),
@@ -514,6 +552,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             "The share of the salt they need that families bought this month.",
             SHARE,
             Weight::People,
+            Over::Mean,
             Show::Share,
             "low",
         ));
@@ -526,6 +565,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
         "Wood standing in the place's woods, against what they held at the start.",
         SHARE,
         Weight::Woods,
+        Over::End,
         Show::Share,
         "low",
     ));
@@ -542,6 +582,7 @@ pub fn measures(config: &Config) -> Vec<Measure> {
             ),
             kept: WHOLE,
             weight: Weight::Sum,
+            over: Over::End,
             show: Show::Count,
             worse: "low",
         });
@@ -549,7 +590,9 @@ pub fn measures(config: &Config) -> Vec<Measure> {
     out
 }
 
-/// One arm of the page: a run, and its measures per place month by month.
+/// One arm of the page: a run, and its measures per place, month by month
+/// (or step by step, once `gathered`).
+#[derive(Clone)]
 pub struct Watched {
     pub records: Vec<MonthRecord>,
     pub chronicle: Chronicle,
@@ -562,11 +605,34 @@ pub struct Watched {
     pub woods: Vec<f64>,
 }
 
+impl Watched {
+    /// The arm at the steps the page shows: its months as they are, or
+    /// gathered into quarters, each measure as it adds up over one.
+    pub fn gathered(&self, measures: &[Measure], every: Every) -> Cow<'_, Watched> {
+        if every == Every::Month {
+            return Cow::Borrowed(self);
+        }
+        let steps = quarters::steps(&self.records, every);
+        Cow::Owned(Watched {
+            records: quarters::every(&self.records, every),
+            chronicle: self.chronicle.clone(),
+            values: measures
+                .iter()
+                .zip(&self.values)
+                .map(|(m, months)| quarters::by_place(months, &steps, m.over))
+                .collect(),
+            people: quarters::by_place(&self.people, &steps, Over::End),
+            families: quarters::by_place(&self.families, &steps, Over::End),
+            woods: self.woods.clone(),
+        })
+    }
+}
+
 /// Run `config` month by month as `econ-sim` does, and read each place's
 /// measures after every month.
 pub fn watch(config: Config) -> Result<Watched, String> {
     let mut sim = Simulation::new(config)?;
-    let measures = measures(&sim.config);
+    let measures = measures(&sim.config, Every::Month);
     let months = sim.config.months.max(0) as usize;
     let mut values: Vec<Vec<Vec<f64>>> = vec![Vec::with_capacity(months); measures.len()];
     let (mut people, mut families) = (Vec::with_capacity(months), Vec::with_capacity(months));
@@ -789,7 +855,7 @@ impl Shown {
     }
 }
 
-/// One arm's measures for the shown places: per measure, month by month.
+/// One arm's measures for the shown places: per measure, step by step.
 fn shown_values(arm: &Watched, measures: &[Measure], shown: &Shown) -> Vec<Vec<Vec<f64>>> {
     measures
         .iter()
@@ -814,10 +880,10 @@ fn shown_values(arm: &Watched, measures: &[Measure], shown: &Shown) -> Vec<Vec<V
         .collect()
 }
 
-/// Pack the arms' measures (arm, measure, month, place) small: each value
+/// Pack the arms' measures (arm, measure, step, place) small: each value
 /// kept to its measure's precision as a whole number, the second arm as
 /// its gap from the first (nothing before the forced events), each place's
-/// months as the change from the month before, each change in as few bytes
+/// steps as the change from the one before, each change in as few bytes
 /// as it needs, and the whole squeezed with deflate (zlib), which the page
 /// unpacks with the browser's own DecompressionStream.
 pub fn pack(arms: &[Vec<Vec<Vec<f64>>>], measures: &[Measure]) -> Vec<u8> {
@@ -933,11 +999,23 @@ fn significant(value: f64, digits: i32) -> f64 {
     (value * scale).round() / scale
 }
 
-/// The region's records as columns (name: month by month).
-fn columns(records: &[MonthRecord]) -> Value {
+/// The region's records at the page's steps, as columns (name: step by
+/// step); by quarter, with the food eaten in each one's hungriest month.
+fn columns(records: &[MonthRecord], every: Every) -> Value {
+    let rows: Vec<Vec<(String, Cell)>> = match every {
+        Every::Month => records.iter().map(|r| r.flat()).collect(),
+        Every::Quarter => quarters::quarters(records)
+            .into_iter()
+            .map(|q| {
+                let mut row = q.record.flat();
+                row.push(("worst_ration".to_string(), Cell::Float(q.worst_ration)));
+                row
+            })
+            .collect(),
+    };
     let mut out = serde_json::Map::new();
-    for record in records {
-        for (name, cell) in record.flat() {
+    for row in rows {
+        for (name, cell) in row {
             let value = match cell {
                 Cell::Int(v) => json!(v),
                 Cell::Float(v) => json!(significant(v, 6)),
@@ -954,9 +1032,31 @@ fn columns(records: &[MonthRecord]) -> Value {
     Value::Object(out)
 }
 
-/// An arm's chronicle: every entry (all four ranks), with its places as
-/// shown places, and each year's line of totals and the year in brief.
-fn chronicle_data(arm: &Watched, names: &[String], shown: &Shown) -> Value {
+/// The command that makes the page, to be typed again: what holds a space
+/// quoted, and without where this page was written, which is nobody else's.
+fn command_shown(args: impl Iterator<Item = String>) -> String {
+    let mut command = vec!["econ-sim".to_string()];
+    let mut args = args;
+    while let Some(arg) = args.next() {
+        if arg == "--page" || arg == "--out" {
+            args.next();
+        } else if !arg.starts_with("--page=") && !arg.starts_with("--out=") {
+            command.push(if arg.contains(' ') { format!("\"{arg}\"") } else { arg });
+        }
+    }
+    command.join(" ")
+}
+
+/// The page's step a month of the run falls in, from 1 (the last one, for a
+/// month after its end).
+fn step_of(month_number: i64, steps: &[std::ops::Range<usize>]) -> usize {
+    steps.partition_point(|step| (step.end as i64) < month_number).min(steps.len().saturating_sub(1)) + 1
+}
+
+/// An arm's chronicle: every entry (all four ranks), with the step and the
+/// calendar month it came in and its places as shown places, and each
+/// year's line of totals and the year in brief.
+fn chronicle_data(arm: &Watched, names: &[String], shown: &Shown, steps: &[std::ops::Range<usize>]) -> Value {
     let index: std::collections::HashMap<&str, usize> =
         names.iter().enumerate().map(|(i, name)| (name.as_str(), i)).collect();
     let entries: Vec<Value> = arm
@@ -969,7 +1069,7 @@ fn chronicle_data(arm: &Watched, names: &[String], shown: &Shown) -> Value {
                 .iter()
                 .map(|d| json!([index.get(d.place.as_str()).map_or(-1, |&i| shown.of[i] as i64), d.place, d.what]))
                 .collect();
-            json!({"m": e.month_number, "r": e.rank, "k": e.kind, "w": e.what, "n": e.people.round(), "p": places, "more": e.more_places})
+            json!({"t": step_of(e.month_number, steps), "m": e.month, "r": e.rank, "k": e.kind, "w": e.what, "n": e.people.round(), "p": places, "more": e.more_places})
         })
         .collect();
     let mut years: Vec<i64> = arm.records.iter().map(|r| r.year).collect();
@@ -997,9 +1097,10 @@ pub fn page_data(
     shown: &Shown,
     about: Value,
     compared: Option<&Compared>,
+    every: Every,
 ) -> Result<Value, String> {
     let with_crafts = econ_core::crafts::with_crafts(config);
-    let measures = measures(&with_crafts);
+    let measures = measures(&with_crafts, every);
     let geo = geography::build(config)?;
     let names: Vec<String> = config.villages.iter().map(|v| v.name.clone()).collect();
     let n = shown.len();
@@ -1035,9 +1136,10 @@ pub fn page_data(
     };
     let roads = links(&config.map.roads);
     let rivers = links(&config.map.rivers);
-    let watched: Vec<Vec<Vec<Vec<f64>>>> = arms.iter().map(|arm| shown_values(arm, &measures, shown)).collect();
+    let steps = quarters::steps(&arms[0].records, every);
+    let gathered: Vec<Cow<Watched>> = arms.iter().map(|arm| arm.gathered(&measures, every)).collect();
+    let watched: Vec<Vec<Vec<Vec<f64>>>> = gathered.iter().map(|arm| shown_values(arm, &measures, shown)).collect();
     let packed = pack(&watched, &measures);
-    let months = config.months;
     let series: Vec<Value> = measures
         .iter()
         .map(|m| {
@@ -1045,8 +1147,10 @@ pub fn page_data(
                    "kept": m.kept.data(), "show": m.show.name(), "worse": m.worse, "sum": m.weight == Weight::Sum})
         })
         .collect();
-    let events: Vec<Value> =
-        forced.iter().map(|e| json!({"event": e.event, "month": e.month, "label": report::forced_label(e)})).collect();
+    let events: Vec<Value> = forced
+        .iter()
+        .map(|e| json!({"event": e.event, "step": step_of(e.month, &steps), "label": report::forced_label(e)}))
+        .collect();
     let arm_labels: Vec<Value> = match compared {
         Some(c) => vec![
             json!({"key": "without", "label": c.first, "short": c.first}),
@@ -1064,7 +1168,10 @@ pub fn page_data(
     Ok(json!({
         "about": about,
         "versus": compared.is_some(),
-        "months": months,
+        "every": every.name(),
+        "a_year": every.a_year(),
+        "months": config.months,
+        "steps": steps.len(),
         "start_month": config.start_month,
         "arms": arm_labels,
         "events": events,
@@ -1086,8 +1193,8 @@ pub fn page_data(
         "rivers": rivers,
         "series": series,
         "packed": base64(&packed),
-        "records": arms.iter().map(|arm| columns(&arm.records)).collect::<Vec<_>>(),
-        "chronicle": arms.iter().map(|arm| chronicle_data(arm, &names, shown)).collect::<Vec<_>>(),
+        "records": arms.iter().map(|arm| columns(&arm.records, every)).collect::<Vec<_>>(),
+        "chronicle": arms.iter().map(|arm| chronicle_data(arm, &names, shown, &steps)).collect::<Vec<_>>(),
         "ranks": econ_core::chronicle::RANKS,
         "thresholds": {"famine": config.chronicle.famine_ration, "short": config.chronicle.short_ration},
         "calendar": {
@@ -1174,10 +1281,8 @@ pub fn run(
     by_town: bool,
     versus: Option<&str>,
 ) -> Result<(), String> {
-    let mut config = args.config()?;
-    if args.months.is_none() {
-        config.months = MONTHS;
-    }
+    let config = args.over_the_years(args.config()?);
+    let every = args.every_or(Every::Quarter);
     // Beside the run, the same seed from another start: the run's options
     // with that start in place of its own.
     let other = match versus {
@@ -1217,8 +1322,9 @@ pub fn run(
     };
     println!("{}", geography::describe(&config, &geo));
     println!(
-        "{} months; seed {}{}{}",
-        config.months,
+        "{}, shown by {}; seed {}{}{}",
+        report::span(config.months),
+        every.name(),
         config.seed,
         if forced.is_empty() { String::new() } else { format!("; {}", report::event_label(&forced)) },
         if shown.by_town {
@@ -1243,10 +1349,6 @@ pub fn run(
         Some(name) => starts::find(name).map(|s| s.about).unwrap_or_default(),
         None => String::new(),
     };
-    let mut command: Vec<String> = std::env::args().collect();
-    if let Some(first) = command.first_mut() {
-        *first = "econ-sim".into();
-    }
     let about = json!({
         "people": people,
         "places": config.villages.len(),
@@ -1259,7 +1361,7 @@ pub fn run(
         "changes": args.sets.iter().chain(&args.scales).collect::<Vec<_>>(),
         "random_events": config.random_events,
         "minds": config.minds.enabled,
-        "command": command.join(" "),
+        "command": command_shown(std::env::args().skip(1)),
         "map": geography::describe(&config, &geo),
     });
     let page = Page {
@@ -1267,7 +1369,7 @@ pub fn run(
             || compared.as_ref().map_or_else(|| default_title(args, &forced), Compared::title),
             str::to_string,
         ),
-        data: page_data(&config, &forced, &arms, &shown, about, compared.as_ref())?,
+        data: page_data(&config, &forced, &arms, &shown, about, compared.as_ref(), every)?,
     };
     let html = page_html(&page);
     let path = match page_path {
@@ -1293,6 +1395,13 @@ mod tests {
     use econ_core::config::standard_region;
     use econ_core::config::Standard;
 
+    #[test]
+    fn a_page_names_the_command_that_makes_it_but_not_where_it_was_written() {
+        let args = ["view", "--years", "50", "--title", "Growth From 1300", "--page", "/home/someone/growth.html"];
+        let shown = command_shown(args.into_iter().map(String::from));
+        assert_eq!(shown, "econ-sim view --years 50 --title \"Growth From 1300\"");
+    }
+
     fn small_region(months: i64) -> Config {
         let mut config = Config::from_file(econ_core::config::configs_dir().join("regions").join("region20.json"))
             .expect("the region of 20 villages");
@@ -1303,9 +1412,9 @@ mod tests {
     #[test]
     fn packed_numbers_come_back_to_their_precision() {
         let measures = vec![
-            measure("a", "A", "G", "", "", WHOLE, Weight::Sum, Show::Count, "low"),
-            measure("b", "B", "G", "", "", SHARE, Weight::People, Show::Share, "low"),
-            measure("c", "C", "G", "", "", COINS, Weight::People, Show::Level, "high"),
+            measure("a", "A", "G", "", "", WHOLE, Weight::Sum, Over::Sum, Show::Count, "low"),
+            measure("b", "B", "G", "", "", SHARE, Weight::People, Over::Mean, Show::Share, "low"),
+            measure("c", "C", "G", "", "", COINS, Weight::People, Over::Mean, Show::Level, "high"),
         ];
         // two arms; three measures, three months, two places each
         let base = vec![
@@ -1364,7 +1473,7 @@ mod tests {
     fn every_place_has_every_measure_every_month_and_they_add_up_to_the_records() {
         let arm = watch(small_region(15)).unwrap();
         let config = econ_core::crafts::with_crafts(&small_region(15));
-        let measures = measures(&config);
+        let measures = measures(&config, Every::Month);
         let n = config.villages.len();
         assert_eq!(arm.values.len(), measures.len());
         for (m, months) in measures.iter().zip(&arm.values) {
@@ -1405,6 +1514,41 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_page_by_quarter_adds_up_the_months_the_engine_ran() {
+        let config = small_region(15);
+        let forced = vec![crate::options::parse_event("drought@8").unwrap()];
+        let arm = watch(config.clone()).unwrap();
+        let measures = measures(&econ_core::crafts::with_crafts(&config), Every::Quarter);
+        let quarterly = arm.gathered(&measures, Every::Quarter);
+        assert_eq!(quarterly.records.len(), 5);
+        let of = |arm: &Watched, key: &str, t: usize| -> f64 {
+            arm.values[measures.iter().position(|m| m.key == key).unwrap()][t].iter().sum()
+        };
+        for q in 0..5 {
+            let months = 3 * q..3 * q + 3;
+            let births: f64 = months.clone().map(|t| of(&arm, "births", t)).sum();
+            assert_eq!(of(&quarterly, "births", q), births);
+            assert_eq!(quarterly.records[q].births as f64, births);
+            assert_eq!(of(&quarterly, "population", q), arm.records[months.end - 1].population as f64);
+            let price: f64 = months.map(|t| of(&arm, "food_price", t)).sum::<f64>() / 3.0;
+            assert!((of(&quarterly, "food_price", q) - price).abs() < 1e-9);
+        }
+        let shown = Shown::every_place(config.villages.len());
+        let data = page_data(&config, &forced, &[arm], &shown, json!({}), None, Every::Quarter).unwrap();
+        assert_eq!((data["steps"].as_i64(), data["months"].as_i64()), (Some(5), Some(15)));
+        assert_eq!(data["events"][0]["step"], 3, "month 8 is in the third quarter");
+        for entry in data["chronicle"][0]["entries"].as_array().unwrap() {
+            let (step, month) = (entry["t"].as_i64().unwrap(), entry["m"].as_i64().unwrap());
+            assert_eq!((step - 1) % 4 + 1, quarters::quarter_of(month), "{entry}");
+        }
+        assert!(data["series"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| !m["about"].as_str().unwrap().contains("this month")));
+    }
+
     fn measures_value(arm: &Watched, measures: &[Measure], key: &str, t: usize, v: usize) -> f64 {
         arm.values[measures.iter().position(|m| m.key == key).unwrap()][t][v]
     }
@@ -1433,7 +1577,8 @@ mod tests {
         with.scheduled_events.extend_from_slice(&forced);
         let arms = vec![watch(config.clone()).unwrap(), watch(with).unwrap()];
         let shown = Shown::every_place(config.villages.len());
-        let data = page_data(&config, &forced, &arms, &shown, json!({"note": "</script><b>"}), None).unwrap();
+        let data =
+            page_data(&config, &forced, &arms, &shown, json!({"note": "</script><b>"}), None, Every::Month).unwrap();
         assert_eq!(data["places"]["name"].as_array().unwrap().len(), config.villages.len());
         assert_eq!(data["records"][1]["population"].as_array().unwrap().len(), 6);
         assert_eq!(data["arms"][1]["label"], "With the drought");

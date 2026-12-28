@@ -18,6 +18,7 @@ use serde::Serialize;
 use crate::config::{ChronicleConfig, Config, EffectValue, EventSpec};
 use crate::geography::{thousands, Geography};
 use crate::metrics::MonthRecord;
+use crate::quarters::{self, Every};
 use crate::technology::Invention;
 
 const MONTH_NAME: [&str; 13] = [
@@ -558,8 +559,9 @@ impl Chronicle {
     }
 
     /// The chronicle written out: year by year, the year in brief and then
-    /// its months, each month's entries from rank 1 down to `most_rank`.
-    pub fn text(&self, records: &[MonthRecord], most_rank: u8) -> String {
+    /// its months or quarters, each one's entries from rank 1 down to
+    /// `most_rank` (in a quarter, with the month they came in).
+    pub fn text(&self, records: &[MonthRecord], most_rank: u8, every: Every) -> String {
         let mut out = String::new();
         let mut years: Vec<i64> = records.iter().map(|r| r.year).collect();
         years.dedup();
@@ -575,19 +577,30 @@ impl Chronicle {
                 }
             }
             let entries: Vec<&Entry> = self.entries.iter().filter(|e| e.year == year).collect();
-            for month in &months {
+            let (first, last) = (months[0].month_number, months[months.len() - 1].month_number);
+            for step in quarters::steps(&records[first as usize - 1..last as usize], every) {
+                let (from, to) = (months[step.start], months[step.end - 1]);
                 let mut here: Vec<&Entry> = entries
                     .iter()
                     .copied()
-                    .filter(|e| e.month_number == month.month_number && e.rank <= most_rank)
+                    .filter(|e| (from.month_number..=to.month_number).contains(&e.month_number) && e.rank <= most_rank)
                     .collect();
                 if here.is_empty() {
                     continue;
                 }
                 here.sort_by(|a, b| a.rank.cmp(&b.rank).then(b.people.total_cmp(&a.people)));
-                out += &format!("  {}\n", MONTH_NAME[month.month as usize]);
+                out += &match every {
+                    Every::Quarter if from.month < to.month => {
+                        format!("  {} to {}\n", MONTH_NAME[from.month as usize], MONTH_NAME[to.month as usize])
+                    }
+                    _ => format!("  {}\n", MONTH_NAME[from.month as usize]),
+                };
                 for e in here {
-                    out += &format!("    [{}] {}\n", e.rank, e.what);
+                    let when = match every {
+                        Every::Month => String::new(),
+                        Every::Quarter => format!("{}: ", &MONTH_NAME[e.month as usize][..3]),
+                    };
+                    out += &format!("    [{}] {when}{}\n", e.rank, e.what);
                     if !e.places.is_empty() {
                         let mut line: Vec<String> =
                             e.places.iter().map(|d| format!("{}: {}", d.place, d.what)).collect();

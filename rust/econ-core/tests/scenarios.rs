@@ -2,6 +2,7 @@
 //! (Python's tests/test_scenarios.py).
 
 use econ_core::config::{default_config, Config, ScheduledEvent, VillageConfig};
+use econ_core::quarters::Every;
 use econ_core::scenarios::{compare, effect, run_batch, series, spread, write_summary_csv};
 use econ_core::Simulation;
 
@@ -138,7 +139,7 @@ fn summary_csv_has_baseline_event_and_difference_columns() {
     c.months = 6;
     let result = compare(&c, &[event("drought", 4)], 2).unwrap();
     let path = std::env::temp_dir().join(format!("econ-summary-{}.csv", std::process::id()));
-    write_summary_csv(&path, &result.baseline, Some(&result.scenario)).unwrap();
+    write_summary_csv(&path, &result.baseline, Some(&result.scenario), Every::Month).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     std::fs::remove_file(&path).ok();
     let mut lines = text.lines();

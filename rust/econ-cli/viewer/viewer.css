@@ -158,7 +158,9 @@ h1 {
 }
 .subtitle { margin: 6px 0 0; color: var(--ink-2); }
 
-.arm-switch {
+.switches { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.switch[hidden] { display: none; }
+.switch {
   display: inline-flex;
   border: 1px solid var(--rule);
   border-radius: 999px;
@@ -167,7 +169,7 @@ h1 {
   gap: 2px;
   flex-wrap: wrap;
 }
-.arm-switch button {
+.switch button {
   border: 0;
   background: transparent;
   border-radius: 999px;
@@ -178,14 +180,15 @@ h1 {
   gap: 8px;
   color: var(--ink-2);
 }
-.arm-switch button:hover { background: var(--hover); }
-.arm-switch button[aria-checked="true"] { background: var(--ink); color: var(--surface); }
-.arm-switch .short { display: none; }
+.switch button:hover { background: var(--hover); }
+.switch button[aria-checked="true"] { background: var(--ink); color: var(--surface); }
+.switch .short { display: none; }
 @media (max-width: 640px) {
-  .arm-switch { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; border-radius: 10px; }
-  .arm-switch button { justify-content: center; border-radius: 7px; padding: 6px 8px; }
-  .arm-switch .long { display: none; }
-  .arm-switch .short { display: inline; }
+  .switches { width: 100%; }
+  .switch:not([hidden]) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; border-radius: 10px; }
+  .switch button { justify-content: center; border-radius: 7px; padding: 6px 8px; }
+  .switch .long { display: none; }
+  .switch .short { display: inline; }
 }
 .swatch {
   display: inline-block;
@@ -366,6 +369,7 @@ button.quiet:disabled { opacity: 0.45; cursor: default; }
 .entry:hover { background: var(--hover); }
 .entry[aria-pressed="true"] { background: var(--hover); box-shadow: inset 0 0 0 1px var(--rule); }
 .entry p { margin: 0; }
+.in-month { color: var(--muted); margin-right: 6px; }
 .entry .where { color: var(--ink-2); font-size: var(--step--1); margin-top: 2px; }
 .entry .where button {
   border: 0; padding: 0; background: none; cursor: pointer;
@@ -497,7 +501,7 @@ details.numbers summary { cursor: pointer; width: fit-content; }
 .colophon p { margin: 0; }
 .colophon code { font-size: 0.95em; overflow-wrap: anywhere; color: var(--ink-2); }
 
-/* The months, along the foot of the window */
+/* The quarters, along the foot of the window */
 .timeline {
   position: sticky;
   bottom: 0;
@@ -528,7 +532,7 @@ details.numbers summary { cursor: pointer; width: fit-content; }
 .play svg { width: 16px; height: 16px; fill: currentColor; }
 .track { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 #strip { display: block; width: 100%; height: 16px; }
-.month-label { flex: none; min-width: 8.5em; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: var(--step--1); }
+.step-label { flex: none; min-width: 8.5em; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: var(--step--1); }
 .speed select { font-size: var(--step--1); }
 
 input[type="range"] {
@@ -565,7 +569,7 @@ input[type="range"]::-moz-range-thumb {
   .page { gap: 16px; padding-block: 14px 0; }
   .timeline { flex-wrap: wrap; gap: 6px 10px; margin-inline: -6px; }
   .track { order: 3; flex-basis: 100%; }
-  .month-label { min-width: 0; flex: 1; }
+  .step-label { min-width: 0; flex: 1; }
   .chart-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
 

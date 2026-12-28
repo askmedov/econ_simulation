@@ -4,15 +4,21 @@
 use std::io::Write;
 
 use econ_core::config::Config;
+use econ_core::quarters::{self, Every};
 use econ_core::scenarios::{self, Run};
 use econ_core::world::World;
 use econ_core::Simulation;
 use serde_json::{json, Value};
 
-/// Every month of every run as CSV on standard output, numbers in full:
-/// `arm` is "base" or "event" (the paired run with the forced events),
-/// `seed` the run's seed.
-pub fn records(config: &Config, forced: &[econ_core::config::ScheduledEvent], runs: usize) -> Result<(), String> {
+/// Every month (or quarter) of every run as CSV on standard output,
+/// numbers in full: `arm` is "base" or "event" (the paired run with the
+/// forced events), `seed` the run's seed.
+pub fn records(
+    config: &Config,
+    forced: &[econ_core::config::ScheduledEvent],
+    runs: usize,
+    every: Every,
+) -> Result<(), String> {
     let arms: Vec<(&str, Vec<Run>)> = if forced.is_empty() {
         vec![("base", scenarios::run_batch(config, runs)?)]
     } else {
@@ -24,8 +30,11 @@ pub fn records(config: &Config, forced: &[econ_core::config::ScheduledEvent], ru
     let mut header = false;
     for (arm, runs) in &arms {
         for run in runs {
-            for record in &run.records {
-                let flat = record.flat();
+            let rows: Box<dyn Iterator<Item = _>> = match every {
+                Every::Month => Box::new(run.records.iter().map(|record| record.flat())),
+                Every::Quarter => Box::new(quarters::quarters(&run.records).into_iter().map(|quarter| quarter.flat())),
+            };
+            for flat in rows {
                 if !header {
                     let names: Vec<&str> = flat.iter().map(|(n, _)| n.as_str()).collect();
                     writeln!(out, "arm,seed,{}", names.join(",")).map_err(|e| e.to_string())?;
@@ -100,9 +109,14 @@ pub fn state(world: &World, seed: i64) -> Value {
     })
 }
 
-/// Each run's measures per place (`simulation::PLACE_SERIES`, months x
-/// places), one line of JSON per run: `arm` is "base" or "event".
-pub fn places(config: &Config, forced: &[econ_core::config::ScheduledEvent], runs: usize) -> Result<(), String> {
+/// Each run's measures per place (`simulation::PLACE_SERIES`, months or
+/// quarters x places), one line of JSON per run: `arm` is "base" or "event".
+pub fn places(
+    config: &Config,
+    forced: &[econ_core::config::ScheduledEvent],
+    runs: usize,
+    every: Every,
+) -> Result<(), String> {
     let arms: Vec<(&str, Vec<Run>)> = if forced.is_empty() {
         vec![("base", scenarios::run_batch(config, runs)?)]
     } else {
@@ -113,8 +127,15 @@ pub fn places(config: &Config, forced: &[econ_core::config::ScheduledEvent], run
     let mut out = std::io::BufWriter::new(stdout.lock());
     for (arm, runs) in &arms {
         for run in runs {
-            let series: serde_json::Map<String, Value> =
-                run.places.iter().map(|(name, values)| (name.to_string(), json!(values))).collect();
+            let steps = quarters::steps(&run.records, every);
+            let series: serde_json::Map<String, Value> = run
+                .places
+                .iter()
+                .map(|(name, months)| {
+                    let values = quarters::by_place(months, &steps, quarters::place_series(name));
+                    (name.to_string(), json!(values))
+                })
+                .collect();
             writeln!(out, "{}", json!({"arm": arm, "seed": run.config.seed, "places": series}))
                 .map_err(|e| e.to_string())?;
         }
@@ -130,6 +151,7 @@ pub fn logs(
     runs: usize,
     most_rank: u8,
     flat: bool,
+    every: Every,
 ) -> Result<(), String> {
     let mut with = config.clone();
     with.scheduled_events.extend_from_slice(forced);
@@ -142,7 +164,7 @@ pub fn logs(
                 writeln!(out, "  {line}").map_err(|e| e.to_string())?;
             }
         } else {
-            write!(out, "{}", run.chronicle.text(&run.records, most_rank)).map_err(|e| e.to_string())?;
+            write!(out, "{}", run.chronicle.text(&run.records, most_rank, every)).map_err(|e| e.to_string())?;
         }
     }
     out.flush().map_err(|e| e.to_string())

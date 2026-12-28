@@ -4,6 +4,7 @@ use econ_core::chronicle::{Chronicle, Month};
 use econ_core::config::{configs_dir, default_config, Config, ScheduledEvent};
 use econ_core::geography;
 use econ_core::metrics::MonthRecord;
+use econ_core::quarters::Every;
 use econ_core::Simulation;
 
 fn region(name: &str) -> Config {
@@ -26,7 +27,7 @@ fn a_forced_drought_heads_the_chronicle_and_the_dearth_follows() {
     assert_eq!((forced.rank, forced.month_number), (1, 4));
     assert!(forced.what.starts_with("Drought in"), "{}", forced.what);
     assert!(entries.iter().any(|e| e.month_number > 4 && matches!(e.kind, "dearth" | "famine" | "deaths")));
-    let text = sim.chronicle.text(&sim.records, 3);
+    let text = sim.chronicle.text(&sim.records, 3, Every::Month);
     let brief = text.split("In brief:").nth(1).expect("a year in brief");
     assert!(brief.lines().take(4).any(|l| l.contains("Drought in")));
 }
@@ -54,15 +55,17 @@ fn each_months_entries_go_from_the_most_important_down() {
     c.scheduled_events = vec![drought(4)];
     let mut sim = Simulation::new(c).unwrap();
     sim.run();
-    let months: Vec<(String, Vec<u8>)> =
-        blocks(&sim.chronicle.text(&sim.records, 4)).into_iter().filter(|(head, _)| head != "In brief:").collect();
+    let months: Vec<(String, Vec<u8>)> = blocks(&sim.chronicle.text(&sim.records, 4, Every::Month))
+        .into_iter()
+        .filter(|(head, _)| head != "In brief:")
+        .collect();
     assert!(months.len() > 5);
     for (month, ranks) in &months {
         assert!(ranks.windows(2).all(|w| w[0] <= w[1]), "{month}: {ranks:?}");
     }
     // Asked for less, it tells less.
     for most in 1..=3u8 {
-        for (month, ranks) in blocks(&sim.chronicle.text(&sim.records, most)) {
+        for (month, ranks) in blocks(&sim.chronicle.text(&sim.records, most, Every::Month)) {
             if month != "In brief:" {
                 assert!(ranks.iter().all(|&r| r <= most), "{month}: {ranks:?} at level {most}");
             }

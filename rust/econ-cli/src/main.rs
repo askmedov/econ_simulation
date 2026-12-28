@@ -13,13 +13,14 @@ mod stress;
 mod view;
 
 use clap::{Parser, Subcommand};
+use econ_core::quarters::Every;
 use options::RunArgs;
 
 #[derive(Parser)]
 #[command(
     name = "econ-sim",
-    about = "Simulate a pre-industrial economy month by month, and see what an event does to the next few years.",
-    after_help = "Example: econ-sim --event drought@4 --runs 200",
+    about = "Simulate a pre-industrial economy over 10, 50 or 100 years: people decide every month, results come by quarter; and see what an event does to them.",
+    after_help = "Examples: econ-sim --size 100k --years 50; econ-sim --population 1000 --event drought@4 --runs 200",
     args_conflicts_with_subcommands = true
 )]
 struct Cli {
@@ -31,7 +32,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Every month of every run, as CSV on standard output (with --event, both arms of each pair)
+    /// Every month of every run (or --every quarter), as CSV on standard output (with --event, both arms of each pair)
     Records(RunArgs),
     /// The config these options describe, as JSON (e.g. a region laid out by
     /// --region), to keep and run again with --config
@@ -49,8 +50,8 @@ enum Command {
         run: RunArgs,
     },
     /// The region run from several starting points (after a plague, crowded,
-    /// short of coin...), each from the same seeds, side by side for up to
-    /// ten years; with --event, what the event does from each
+    /// short of coin...), each from the same seeds, side by side for up to a
+    /// century; with --event, what the event does from each
     Starts {
         /// Only these starting points, e.g. --only standard,crowded
         #[arg(long, value_delimiter = ',')]
@@ -63,10 +64,11 @@ enum Command {
     },
     /// Each run's measures per place, one line of JSON each (with --event, both arms)
     Places(RunArgs),
-    /// A page to watch the run: the map month by month, the region's
+    /// A page to watch the run: the map quarter by quarter, the region's
     /// measures and its chronicle, with and without the forced events; one
     /// HTML file with its data in it, to open in a browser (ten years
-    /// unless --months says otherwise)
+    /// unless --years says otherwise: a page of a century can also be shown
+    /// as its first ten years, or fifty)
     View {
         /// Where to write the page (default: viewer.html in --out)
         #[arg(long, value_name = "FILE")]
@@ -205,15 +207,19 @@ fn main() {
     let result = match cli.command {
         Some(Command::Records(args)) => {
             threads(args.workers);
-            args.config().and_then(|config| dump::records(&config, &args.forced()?, args.runs))
+            args.config()
+                .and_then(|config| dump::records(&config, &args.forced()?, args.runs, args.every_or(Every::Month)))
         }
         Some(Command::Places(args)) => {
             threads(args.workers);
-            args.config().and_then(|config| dump::places(&config, &args.forced()?, args.runs))
+            args.config()
+                .and_then(|config| dump::places(&config, &args.forced()?, args.runs, args.every_or(Every::Month)))
         }
         Some(Command::Logs { flat, run: args }) => {
             threads(args.workers);
-            args.config().and_then(|config| dump::logs(&config, &args.forced()?, args.runs, args.log_level, flat))
+            let every = args.every_or(Every::Quarter);
+            args.config()
+                .and_then(|config| dump::logs(&config, &args.forced()?, args.runs, args.log_level, flat, every))
         }
         Some(Command::View { page, title, by_town, versus, run }) => {
             threads(run.workers);

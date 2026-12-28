@@ -227,6 +227,44 @@ fn the_log_goes_year_by_year_with_the_most_important_first() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("Year 1, "));
 }
 
+/// A CSV file's or listing's columns and its rows.
+fn table(text: &str) -> (Vec<String>, Vec<Vec<String>>) {
+    let mut lines = text.lines().map(|l| l.split(',').map(str::to_string).collect::<Vec<_>>());
+    (lines.next().unwrap(), lines.collect())
+}
+
+#[test]
+fn results_are_kept_by_quarter_unless_asked_for_by_month() {
+    let out = folder("quarters");
+    let report = run(&["--population", "1000", "--years", "2"], &out);
+    assert!(report.contains("2 years from January of year 1, shown by quarter"), "{report}");
+    assert!(report.contains("Apr-Jun Y2"));
+    let (columns, quarters) = table(&std::fs::read_to_string(out.join("run1.csv")).unwrap());
+    assert_eq!(quarters.len(), 8);
+    assert_eq!(columns[..5], ["quarter_number", "year", "quarter", "months", "worst_ration"]);
+    let (summary, rows) = table(&std::fs::read_to_string(out.join("summary.csv")).unwrap());
+    assert_eq!((summary[0].as_str(), rows.len()), ("quarter_number", 8));
+
+    let out = folder("months");
+    run(&["--population", "1000", "--years", "2", "--every", "month"], &out);
+    let (monthly, months) = table(&std::fs::read_to_string(out.join("run1.csv")).unwrap());
+    assert_eq!(months.len(), 24);
+    let column = |names: &[String], name: &str| names.iter().position(|c| c == name).unwrap();
+    let deaths = |row: &Vec<String>, names: &[String]| row[column(names, "deaths")].parse::<i64>().unwrap();
+    for (quarter, its_months) in quarters.iter().zip(months.chunks(3)) {
+        assert_eq!(deaths(quarter, &columns), its_months.iter().map(|m| deaths(m, &monthly)).sum::<i64>());
+        let people = |row: &Vec<String>, names: &[String]| row[column(names, "population")].clone();
+        assert_eq!(people(quarter, &columns), people(&its_months[2], &monthly), "people are as at the quarter's end");
+    }
+
+    // The listings that other programs read stay monthly by default.
+    let listed = |more: &[&str]| {
+        let output = econ_sim(&[&["records", "--population", "1000", "--years", "1"][..], more].concat());
+        table(&String::from_utf8_lossy(&output.stdout)).1.len()
+    };
+    assert_eq!((listed(&[]), listed(&["--every", "quarter"])), (12, 4));
+}
+
 /// The data a viewer page carries.
 fn page_data(html: &str) -> serde_json::Value {
     let start = "<script id=\"run\" type=\"application/json\">";
@@ -250,9 +288,23 @@ fn the_viewer_writes_one_page_with_the_run_and_its_pair_in_it() {
     let data = page_data(&html);
     assert_eq!(data["places"]["name"].as_array().unwrap().len(), 250);
     assert_eq!(data["months"], 6);
+    assert_eq!((&data["every"], &data["steps"]), (&"quarter".into(), &2.into()));
     assert_eq!(data["arms"][1]["label"], "With the drought");
-    assert_eq!(data["records"][1]["month_number"].as_array().unwrap().len(), 6);
+    assert_eq!(data["records"][1]["population"].as_array().unwrap().len(), 2);
+    assert_eq!(data["events"][0]["step"], 2, "April is in the second quarter");
     assert_eq!(files(&out), ["drought.html"], "nothing else is written");
+    // The same run by month, as the people of it lived.
+    let page = out.join("months.html");
+    run(
+        &["view", "--size", "100k", "--months", "6", "--every", "month", "--page", page.to_str().unwrap()],
+        &folder("view-months"),
+    );
+    let months = page_data(&std::fs::read_to_string(&page).unwrap());
+    assert_eq!((&months["every"], &months["steps"]), (&"month".into(), &6.into()));
+    let births = |data: &serde_json::Value, t: std::ops::Range<usize>| -> i64 {
+        data["records"][0]["births"].as_array().unwrap()[t].iter().map(|b| b.as_i64().unwrap()).sum()
+    };
+    assert_eq!(births(&data, 1..2), births(&months, 3..6), "a quarter is its three months");
 }
 
 #[test]
@@ -283,7 +335,7 @@ fn the_viewer_sets_a_run_beside_the_same_seed_from_another_start() {
     assert_eq!(data["arms"][1]["label"], "Enlightened");
     assert_eq!(data["about"]["versus"], "enlightened");
     // (the second run reads more from the first month)
-    let reading = |a: usize| data["records"][a]["literacy"][2].as_f64().unwrap();
+    let reading = |a: usize| data["records"][a]["literacy"][0].as_f64().unwrap();
     assert!(reading(1) > reading(0));
     let output =
         econ_sim(&["view", "--size", "100k", "--months", "3", "--versus", "enlightened", "--event", "drought@2"]);

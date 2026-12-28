@@ -18,7 +18,10 @@
       <h1>{{TITLE}}</h1>
       <p class="subtitle" id="subtitle"></p>
     </div>
-    <div class="arm-switch" id="arm-switch" role="radiogroup" aria-label="Which run the map shows"></div>
+    <div class="switches">
+      <div class="switch" id="horizon" role="radiogroup" aria-label="How many years to show"></div>
+      <div class="switch" id="arm-switch" role="radiogroup" aria-label="Which run the map shows"></div>
+    </div>
   </header>
 
   <div class="stage">
@@ -41,8 +44,8 @@
         <div class="map-key">
           <div class="legend" id="legend"></div>
           <label class="field scale-pick" for="scale"><span class="field-label">Colours span</span><select id="scale">
-            <option value="run" selected>the whole run</option>
-            <option value="month">this month</option>
+            <option value="run" id="span-run" selected>the whole run</option>
+            <option value="step" id="span-step">this quarter</option>
           </select></label>
           <p class="measure-about" id="measure-about"></p>
           <div class="symbols" id="symbols"></div>
@@ -50,7 +53,7 @@
       </div>
     </section>
 
-    <aside class="side" aria-label="This month">
+    <aside class="side" id="side" aria-label="This quarter">
       <div class="date-block">
         <p class="date" id="date"></p>
         <p class="season" id="season"></p>
@@ -62,14 +65,14 @@
       </div>
       <div id="chronicle-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-chronicle">
         <div class="chronicle-tools">
-          <button type="button" class="quiet" id="news-prev" title="The last month before this one with news of rank 1 or 2">‹ Earlier news</button>
+          <button type="button" class="quiet" id="news-prev">‹ Earlier news</button>
           <label for="rank" class="rank-pick"><span class="sr-only">How much to tell</span><select id="rank">
             <option value="1">Rank 1 only</option>
             <option value="2">Ranks 1 and 2</option>
             <option value="3" selected>Ranks 1 to 3</option>
             <option value="4">Everything</option>
           </select></label>
-          <button type="button" class="quiet" id="news-next" title="The next month with news of rank 1 or 2">Later news ›</button>
+          <button type="button" class="quiet" id="news-next">Later news ›</button>
         </div>
         <ol class="entries" id="entries"></ol>
         <section class="year-brief" id="year-brief" aria-label="The year in brief"></section>
@@ -80,7 +83,7 @@
 
   <section class="charts-section" aria-labelledby="charts-title">
     <div class="section-head">
-      <h2 id="charts-title">The region, month by month</h2>
+      <h2 id="charts-title">The region, quarter by quarter</h2>
       <div class="chart-legend" id="chart-legend"></div>
     </div>
     <div id="charts"></div>
@@ -92,15 +95,10 @@
     <button type="button" class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 2.5v11l9-5.5z"></path></svg></button>
     <div class="track">
       <canvas id="strip" aria-hidden="true"></canvas>
-      <input type="range" id="month" min="1" max="1" value="1" aria-label="Month of the run">
+      <input type="range" id="step" min="1" max="1" value="1" aria-label="Quarter of the run">
     </div>
-    <output class="month-label" id="month-label" for="month"></output>
-    <label class="speed" for="speed"><span class="sr-only">Speed</span><select id="speed">
-      <option value="1">1 month a second</option>
-      <option value="2" selected>2 months a second</option>
-      <option value="4">4 months a second</option>
-      <option value="8">8 months a second</option>
-    </select></label>
+    <output class="step-label" id="step-label" for="step"></output>
+    <label class="speed" for="speed"><span class="sr-only">Speed</span><select id="speed"></select></label>
   </div>
 </div>
 <script id="run" type="application/json">{{DATA}}</script>

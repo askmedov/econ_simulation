@@ -261,6 +261,9 @@ pub struct TownConfig {
     pub dealers_payout: f64,
     pub outside_transport: f64,
     pub outside_capacity: f64,
+    pub wage_ties: bool,
+    pub town_wages: (f64, f64),
+    pub tie_slack: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

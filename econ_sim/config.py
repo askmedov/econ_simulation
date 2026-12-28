@@ -527,6 +527,22 @@ class TownConfig:
     dealers_payout: float = 0.5
     outside_transport: float = 0.15
     outside_capacity: float = 0.5
+    # On a map with towns, what ties the customary wages (TradeConfig.
+    # wage_adjustment) of places that trade with each other (Rust only).
+    # Coins alone hold no price level: how many months of earnings families
+    # keep depends on their habits, not on prices, so a village that keeps
+    # fewer than `money_months` deflates for ever, and a town that keeps
+    # more inflates. Under metal money, trade set the limits: a village's
+    # grain is no cheaper than the world beyond pays for it less the
+    # carting (or merchants bid for it), nor dearer than grain brought in;
+    # and a town's wage stays between `town_wages` times its countryside's
+    # (medieval towns paid a craftsman up to half as much again: beyond
+    # that villagers move in, or undercut it). Outside the limits the wage
+    # is drawn back, as fast as money moves it (`wage_adjustment`) once it
+    # is `tie_slack` beyond them.
+    wage_ties: bool = True
+    town_wages: tuple[float, float] = (1.0, 1.5)
+    tie_slack: float = 0.2
 
 
 @dataclass(frozen=True)

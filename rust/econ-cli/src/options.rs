@@ -3,7 +3,21 @@
 
 use clap::Args;
 use econ_core::config::{configs_dir, default_config, standard_region, Config, ScheduledEvent, Standard};
+use econ_core::quarters::Every;
 use econ_core::starts;
+
+/// Years a run covers unless --years, --months or a --config says otherwise.
+pub const YEARS: i64 = 10;
+
+/// How often results are shown (`quarters::Every`).
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Each quarter: what happened in it added up, what there is as it ends,
+    /// prices and shares averaged
+    Quarter,
+    /// Each month, as the simulation goes
+    Month,
+}
 
 /// The size of the standard region.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,9 +47,18 @@ pub struct RunArgs {
     /// The standard region's size, when no config is given
     #[arg(long, value_enum, default_value_t = Size::Million)]
     pub size: Size,
-    /// How many months to simulate (default: the config's, 36)
+    /// How many years to simulate, e.g. 10, 50 or 100 (default: 10; a run of
+    /// more years begins with the same ones)
+    #[arg(long, conflicts_with = "months", value_parser = clap::value_parser!(i64).range(1..=1000))]
+    pub years: Option<i64>,
+    /// How many months to simulate, instead of years
     #[arg(long)]
     pub months: Option<i64>,
+    /// Show and write results each quarter or each month (default: quarter;
+    /// for `records` and `places`, month). People make their decisions every
+    /// month either way
+    #[arg(long, value_enum)]
+    pub every: Option<Step>,
     /// Repeat with this many seeds and average
     #[arg(long, default_value_t = 1)]
     pub runs: usize,
@@ -168,8 +191,10 @@ impl RunArgs {
                 }
             },
         };
-        if let Some(m) = self.months {
-            config.months = m;
+        match (self.years, self.months) {
+            (Some(y), _) => config.months = 12 * y,
+            (None, Some(m)) => config.months = m,
+            (None, None) => {}
         }
         if let Some(s) = self.seed {
             config.seed = s;
@@ -282,6 +307,23 @@ impl RunArgs {
         starts::change(&config, &sets, &scales)
     }
 
+    /// `config` over `YEARS`, unless the options say how long to run.
+    pub fn over_the_years(&self, mut config: Config) -> Config {
+        if self.years.is_none() && self.months.is_none() {
+            config.months = 12 * YEARS;
+        }
+        config
+    }
+
+    /// How often to show results: as --every says, or `usual`.
+    pub fn every_or(&self, usual: Every) -> Every {
+        match self.every {
+            Some(Step::Quarter) => Every::Quarter,
+            Some(Step::Month) => Every::Month,
+            None => usual,
+        }
+    }
+
     /// The forced events.
     pub fn forced(&self) -> Result<Vec<ScheduledEvent>, String> {
         self.events.iter().map(|text| parse_event(text)).collect()
@@ -337,5 +379,16 @@ mod tests {
         assert!(!config.council.enabled);
         assert_eq!(config.months, 12);
         assert_eq!(config.lord, default.lord);
+    }
+
+    #[test]
+    fn a_run_covers_the_years_asked_for_or_ten() {
+        let months = |args: RunArgs| args.over_the_years(args.config().unwrap()).months;
+        assert_eq!(months(RunArgs { years: Some(100), ..Default::default() }), 1200);
+        assert_eq!(months(RunArgs { months: Some(7), ..Default::default() }), 7);
+        assert_eq!(months(RunArgs::default()), 120);
+        assert_eq!(RunArgs::default().every_or(Every::Quarter), Every::Quarter);
+        let by_month = RunArgs { every: Some(Step::Month), ..Default::default() };
+        assert_eq!(by_month.every_or(Every::Quarter), Every::Month);
     }
 }

@@ -29,6 +29,7 @@ pub mod metrics;
 pub mod migration;
 pub mod minds;
 pub mod population;
+pub mod quarters;
 pub mod region;
 pub mod rng;
 pub mod rules;

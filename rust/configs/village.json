@@ -291,7 +291,13 @@
   "keep_months": 1.0,
   "dealers_payout": 0.5,
   "outside_transport": 0.15,
-  "outside_capacity": 0.5
+  "outside_capacity": 0.5,
+  "wage_ties": true,
+  "town_wages": [
+   1.0,
+   1.5
+  ],
+  "tie_slack": 0.2
  },
  "migration": {
   "enabled": true,

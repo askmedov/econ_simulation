@@ -81,6 +81,58 @@ pub fn from_neighbours(previous: &[f64], geo: &Geography) -> Vec<f64> {
     cheapest
 }
 
+/// How trade pulls on each place's customary wage, from -1 (down, as fast
+/// as money ever moves it) to 1 (up), and 0 while it is within the limits
+/// trade sets. A village's grain (`grain_cost`: what it costs to grow there
+/// in a normal year, at its wage) should cost no less than the world beyond
+/// pays for it (`level`) less the carting, and no more than bringing it in;
+/// a town's wage should lie between `town_wages` times its countryside's
+/// (averaged by `people`). A place no road joins to the border, or a town
+/// with no villages, is tied to nothing.
+pub fn wage_pull(
+    wage: &[f64],
+    grain_cost: &[f64],
+    level: f64,
+    people: &[f64],
+    geo: &Geography,
+    config: &Config,
+) -> Vec<f64> {
+    let slack = config.town.tie_slack;
+    let pull = |value: f64, (low, high): (f64, f64)| {
+        if value > 0.0 && value < low {
+            load_share(low / value - 1.0, slack)
+        } else if value > high {
+            -load_share(value / high - 1.0, slack)
+        } else {
+            0.0
+        }
+    };
+    let n = wage.len();
+    let (mut paid, mut living) = (vec![0.0; n], vec![0.0; n]);
+    for v in (0..n).filter(|&v| !geo.town[v] && geo.market[v] >= 0) {
+        paid[geo.market[v] as usize] += wage[v] * people[v];
+        living[geo.market[v] as usize] += people[v];
+    }
+    (0..n)
+        .map(|v| {
+            if geo.town[v] {
+                let (low, high) = config.town.town_wages;
+                let around = div_or(paid[v], living[v], 0.0);
+                if around > 0.0 {
+                    pull(wage[v], (low * around, high * around))
+                } else {
+                    0.0
+                }
+            } else if geo.to_border[v].is_finite() && grain_cost[v].is_finite() {
+                let way = geo.to_border[v];
+                pull(grain_cost[v], (level * clip(1.0 - way, MIN_GETS, 1.0), level * (1.0 + way)))
+            } else {
+                0.0
+            }
+        })
+        .collect()
+}
+
 /// What grain costs to bring into each town from the villages that trade
 /// with it (their price, plus carriage), averaged by `weights` (their need);
 /// a village's own price elsewhere.

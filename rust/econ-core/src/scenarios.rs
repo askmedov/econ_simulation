@@ -16,6 +16,7 @@ use rayon::prelude::*;
 use crate::chronicle::Chronicle;
 use crate::config::{Config, ScheduledEvent};
 use crate::metrics::{python_float, round_to, MonthRecord};
+use crate::quarters::{self, Every};
 use crate::simulation::Simulation;
 
 /// Monthly measures worth comparing, in the order they are reported.
@@ -53,6 +54,18 @@ pub struct Run {
 impl Run {
     pub fn place(&self, name: &str) -> &Vec<Vec<f64>> {
         &self.places.iter().find(|(n, _)| *n == name).unwrap_or_else(|| panic!("no place series {name:?}")).1
+    }
+
+    /// The run with its records at each step (its quarters, say), to show
+    /// or write; its places' series are left out.
+    pub fn every(&self, every: Every) -> Run {
+        Run {
+            config: self.config.clone(),
+            records: quarters::every(&self.records, every),
+            log: self.log.clone(),
+            chronicle: self.chronicle.clone(),
+            places: Vec::new(),
+        }
     }
 }
 
@@ -290,15 +303,17 @@ pub fn fmt_number(value: f64) -> String {
     }
 }
 
-/// One row per month: each metric's average and 10-90% range across runs.
+/// One row per step (`every`, as the runs have them): each metric's average and 10-90% range across runs.
 /// With a scenario, adds the same for the scenario (`_event`) and for the
 /// difference between paired runs (`_diff`).
-pub fn write_summary_csv(path: &Path, baseline: &[Run], scenario: Option<&[Run]>) -> std::io::Result<()> {
+pub fn write_summary_csv(path: &Path, baseline: &[Run], scenario: Option<&[Run]>, every: Every) -> std::io::Result<()> {
     let first = &baseline[0].records;
+    let number = first.iter().enumerate().map(|(i, _)| (i + 1).to_string()).collect();
+    let within = |r: &MonthRecord| if every == Every::Month { r.month } else { quarters::quarter_of(r.month) };
     let mut columns: Vec<(String, Vec<String>)> = vec![
-        ("month_number".into(), first.iter().map(|r| r.month_number.to_string()).collect()),
+        (format!("{}_number", every.name()), number),
         ("year".into(), first.iter().map(|r| r.year.to_string()).collect()),
-        ("month".into(), first.iter().map(|r| r.month.to_string()).collect()),
+        (every.name().into(), first.iter().map(|r| within(r).to_string()).collect()),
     ];
     for metric in METRICS {
         let base = series(baseline, metric);

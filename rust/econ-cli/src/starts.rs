@@ -11,6 +11,7 @@ use econ_core::scenarios::{run_many, with_seed, Run};
 use econ_core::starts::{self, Start};
 
 use crate::options::RunArgs;
+use crate::report;
 
 /// Starting points are compared over at most this many months, a century:
 /// what most starts lead to shows within ten years, but schooling, health
@@ -145,11 +146,11 @@ pub fn run(args: &RunArgs, only: &[String]) -> Result<(), String> {
         format!(", each without and with {}", names.join(" and "))
     };
     println!(
-        "{} starting points for {} of {} people, {} months, {} run{} each from seed {}{event}:",
+        "{} starting points for {} of {} people, {}, {} run{} each from seed {}{event}:",
         chosen.len(),
         if base.villages.len() > 1 { "a region" } else { "a village" },
         thousands(size),
-        base.months,
+        report::span(base.months),
         runs,
         if runs != 1 { "s" } else { "" },
         base.seed
