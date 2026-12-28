@@ -234,12 +234,46 @@ pub fn input_needs(config: &Config) -> Grid {
     needs
 }
 
+/// What a unit takes to make, place by place.
+pub struct Needs {
+    usual: Grid,
+    here: Vec<Grid>, // (none: the usual everywhere)
+}
+
+impl Needs {
+    /// The same in every place.
+    pub fn everywhere(usual: Grid) -> Needs {
+        Needs { usual, here: Vec::new() }
+    }
+
+    /// Each place its own (see `coal`).
+    pub fn by_place(usual: Grid, here: Vec<Grid>) -> Needs {
+        Needs { usual, here }
+    }
+
+    /// Units of each product used per unit made in place `r` (businesses x products).
+    pub fn at(&self, r: usize) -> &Grid {
+        self.here.get(r).unwrap_or(&self.usual)
+    }
+
+    /// Whether any trade uses `product` anywhere.
+    pub fn any(&self, product: usize) -> bool {
+        let uses = |g: &Grid| (0..g.rows).any(|b| g.get(b, product) != 0.0);
+        uses(&self.usual) || self.here.iter().any(uses)
+    }
+}
+
 /// Cut planned output to what the supplies on hand allow, and use them up.
 /// `supplies` is (places x businesses x products).
 pub fn limit_by_supplies(planned: &Grid, supplies: &mut Grid3, config: &Config) -> Grid {
-    let per_unit = input_needs(config);
+    limit_by(planned, supplies, &Needs::everywhere(input_needs(config)))
+}
+
+/// `limit_by_supplies`, a unit made taking what `needs` says.
+pub fn limit_by(planned: &Grid, supplies: &mut Grid3, needs: &Needs) -> Grid {
     let mut made = planned.clone();
     for r in 0..planned.rows {
+        let per_unit = needs.at(r);
         for b in 0..planned.cols {
             let mut possible = f64::INFINITY;
             for p in 0..per_unit.cols {
@@ -333,9 +367,14 @@ fn net_of_seed(gross: f64, farmed: f64, config: &Config) -> f64 {
 /// What each business pays for the supplies of one unit it makes, at
 /// `prices` (places x businesses).
 pub fn supplies_cost(prices: &Grid, config: &Config) -> Grid {
-    let needs = input_needs(config);
-    let mut cost = Grid::zeros(prices.rows, needs.rows);
+    cost_of(prices, &Needs::everywhere(input_needs(config)))
+}
+
+/// `supplies_cost`, a unit made taking what `needs` says.
+pub fn cost_of(prices: &Grid, needs: &Needs) -> Grid {
+    let mut cost = Grid::zeros(prices.rows, needs.usual.rows);
     for r in 0..prices.rows {
+        let needs = needs.at(r);
         for b in 0..needs.rows {
             cost.set(r, b, (0..needs.cols).map(|p| needs.get(b, p) * prices.get(r, p)).sum());
         }
@@ -346,10 +385,14 @@ pub fn supplies_cost(prices: &Grid, config: &Config) -> Grid {
 /// Cost of each product: the going wage over output per worker, plus supplies.
 /// `wage` is per place; `prices` (last month's) value the supplies.
 pub fn fair_prices(wage: &[f64], per_worker: &Grid, prices: &Grid, config: &Config) -> Grid {
-    let supplies = supplies_cost(prices, config);
+    fair_with(wage, per_worker, &supplies_cost(prices, config), config)
+}
+
+/// `fair_prices`, given what each trade's `supplies` cost.
+pub fn fair_with(wage: &[f64], per_worker: &Grid, supplies: &Grid, config: &Config) -> Grid {
     let product = product_of(config);
-    let mut fair = Grid::zeros(prices.rows, prices.cols);
-    for r in 0..prices.rows {
+    let mut fair = Grid::zeros(supplies.rows, config.products.len());
+    for r in 0..supplies.rows {
         for (b, &p) in product.iter().enumerate() {
             fair.set(r, p, wage[r] / per_worker.get(r, b).max(1e-9) + supplies.get(r, b));
         }

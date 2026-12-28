@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-arrivals` (Rust); the
+- **Latest work:** branch `claude/rust-coal` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-arrivals`), each
+  one per step (`claude/village-model` ... `claude/rust-coal`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -166,7 +166,8 @@ validation runs.
   START` sets a run beside another start. As in 1300 technique grows
   0.23% a year; with all three levers, 1.9%. The gains go into people:
   a region that outgrows the world draws 6% a year from it and burns its
-  woods (no coal yet); closed to arrivals, the enlightened region nearly
+  woods (since then arrivals are limited and there is coal: see below);
+  closed to arrivals, the enlightened region nearly
   triples its output a head in 50 years.
 - **Ten, fifty or a hundred years, by quarter** (branch
   `claude/rust-quarterly`; PLAN.md, "Rust engine", section 21; the user's
@@ -182,8 +183,8 @@ validation runs.
   too (at 100,000 people in year ten: grain and tools over two-fifths
   dearer, the real wage 29% lower, deaths the same, 1.7% fewer people);
   `--set town.wage_ties=false` gives the old ones, month for month. A century
-  says more about directions than sizes: there is no coal, and no new
-  villages appear.
+  says more about directions than sizes: no new villages appear, and
+  deaths hardly fall as people grow rich.
 - **The world beyond can run out of people** (branch
   `claude/rust-arrivals`; PLAN.md, "Rust engine", section 22; the user's
   direction): those who come to a region now come from the country within
@@ -193,6 +194,17 @@ validation runs.
   of 1,055,000, and pay buys eight times what it did at the start instead
   of standing still; its woods still fall to 17%. The start
   `endless-world` lifts the limit.
+- **Coal, when the woods run short** (branch `claude/rust-coal`; PLAN.md,
+  "Rust engine", section 23; the user's direction): colliers dig it where
+  the uplands have a seam, merchants sell it across the region, and trades
+  (once they know how) and homes (once they have chimneys) turn to it
+  where its heat is cheaper than wood's. Thin woods now make firewood
+  dear, where before families went cold beside cheap wood. As in 1300 coal
+  gives 3% of the heat; in the enlightened century half of it, and
+  against the same century without coal pay buys 42% more and 27% of the
+  woods stand instead of 16%. The start `no-coal` has none; with `--set
+  environment.thin_woods_cost=false` too, the old results come back,
+  month for month.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size

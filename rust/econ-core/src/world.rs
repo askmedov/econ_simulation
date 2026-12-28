@@ -1,10 +1,11 @@
 //! The state of the simulated world, and how it is set up at the start.
 
 use crate::around::Around;
+use crate::coal::Coal;
 use crate::config::Config;
 use crate::council::{self, Councils};
 use crate::crafts;
-use crate::economy;
+use crate::economy::{self, Needs};
 use crate::environment;
 use crate::events::{ActiveEvent, LastStarted};
 use crate::finance::Lenders;
@@ -86,6 +87,8 @@ pub struct World {
     /// The country around the region, whom it can draw people from (see
     /// `around`; `None`: nothing limits who comes).
     pub around: Option<Around>,
+    /// Who digs and burns coal (see `coal`; `None`: there is none).
+    pub coal: Option<Coal>,
 }
 
 impl World {
@@ -252,6 +255,8 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         crafts::price_brought_in(&mut prices, &made_here, &Grid::zeros(n, np), &supply);
     }
 
+    let coal = Coal::start(config, &geo, &land, &prices, &knowledge.level(&workers));
+
     // Every family starts with a few months of food and firewood money saved.
     let need_rows = rules::food_need(&population, config);
     let n_hh = households.len();
@@ -286,7 +291,11 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
     let mut stock = orders.map(|o| config.trade.stock_target_months * o);
     stock.set_column(food, &vec![0.0; n]);
     let cash = workers.map(|w| config.money.initial_business_cash_per_worker * w);
-    let needs = economy::input_needs(config);
+    let usual_needs = economy::input_needs(config);
+    let needs = match &coal {
+        Some(coal) => coal.needs(&usual_needs, false),
+        None => Needs::everywhere(usual_needs),
+    };
 
     // Families hold the food in store: half of each place's stores spread
     // by families' needs, half by the land they hold.
@@ -302,7 +311,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
     for r in 0..n {
         for b in 0..nb {
             for p in 0..np {
-                *supplies.at(r, b, p) = needs.get(b, p) * made.get(r, b); // a month's worth
+                *supplies.at(r, b, p) = needs.at(r).get(b, p) * made.get(r, b); // a month's worth
             }
         }
     }
@@ -427,6 +436,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         interest: vec![config.credit.interest; n],
         knowledge,
         around,
+        coal,
     })
 }
 

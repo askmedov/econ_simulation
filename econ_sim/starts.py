@@ -122,7 +122,7 @@ STARTS: tuple[Start, ...] = (
     ),
     Start(
         "village-crafts",
-        "Only the village's four crafts: no iron, salt, pots or lead, no crafts sold beyond the region",
+        "Only the village's four crafts: no iron, salt, pots, lead or coal, no crafts sold beyond the region",
         set=(("crafts.enabled", False),),
     ),
     Start(
@@ -211,5 +211,10 @@ STARTS: tuple[Start, ...] = (
         "endless-world",
         "The world beyond never runs out of people: as many come as care to",
         set=(("around.enabled", False),),
+    ),
+    Start(
+        "no-coal",
+        "No coal under the hills: every fire burns wood",
+        set=(("coal.enabled", False),),
     ),
 )

@@ -648,6 +648,11 @@ class EnvironmentConfig:
     woods_years: float = 40.0
     regrowth: float = 0.15
     reach_exponent: float = 0.5
+    # (Rust only) That longer work is also what firewood, and what is made
+    # over fires of wood the trade cuts itself, fairly costs. Off, only a
+    # shortage raises firewood's price, to at most three times its cost in
+    # full woods, and as the woods go families go cold beside cheap wood.
+    thin_woods_cost: bool = True
     # Soil fertility (1 = normal) heads toward 1 - `overcropping` x (people
     # per plot / `people_per_plot` - 1), between `fertility_range`: crowded
     # land is cropped without enough fallow and tires; land left to rest
@@ -1051,6 +1056,63 @@ class TechnologyConfig:
 
 
 @dataclass(frozen=True)
+class CoalConfig:
+    """Coal: another fuel, for when the woods run short. (Rust only.)
+
+    Where there is a seam (`RegionSettings.deposits`) colliers dig coal
+    (`business`), a unit of which gives the heat of a unit of firewood, and
+    merchants sell it across the region as they do iron and salt. Its heat
+    is cheap at the pit and dear a few days' carting away. Two kinds of
+    fire take it up, each place's share of them moving toward what the
+    prices there make worth while (half of them where coal's heat costs as
+    much as wood's, more the cheaper it is: `response`):
+
+    - the trades', once they know how, where the place's technique (all its
+      trades') has come to the level in `trades`: smiths have always burned
+      it; salt pans, then kilns and lead hearths learned to; iron could be
+      smelted with it only once it was coked, about 1709. They rebuild
+      their fires over `trade_months`. A trade that holds too little coal
+      burns wood for the rest;
+    - homes', once they are built with chimneys, from the level `chimneys`
+      (brick chimneys spread after 1500; a coal fire on an open hearth
+      chokes the house). They still mind the `smoke`: it is as if coal
+      cost that many times as much (Londoners took to it when wood's heat
+      had come to cost twice coal's). Houses are rebuilt over
+      `home_months`.
+
+    A place's pits start at the outcrop, with `easy_coal` units a plot of
+    its land close under the surface. Taking a ton and a half of wood a
+    year to keep a person warm, 10,000 units are about 2,000 tons: under a
+    village of 60 plots, a yard of coal beneath 25 acres. As the pits go
+    beyond that they get deeper and wetter, and a day's work brings up less
+    (to the power `depth_exponent`). Better technique makes up for it.
+
+    A region where no place has a seam has no coal."""
+
+    enabled: bool = True
+    # A coin's worth of it weighs as much as one of firewood: twice the
+    # heat for its weight, but half as dear at the pit.
+    product: ProductSpec = ProductSpec("coal", use="fuel", carriage=2.0)
+    # Two-thirds more heat than a woodcutter's month brings.
+    business: BusinessSpec = BusinessSpec("collieries", "coal", output=10.0, tool_boost=0.3, initial_share=0.001,
+                                          resource="coal")
+    trades: tuple[tuple[str, float], ...] = (
+        ("smithing", 1.0),
+        ("saltworks", 1.1),
+        ("leadworks", 1.5),
+        ("potting", 1.5),
+        ("ironworks", 1.9),
+    )
+    response: float = 6.0
+    trade_months: float = 36.0
+    chimneys: float = 1.2
+    smoke: float = 2.5
+    home_months: float = 240.0
+    easy_coal: float = 10000.0
+    depth_exponent: float = 0.5
+
+
+@dataclass(frozen=True)
 class AroundConfig:
     """The country around a region: whom it can send. (Rust only.)
 
@@ -1410,6 +1472,7 @@ class Config:
     finance: FinanceConfig = field(default_factory=FinanceConfig)
     technology: TechnologyConfig = field(default_factory=TechnologyConfig)
     around: AroundConfig = field(default_factory=AroundConfig)
+    coal: CoalConfig = field(default_factory=CoalConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

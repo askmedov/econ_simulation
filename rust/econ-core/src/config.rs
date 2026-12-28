@@ -309,6 +309,7 @@ pub struct EnvironmentConfig {
     pub woods_years: f64,
     pub regrowth: f64,
     pub reach_exponent: f64,
+    pub thin_woods_cost: bool,
     pub people_per_plot: f64,
     pub overcropping: f64,
     pub fertility_range: (f64, f64),
@@ -441,6 +442,23 @@ pub struct FinanceConfig {
     pub rate_response: f64,
     pub rate_months: f64,
     pub supply_response: f64,
+}
+
+/// Coal, another fuel (see `coal.rs`; Python's `CoalConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoalConfig {
+    pub enabled: bool,
+    pub product: ProductSpec,
+    pub business: BusinessSpec,
+    pub trades: Vec<(String, f64)>,
+    pub response: f64,
+    pub trade_months: f64,
+    pub chimneys: f64,
+    pub smoke: f64,
+    pub home_months: f64,
+    pub easy_coal: f64,
+    pub depth_exponent: f64,
 }
 
 /// The country around a region, and whom it can send (see `around.rs`;
@@ -584,6 +602,7 @@ pub struct Config {
     pub finance: FinanceConfig,
     pub technology: TechnologyConfig,
     pub around: AroundConfig,
+    pub coal: CoalConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

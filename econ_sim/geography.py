@@ -326,6 +326,8 @@ class RegionSettings:
         # brine springs, where salt is boiled
         Deposit("salt", ("plain", "valley", "coast"), 0.03, patch_km=15.0),
         Deposit("clay", ("valley", "plain"), 0.15, patch_km=10.0),
+        # (last, so that a region's other resources lie where they did)
+        Deposit("coal", ("upland",), 0.3, patch_km=30.0),
     )
     river: bool = True  # a river across the region, west to east
     coast: bool = False  # a coast along the east side

@@ -15,7 +15,7 @@
 {"name":"closed","about":"No grain trade with the world beyond the region","set":[["town.outside_capacity",0.0]],"scale":[]},
 {"name":"no-garrison","about":"The state spends none of its tax in the city","set":[["state.garrison",0.0]],"scale":[]},
 {"name":"few-ironworkers","about":"A mine flooded and a fever went through the iron hills: a quarter of the usual ironworkers","set":[],"scale":[["crafts.businesses.ironworks.initial_share",0.25]]},
-{"name":"village-crafts","about":"Only the village's four crafts: no iron, salt, pots or lead, no crafts sold beyond the region","set":[["crafts.enabled",false]],"scale":[]},
+{"name":"village-crafts","about":"Only the village's four crafts: no iron, salt, pots, lead or coal, no crafts sold beyond the region","set":[["crafts.enabled",false]],"scale":[]},
 {"name":"village-credit","about":"Only neighbours lend, at one rate: no moneylenders in the towns, and interest of 20% a year everywhere","set":[["finance.enabled",false]],"scale":[]},
 {"name":"era-1500","about":"England around 1500: after the plagues, fewer people; a fifth more output a worker, more who read","set":[["technology.initial_level",1.2],["technology.village_literacy",0.06],["technology.town_literacy",0.25],["technology.schooling",0.04],["technology.openness",0.3],["technology.ale_share",0.75],["technology.disease_burden",0.38]],"scale":[["villages.population",0.6]]},
 {"name":"era-1650","about":"England around 1650: printing, schools and new science; half as much output again, a quarter who read","set":[["technology.initial_level",1.5],["technology.village_literacy",0.25],["technology.town_literacy",0.5],["technology.schooling",0.15],["technology.openness",0.55],["technology.ale_share",0.6],["technology.disease_burden",0.35],["technology.outside_growth",0.004]],"scale":[["villages.population",1.1]]},
@@ -25,5 +25,6 @@
 {"name":"open-minds","about":"A culture that welcomes new ways and new knowledge","set":[["technology.openness",0.8]],"scale":[]},
 {"name":"enlightened","about":"All three: a school in every village, clean water instead of ale, and a culture open to new ways","set":[["technology.schooling",0.5],["technology.ale_share",0.2],["technology.disease_burden",0.2],["technology.openness",0.8]],"scale":[]},
 {"name":"fixed-technique","about":"Nobody finds a better way: every trade works as in 1300","set":[["technology.enabled",false]],"scale":[]},
-{"name":"endless-world","about":"The world beyond never runs out of people: as many come as care to","set":[["around.enabled",false]],"scale":[]}
+{"name":"endless-world","about":"The world beyond never runs out of people: as many come as care to","set":[["around.enabled",false]],"scale":[]},
+{"name":"no-coal","about":"No coal under the hills: every fire burns wood","set":[["coal.enabled",false]],"scale":[]}
 ]

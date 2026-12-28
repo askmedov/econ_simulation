@@ -48,6 +48,14 @@
     ],
     "share": 0.15,
     "patch_km": 10.0
+   },
+   {
+    "name": "coal",
+    "terrains": [
+     "upland"
+    ],
+    "share": 0.3,
+    "patch_km": 30.0
    }
   ],
   "river": true,

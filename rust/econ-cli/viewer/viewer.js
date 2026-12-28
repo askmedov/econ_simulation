@@ -1236,7 +1236,7 @@
       { key: "births", label: "Births", unit: `a ${EVERY}`, fmt: fmtInt },
       { key: "emigrants", label: "Leaving their homes", unit: `a ${EVERY}`, fmt: fmtInt },
       { key: "immigrants", label: "Coming to a new home", unit: `a ${EVERY}, from beyond the region or within it`, fmt: fmtInt },
-      { key: "people_around", label: "People in the country around", unit: "whom the region can draw on", fmt: fmtInt },
+      { key: "people_around", label: "People around the region", unit: "whom it can draw on", fmt: fmtInt },
       { key: "food_stock", label: "Grain in store", unit: "rations", fmt: fmtInt },
       { key: "underfed", label: "Underfed", unit: "people below 90% of their need", fmt: fmtInt },
     ] },
@@ -1247,6 +1247,7 @@
       { key: "price_clothing", label: "Cloth", fmt: fmtLevel },
       { key: "price_pottery", label: "Pots", fmt: fmtLevel },
       { key: "price_firewood", label: "Firewood", fmt: fmtLevel },
+      { key: "price_coal", label: "Coal", unit: "for the heat of a unit of firewood", fmt: fmtLevel },
       { key: "price_iron", label: "Iron", fmt: fmtLevel },
       { key: "price_lead", label: "Lead", fmt: fmtLevel },
       { key: "town_price", label: "Grain beyond the region", unit: "a ration, the outside price", fmt: fmtLevel },
@@ -1282,9 +1283,12 @@
       { key: "jobs_saltworks", label: "Salt boilers", fmt: fmtInt },
       { key: "jobs_potting", label: "Potters", fmt: fmtInt },
       { key: "jobs_leadworks", label: "Leadworkers", fmt: fmtInt },
+      { key: "jobs_collieries", label: "Colliers", fmt: fmtInt },
       { key: "crafts_sold", label: "Crafts sold beyond", unit: `coins a ${EVERY}`, fmt: fmtInt },
       { key: "wool_sold", label: "Wool sold beyond", unit: `coins a ${EVERY}`, fmt: fmtInt },
       { key: "woods", label: "Woods", unit: "against the start", fmt: (v) => fmtPct(v) },
+      { key: "heat_from_coal", label: "Heat from coal", unit: "of what homes and trades burn", fmt: (v) => fmtPct(v) },
+      { key: "coal_dug", label: "Coal dug", unit: `a ${EVERY}, in firewood's heat`, fmt: fmtInt },
     ] },
   ];
   let regionCharts = [];
@@ -1583,6 +1587,18 @@
     placeCharts.forEach((c) => c.draw());
   }
 
+  // A measure of nothing but zeros (homes on coal, before there are
+  // chimneys) is not worth a map.
+  function leaveOutEmptyMeasures() {
+    for (const s of SERIES) {
+      if (values.some((arm) => arm[SI[s.key]].some((v) => v !== 0))) continue;
+      const option = $("measure").querySelector(`option[value="${s.key}"]`);
+      const group = option.parentElement;
+      option.remove();
+      if (!group.children.length) group.remove();
+    }
+  }
+
   async function start() {
     readTokens();
     buildControls();
@@ -1596,6 +1612,7 @@
       throw error;
     }
     $("loading").hidden = true;
+    leaveOutEmptyMeasures();
     state.step = openingStep();
     layoutMap();
     drawLegend();

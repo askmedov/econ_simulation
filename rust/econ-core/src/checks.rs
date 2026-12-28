@@ -90,6 +90,14 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
     if world.around.as_ref().is_some_and(|a| !(a.people.is_finite() && a.people >= 0.0)) {
         broken.push("people around the region out of range".into());
     }
+    // Coal: shares of fires between 0 and 1, and no trade burning more than
+    // its fires are built for.
+    if let Some(c) = &world.coal {
+        let fires_built = c.burning.data.iter().zip(&c.fires.data).all(|(b, f)| b <= f);
+        if !(share(&c.homes) && share(&c.fires.data) && share(&c.burning.data) && fires_built) {
+            broken.push("coal fires out of range".into());
+        }
+    }
     // People: whole, of a real age, in a household of their own place.
     if !pop.is_empty() {
         if pop.count.iter().any(|&c| c < 1) || pop.age_months.iter().any(|&a| a < 0) {

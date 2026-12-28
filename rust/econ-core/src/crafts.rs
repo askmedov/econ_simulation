@@ -18,8 +18,13 @@ use crate::geography::Geography;
 use crate::grid::{div_or, Grid};
 use crate::market::{by_village, Sale};
 
-/// `config` with the crafts added, if they are enabled (and not already in).
+/// `config` with the crafts added, if they are enabled (and not already in),
+/// and coal (see `coal`).
 pub fn with_crafts(config: &Config) -> Config {
+    crate::coal::with_coal(&with_trades(config))
+}
+
+fn with_trades(config: &Config) -> Config {
     let cc = &config.crafts;
     let mut c = config.clone();
     if !cc.enabled || cc.businesses.iter().all(|b| c.businesses.iter().any(|x| x.name == b.name)) {
@@ -259,6 +264,20 @@ pub fn price_brought_in(prices: &mut Grid, previous: &Grid, stock: &Grid, lines:
     }
 }
 
+/// The region's orders for a good, `asked` in all, shared among its makers
+/// by what each `can` make this month (at least a tenth of the makers'
+/// mean, so an idle maker can start again). Per place, 0 where none is made.
+pub fn orders_to_makers(asked: f64, line: &SupplyLine, can: &[f64]) -> Vec<f64> {
+    let mean_can = line.makers.iter().map(|&u| can[u].max(0.0)).sum::<f64>() / line.makers.len().max(1) as f64;
+    let can_at = |u: usize| can[u].max(0.1 * mean_can).max(1e-12);
+    let all_can: f64 = line.makers.iter().map(|&u| can_at(u)).sum();
+    let mut orders = vec![0.0; can.len()];
+    for &u in &line.makers {
+        orders[u] = asked * can_at(u) / all_can;
+    }
+    orders
+}
+
 /// What the regional market in a good made only where a resource is came to.
 pub struct Regional {
     pub sale: Sale,
@@ -327,16 +346,14 @@ pub fn regional_market(
         }
     }
     let total_sold: f64 = sold.iter().sum();
-    let mean_can = line.makers.iter().map(|&u| can[u].max(0.0)).sum::<f64>() / line.makers.len().max(1) as f64;
-    let can_at = |u: usize| can[u].max(0.1 * mean_can).max(1e-12);
-    let all_can: f64 = line.makers.iter().map(|&u| can_at(u)).sum();
+    let orders = orders_to_makers(all_asked, line, can);
     let mut sold_by = vec![0.0; n];
     let mut paid_to = vec![0.0; n];
     for &u in &line.makers {
         let share = if held > 0.0 { stock[u].max(0.0) / held } else { 1.0 / line.makers.len() as f64 };
         sold_by[u] = total_sold * share;
         paid_to[u] = to_makers * share;
-        demand[u] = all_asked * can_at(u) / all_can;
+        demand[u] = orders[u];
     }
     for (v, d) in demand.iter_mut().enumerate() {
         if line.from[v].is_none() && !is_maker(v) {

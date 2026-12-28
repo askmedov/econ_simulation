@@ -322,6 +322,8 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
         sharpness: last.sharpness,
         openness: last.openness,
         people_around: last.people_around,
+        coal_dug: sum(|m| m.coal_dug),
+        heat_from_coal: mean(|m| m.heat_from_coal),
         inventions: count(|m| m.inventions),
     }
 }
@@ -331,7 +333,9 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
 pub fn place_series(name: &str) -> Over {
     match name {
         "births" | "deaths" | "left" | "arrived" | "sent" | "wool" | "output" => Over::Sum,
-        "population" | "wealth" | "owed_to_lenders" | "lenders_land" | "technique" | "literacy" => Over::End,
+        "population" | "wealth" | "owed_to_lenders" | "lenders_land" | "technique" | "literacy" | "homes_on_coal" => {
+            Over::End
+        }
         "ration" | "food_price" | "staples_bought" | "cost_of_living" | "underfed" | "land_price" | "interest_rate" => {
             Over::Mean
         }

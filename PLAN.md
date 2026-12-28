@@ -3627,3 +3627,111 @@ its woods.
   its land feeds; those who come are gone from it and those who leave join
   it, to the person; and a region everyone wants to move to draws no more
   than the country around can send.
+
+### 23. Coal, when the woods run short (built)
+
+The second half of "limit migration first, then add coal". The enlightened
+century still burned its woods down to 17%, and its families got 76% of
+the warmth they need.
+
+- **Where it is** (`geography.py`): seams in the uplands, in patches of
+  their own: 15 of the 250 places of the region of 100,000, 158 of 2,558
+  at a million. It is the last resource laid down, so every map is as it
+  was but for it.
+- **Who digs it** (`coal.rs`; `CoalConfig`, Rust only): colliers, a new
+  trade there. A unit of coal is the heat of a unit of firewood, and a
+  month at the pit brings up two-thirds more of it than a woodcutter
+  cuts. Merchants sell it across the region as they do iron and salt; it
+  weighs half as much as wood for its heat but costs little more than half
+  as much at the pit, so carting adds about the same share to its price.
+- **Who burns it:** each fire weighs the two prices at home (half burn
+  coal where its heat costs as much as wood's; at two-thirds of the price,
+  nine in ten).
+  - *Trades,* once they know how: smiths always have; salt pans at a
+    technique of 1.1, lead hearths and kilns at 1.5, iron at 1.9, when it
+    was learned to coke it (about 1709). Fires are rebuilt over three
+    years.
+  - *Homes,* once they have chimneys (technique 1.2), over twenty years,
+    and mind the smoke as if coal cost two and a half times as much.
+- **The pits deepen:** past the coal close under the surface a day's work
+  brings up less, by the square root of how far past; better technique
+  makes up for it.
+- **Thin woods make firewood dear** (`environment.thin_woods_cost`). Wood
+  already took longer to cut as the woods thinned, but its fair price took
+  no notice: only a shortage raised it, and families went cold beside
+  cheap wood with too few woodcutters. Now the longer work is in the
+  price, of firewood and of what is made over it. This changes results
+  without coal too.
+- New measures: `coal_dug`, `heat_from_coal` and, by place,
+  `homes_on_coal`. The page charts them with coal's price and the
+  colliers, and maps homes on coal (a measure that is zero everywhere all
+  through a run is no longer offered for the map).
+- **Off:** the start `no-coal` (or `--set coal.enabled=false`) has none,
+  and neither do a village alone, a region without a seam or one without
+  the crafts of sections 14 and 15. With `environment.thin_woods_cost`
+  off as well, the monthly records and places (but for the new columns)
+  and the whole log are the same byte for byte as the previous commit's on
+  the seven settings of section 18. The Python model has neither, so
+  `scripts/parity.py` turns both off.
+- **Centuries** (100,000 people; one run each; the last ten years' means,
+  but woods at the end). *Before* is section 22; *dear wood* is thin woods
+  priced, without coal; *coal* is both:
+
+| Start, seed | | People | Real wage | Real output a head | Woods left | Warmth got | Firewood | Tools | Heat from coal |
+|---|---|---|---|---|---|---|---|---|---|
+| 1300, 42 | before | 122,138 | 2.09 | 19.7 | 63% | 90% | 0.67 | 5.84 | |
+| | dear wood | 114,961 | 1.61 | 17.6 | 67% | 94% | 1.60 | 6.63 | |
+| | coal | 115,991 | 1.85 | 18.7 | 79% | 94% | 1.37 | 4.13 | 19% |
+| 1300, 1 | before | 114,685 | 3.15 | 23.0 | 67% | 92% | 0.61 | 4.94 | |
+| | dear wood | 109,771 | 2.32 | 20.7 | 73% | 97% | 1.53 | 5.93 | |
+| | coal | 109,830 | 2.60 | 21.4 | 80% | 97% | 1.27 | 3.72 | 19% |
+| enlightened, 42 | before | 192,201 | 15.09 | 78.9 | 17% | 76% | 1.10 | 19.06 | |
+| | dear wood | 196,031 | 8.50 | 63.1 | 16% | 99% | 2.50 | 8.39 | |
+| | coal | 197,385 | 12.05 | 77.5 | 27% | 100% | 2.40 | 8.75 | 52% |
+
+  - *Coal is worth a great deal to a growing region.* Against the same
+    century with dear wood and none, pay buys 42% more, output a head is
+    23% higher and 27% of the woods stand instead of 16%.
+  - *But the wage is lower than before this step,* 12.05 against 15.09.
+    The old figure was flattered: its basket counted firewood at a price
+    at which families went without a quarter of the warmth they needed. Now homes are warm and
+    fuel costs what it takes to get.
+  - *The woods still shrink.* Homes keep to wood where the pits are far,
+    and coal's heat costs 1.88 by then, some four times its first price.
+  - *As in 1300* coal is a smith's fuel, 3% of all heat in the first ten
+    years. It reaches 19% after a century, as chimneys come in near the
+    pits and round the city.
+- **Ten years hardly change** (100,000 people, 6 seeds): 96,853 people at
+  the end against 96,729, deaths 48.8 per 1,000 a year against 49.0; the
+  last year's grain is 1.83 against 1.90, tools 4.78 against 5.32 and the
+  real wage 1.22 against 1.32, for dearer firewood.
+- **The pages with the new engine:**
+  - *A drought across a million:* deaths over two years 134,209 against
+    94,201 without it; the region eats 84% of its need in its hungriest
+    month, the towns 33%; the towns' 133,193 people fall to 54,711;
+    credit reaches 41% a year; after ten years there are 937,837 people
+    against 1,013,970.
+  - *On crowded land* (100,000 at the start of `crowded`): 26,945 deaths
+    over two years against 18,036, 71% fed in the hungriest month, the
+    towns 43%.
+- **Chosen, not measured:** the collier's output, the techniques at which
+  each fire learns coal, the smoke's 2.5 and the size of the seams (10,000
+  units a plot, about 2,000 tons). The century runs are single seeds.
+- **Checks:** the Rust tests (225) and the Python tests (312) pass. The
+  stress test flags the same 3 of 67 scenarios. The full sanity check
+  fails only the century setting, as before, with the same village off by
+  20x on a price and growing by half in three years; new is one year of
+  6,000 in which a village of 875 had 87 births, over the check's limit of
+  81.
+- **Checked by tests:** coal is dug only where a region with towns has a
+  seam, and adding it twice adds nothing; a trade turns to it once it
+  knows how, and more the cheaper it is; homes only with chimneys and
+  where it is much cheaper, and more slowly; a trade short of coal burns
+  wood for the rest, and its heat adds up; the deeper the pits the less
+  they bring up; coal is dug at the pits only and every invariant holds;
+  over forty years from 1750's technique coal spares the woods and pay
+  buys more; and thin woods make firewood dear.
+- **Next, if wanted:** new villages on empty land; several seeds a
+  century, shown as a range on the page's charts; and deaths that fall as
+  people grow rich, which they hardly do now (44 per 1,000 a year in the
+  enlightened century's last decade, against 46 in its first).

@@ -192,6 +192,7 @@ fn workers_name(business: &str) -> String {
         "saltworks" => "Salt boilers".into(),
         "potting" => "Potters".into(),
         "smithing" => "Smiths".into(),
+        "collieries" => "Colliers".into(),
         other => format!("Workers in {}", other.replace('_', " ")),
     }
 }
@@ -569,6 +570,20 @@ fn monthly_measures(config: &Config) -> Vec<Measure> {
         Show::Share,
         "low",
     ));
+    if config.businesses.iter().any(|b| b.name == config.coal.business.name) {
+        out.push(measure(
+            "homes_on_coal",
+            "Homes on coal",
+            "Trades and resources",
+            "of homes' heat",
+            "The share of the heat homes here need that their hearths are built to get from coal instead of wood. Houses need chimneys for it, which come with better technique; then they turn to coal, over a generation, where its heat has become much cheaper than firewood's.",
+            Kept::Scaled(1000.0),
+            Weight::People,
+            Over::End,
+            Show::Share,
+            "low",
+        ));
+    }
     for business in config.businesses.iter().filter(|b| b.resource.is_some()) {
         let resource = business.resource.as_deref().unwrap_or_default();
         out.push(Measure {

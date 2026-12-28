@@ -8,7 +8,7 @@ use crate::config::Config;
 use crate::council;
 use crate::crafts;
 use crate::credit;
-use crate::economy::{self, Workforce};
+use crate::economy::{self, Needs, Workforce};
 use crate::environment;
 use crate::events::{self, EventState, Weather};
 use crate::farms;
@@ -38,8 +38,9 @@ use crate::world::{create_world, World};
 /// price of a plot of land, families' wealth a head (see
 /// `metrics::family_wealth`), the yearly interest rate, what its borrowers
 /// owe the town's lenders and the plots those lenders took there for debts
-/// (see `finance`).
-pub const PLACE_SERIES: [&str; 20] = [
+/// (see `finance`), how well its trades know their work and the share who
+/// read (see `technology`), and the share of homes' heat from coal.
+pub const PLACE_SERIES: [&str; 21] = [
     "population",
     "births",
     "deaths",
@@ -60,6 +61,7 @@ pub const PLACE_SERIES: [&str; 20] = [
     "lenders_land",
     "technique",
     "literacy",
+    "homes_on_coal",
 ];
 
 const MONTH_ABBR: [&str; 13] = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -273,12 +275,12 @@ impl Simulation {
         let fuel = config.product_for("heating");
         let wood = seller[fuel].expect("a trade that cuts firewood");
         let reach = environment::woods_reach(&world.woods, &world.woods_normal, config);
-        for v in 0..n {
-            *mods.production_mult.at(v, wood) *= reach[v];
-        }
+        let mut goes = Grid::new(n, nb, 1.0); // how far a day's work goes, as the woods and pits now are
+        goes.set_column(wood, &reach);
         // And so does the work of the trades that burn their own: the
         // ironworks' charcoal, the salt pans' and the kilns' fires (in a
-        // town, from the woods of its countryside too).
+        // town, from the woods of its countryside too), but for the fires
+        // that burn coal.
         let burns: Vec<f64> = config.businesses.iter().map(|b| b.woods).collect();
         if burns.iter().any(|&w| w > 0.0) {
             let around = crafts::woods_around(&world.woods, &world.geo);
@@ -286,10 +288,16 @@ impl Simulation {
             let reach = environment::woods_reach(&around, &normal, config);
             for v in 0..n {
                 for (b, _) in burns.iter().enumerate().filter(|&(_, &w)| w > 0.0) {
-                    *mods.production_mult.at(v, b) *= reach[v];
+                    let on_coal = world.coal.as_ref().map_or(0.0, |c| c.burning.get(v, b));
+                    goes.set(v, b, (1.0 - on_coal) * reach[v] + on_coal);
                 }
             }
         }
+        // The deeper the pits, the less a collier's day brings up.
+        if let Some(coal) = &world.coal {
+            goes.set_column(coal.collieries, &coal.depth(config));
+        }
+        mods.production_mult = mods.production_mult.zip_map(&goes, |m, g| m * g);
 
         // 2. Businesses make goods, using up supplies and wearing out tools.
         // Other than farms, they work less when unsold goods pile up. Farms
@@ -365,10 +373,27 @@ impl Simulation {
         let heating = &config.needs.firewood;
         let mean_heating = heating.iter().sum::<f64>() / heating.len() as f64;
         let people_here = rules::people_by_location(&world.population, n);
-        let usual_heating: Vec<f64> = (0..n).map(|v| people_here[v] * mean_heating * mods.heating_mult[v]).collect();
+        // (homes' heat, by what their hearths burn: see `coal`)
+        let homes_on_coal: Vec<f64> = world.coal.as_ref().map_or(vec![0.0; n], |c| c.homes.clone());
+        let heat_at_home: Vec<f64> = (0..n).map(|v| people_here[v] * mean_heating * mods.heating_mult[v]).collect();
+        let usual_heating: Vec<f64> = (0..n).map(|v| heat_at_home[v] * (1.0 - homes_on_coal[v])).collect();
         let buffer = market::seasonal_buffer(heating);
         for v in 0..n {
             *target.at(v, wood) += buffer[(month_of_year - 1) as usize] * usual_heating[v];
+        }
+        // And so do the colliers, for the region's homes: `to_pits` shares
+        // what the places ask for among the pits.
+        let can_dig = world.coal.as_ref().map(|c| possible.column(c.collieries));
+        let coal_line = world.coal.as_ref().and_then(|c| world.supply[c.product].clone());
+        let to_pits = |asked: Vec<f64>| match (&coal_line, &can_dig) {
+            (Some(line), Some(can)) => crafts::orders_to_makers(asked.iter().sum(), line, can),
+            _ => asked,
+        };
+        let usual_coal = to_pits((0..n).map(|v| heat_at_home[v] * homes_on_coal[v]).collect());
+        if let Some(coal) = &world.coal {
+            for v in 0..n {
+                *target.at(v, coal.collieries) += buffer[(month_of_year - 1) as usize] * usual_coal[v];
+            }
         }
         let mut pace = Grid::zeros(n, nb);
         for v in 0..n {
@@ -377,7 +402,14 @@ impl Simulation {
                 pace.set(v, b, if b == farm { 1.0 } else { (2.0 - piled_up).clamp(0.0, 1.0) });
             }
         }
-        let made = economy::limit_by_supplies(&possible.zip_map(&pace, |p, q| p * q), &mut world.supplies, config);
+        // (what a unit takes to make, with coal for the fires that burn it,
+        // and what the trades will buy for the next)
+        let usual_needs = economy::input_needs(config);
+        let (needs, needs_to_buy) = match &world.coal {
+            Some(coal) => (coal.needs(&usual_needs, false), coal.needs(&usual_needs, true)),
+            None => (Needs::everywhere(usual_needs.clone()), Needs::everywhere(usual_needs)),
+        };
+        let made = economy::limit_by(&possible.zip_map(&pace, |p, q| p * q), &mut world.supplies, &needs);
         for v in 0..n {
             for (b, &p) in product_of.iter().enumerate() {
                 *world.stock.at(v, p) += made.get(v, b);
@@ -402,7 +434,12 @@ impl Simulation {
             per_worker = per_worker.zip_map(&world.skill, |p, s| p * s);
         }
         per_worker = per_worker.zip_map(&world.knowledge.technique, |p, t| p * t);
-        let mut fair = economy::fair_prices(&world.wage_level, &per_worker, &world.prices, config);
+        if config.environment.thin_woods_cost {
+            // (thin woods and deep pits make fuel dearer, not only scarcer)
+            per_worker = per_worker.zip_map(&goes, |p, g| p * g);
+        }
+        let supplies_cost = economy::cost_of(&world.prices, &needs);
+        let mut fair = economy::fair_with(&world.wage_level, &per_worker, &supplies_cost, config);
         let grain_cost = fair.column(food);
         if has_towns {
             // A town's grain costs what it takes to bring it in from where it
@@ -641,7 +678,12 @@ impl Simulation {
         let firewood_need = heating[(month_of_year - 1) as usize];
         let family_fuel: Vec<f64> =
             (0..n_hh).map(|h| members[h] * firewood_need * mods.heating_mult[hh_loc[h] as usize]).collect();
-        let price_at = |h: usize, p: usize| world.prices.get(hh_loc[h] as usize, p);
+        // (what heat costs a home, by what its hearth burns)
+        let mut prices_at_home = world.prices.clone();
+        if let Some(coal) = &world.coal {
+            prices_at_home.set_column(fuel, &coal.home_heat_price(&world.prices));
+        }
+        let price_at = |h: usize, p: usize| prices_at_home.get(hh_loc[h] as usize, p);
         let essentials: Vec<f64> =
             (0..n_hh).map(|h| plan.want[h] * price_at(h, food) + family_fuel[h] * price_at(h, fuel)).collect();
         // Families keep coins for a few months of firewood and of whatever food
@@ -829,7 +871,6 @@ impl Simulation {
         }
 
         let homespun = work::home_cloth(&world.population, n_hh, month_of_year, config);
-        let input_needs = economy::input_needs(config);
         // What the world beyond pays a unit of each craft it buys at the
         // border towns, and the most it buys at each: so much for every
         // 1,000 of the region's people, shared among them.
@@ -854,16 +895,20 @@ impl Simulation {
         // (and per place, for the viewer: only read, never used by a rule)
         let (mut staples_needed_here, mut staples_bought_here) = (vec![0.0; n], vec![0.0; n]);
         // (the staples first: a family short of coins buys its salt, and
-        // gathers its fuel on the commons)
-        let staples_first = (0..config.products.len())
-            .filter(|&p| config.products[p].use_ == "staple")
-            .chain((0..config.products.len()).filter(|&p| config.products[p].use_ != "staple"));
+        // gathers its fuel on the commons; coal comes with the firewood)
+        let first = |p: usize| matches!(config.products[p].use_.as_str(), "staple" | "fuel");
+        let staples_first =
+            (0..config.products.len()).filter(|&p| first(p)).chain((0..config.products.len()).filter(|&p| !first(p)));
+        let family_wood: Vec<f64> =
+            (0..n_hh).map(|h| family_fuel[h] * (1.0 - homes_on_coal[hh_loc[h] as usize])).collect();
+        let family_coal: Vec<f64> = (0..n_hh).map(|h| family_fuel[h] * homes_on_coal[hh_loc[h] as usize]).collect();
         for product in staples_first {
             let spec = &config.products[product];
-            let business_want = business_want(world, config, &workers, &possible, &input_needs, product);
+            let business_want = business_want(world, config, &workers, &possible, &needs_to_buy, product);
             match spec.use_.as_str() {
                 "food" => continue,
-                "heating" => {
+                "heating" | "fuel" => {
+                    let wanted = if product == fuel { &family_wood } else { &family_coal };
                     bought[product] = trade(
                         world,
                         config,
@@ -872,7 +917,7 @@ impl Simulation {
                         &mut demand,
                         &mut sold,
                         product,
-                        Some((&family_fuel, FamilyCoins::Theirs)),
+                        Some((wanted, FamilyCoins::Theirs)),
                         business_want,
                         None,
                         pays_beyond[product].as_ref(),
@@ -959,7 +1004,11 @@ impl Simulation {
             }
         }
         let bought_food = bought[food].clone().expect("grain market");
-        let bought_fuel = bought[fuel].clone().unwrap_or_else(|| vec![0.0; n_hh]);
+        let mut bought_fuel = bought[fuel].clone().unwrap_or_else(|| vec![0.0; n_hh]);
+        let coal_bought = world.coal.as_ref().and_then(|c| bought[c.product].clone()).unwrap_or(vec![0.0; n_hh]);
+        for h in 0..n_hh {
+            bought_fuel[h] += coal_bought[h];
+        }
 
         // The council gives food from its reserve to families who couldn't eat enough.
         let had: Vec<f64> = (0..n_hh).map(|h| plan.own[h] + bought_food[h]).collect();
@@ -1002,7 +1051,11 @@ impl Simulation {
         // and recovers on land left to rest.
         let gathered_wood =
             market::by_village(&gathered.iter().map(|g| g * (1.0 - other)).collect::<Vec<_>>(), &hh_loc, n);
-        let burned: Vec<f64> = (0..n).map(|v| (0..nb).map(|b| made.get(v, b) * burns[b]).sum()).collect();
+        let burns_wood = |v: usize, b: usize| {
+            burns[b] * world.coal.as_ref().map_or(1.0, |c| 1.0 - c.burning.get(v, b))
+            // (the rest is coal)
+        };
+        let burned: Vec<f64> = (0..n).map(|v| (0..nb).map(|b| made.get(v, b) * burns_wood(v, b)).sum()).collect();
         let burned = crafts::spread_burned(&burned, &world.woods, &world.geo);
         let cut: Vec<f64> = (0..n).map(|v| made.get(v, wood) + gathered_wood[v] + burned[v]).collect();
         let woods_burned =
@@ -1015,7 +1068,7 @@ impl Simulation {
 
         // 6. Businesses pay out their takings as wages. Keep a running average
         // of what each trade pays (or could pay, if nobody works in it).
-        let unit_supplies = economy::supplies_cost(&world.prices, config);
+        let unit_supplies = economy::cost_of(&world.prices, &needs);
         let mut keep_back = Grid::zeros(n, nb);
         for v in 0..n {
             for (b, spec) in config.businesses.iter().enumerate() {
@@ -1331,11 +1384,17 @@ impl Simulation {
         // Firewood orders count families' need at its yearly average, not
         // this month's, so woodcutters work steadily all year.
         let weight = config.trade.orders_memory;
-        let families_heating = market::by_village(&family_fuel, &hh_loc, n);
+        let families_heating = market::by_village(&family_wood, &hh_loc, n);
         let mut steady = demand.clone();
         if firewood_need > 0.0 {
             for v in 0..n {
                 *steady.at(v, fuel) += families_heating[v] * (mean_heating / firewood_need - 1.0);
+            }
+            if let Some(coal) = &world.coal {
+                let asked = to_pits(market::by_village(&family_coal, &hh_loc, n));
+                for v in 0..n {
+                    *steady.at(v, coal.product) += asked[v] * (mean_heating / firewood_need - 1.0);
+                }
             }
         }
         world.orders = world.orders.zip_map(&steady, |o, s| (1.0 - weight) * o + weight * s);
@@ -1519,6 +1578,13 @@ impl Simulation {
             let ahead = target_by_product.get(v, fuel) + buffer[(month_of_year % 12) as usize] * usual_heating[v];
             let made_fuel = made.get(v, wood);
             supply.set(v, fuel, (made_fuel + (world.stock.get(v, fuel) - ahead) / 12.0).max(0.0));
+            // And coal, at the pits.
+            if let Some(coal) = &world.coal {
+                let p = coal.product;
+                let ahead = target_by_product.get(v, p) + buffer[(month_of_year % 12) as usize] * usual_coal[v];
+                let dug = made.get(v, coal.collieries);
+                supply.set(v, p, (dug + (world.stock.get(v, p) - ahead) / 12.0).max(0.0));
+            }
         }
         let food_markup = world.markup.column(food);
         world.markup = market::adjust_markup(&world.markup, &steady, &supply, config);
@@ -1554,7 +1620,7 @@ impl Simulation {
             .collect();
         let found = if config.technology.enabled {
             let coins_here = world.households.by_place(n, |h| world.households.money[h]);
-            let necessities = metrics::cost_of_living(&world.prices, config);
+            let necessities = metrics::cost_of_living(&prices_at_home, config);
             let means: Vec<f64> = (0..n)
                 .map(|v| div_or(coins_here[v], people[v] * necessities[v], config.technology.means_months))
                 .collect();
@@ -1572,6 +1638,19 @@ impl Simulation {
         } else {
             Vec::new()
         };
+
+        // What the region's fires burned, before they turn to what is worth
+        // burning (see `coal`).
+        let technique_here = world.knowledge.level(&workers);
+        let coal_dug = world.coal.as_ref().map_or(0.0, |c| made.column(c.collieries).iter().sum());
+        let heat_from_coal = world.coal.as_ref().map_or(0.0, |c| {
+            let homes: f64 = bought_fuel.iter().sum::<f64>() + gathered.iter().sum::<f64>();
+            div_or(coal_bought.iter().sum::<f64>() + c.burned(&made), homes + c.heat_needed(&made), 0.0)
+        });
+        if let Some(coal) = &mut world.coal {
+            let dug = made.column(coal.collieries);
+            coal.month(&dug, &world.prices, &technique_here, &world.supplies, &possible, config);
+        }
 
         // 11. Record the month.
         let pop = &world.population;
@@ -1592,10 +1671,9 @@ impl Simulation {
         // Economic and welfare measures: only read, never used by a rule.
         let output_here: Vec<f64> =
             (0..n).map(|v| (0..nb).map(|b| made.get(v, b) * world.prices.get(v, product_of[b])).sum()).collect();
-        let living_here = metrics::cost_of_living(&world.prices, config);
+        let living_here = metrics::cost_of_living(&prices_at_home, config);
         let people_weights: Vec<f64> = final_people.iter().map(|p| p.max(1e-9)).collect();
         let living = average(&living_here, &people_weights);
-        let technique_here = world.knowledge.level(&workers);
         let sharpness_here = world.knowledge.sharpness(&care_now, config);
         let wage_now = if workers_total > 0.0 { earned.sum() / workers_total } else { 0.0 };
         let net_worth = metrics::family_wealth(world, &plot_price, config);
@@ -1801,11 +1879,13 @@ impl Simulation {
             sharpness: average(&sharpness_here, &people_weights),
             openness: average(&world.knowledge.openness, &people_weights),
             people_around: world.around.as_ref().map_or(0.0, |a| a.people),
+            coal_dug,
+            heat_from_coal,
             inventions: found.len() as i64,
         };
         let staples_share: Vec<f64> =
             (0..n).map(|v| div_or(staples_bought_here[v], staples_needed_here[v], 1.0)).collect();
-        let series: [&[f64]; 20] = [
+        let series: [&[f64]; 21] = [
             &final_people,
             &born,
             &died,
@@ -1826,6 +1906,7 @@ impl Simulation {
             &world.lenders.land,
             &technique_here,
             &world.knowledge.literacy,
+            &homes_on_coal,
         ];
         for (k, values) in series.iter().enumerate() {
             self.places[k].push(values.to_vec());
@@ -1974,7 +2055,7 @@ fn business_want(
     config: &Config,
     workers: &Grid,
     possible: &Grid,
-    input_needs: &Grid,
+    needs: &Needs,
     product: usize,
 ) -> Option<Grid> {
     let n = workers.rows;
@@ -1993,11 +2074,11 @@ fn business_want(
         }
         return Some(wanted);
     }
-    if (0..nb).any(|b| input_needs.get(b, product) != 0.0) {
+    if needs.any(product) {
         let mut wanted = Grid::zeros(n, nb);
         for v in 0..n {
             for b in 0..nb {
-                let w = (possible.get(v, b) * input_needs.get(b, product) - world.supplies.get(v, b, product)).max(0.0);
+                let w = (possible.get(v, b) * needs.at(v).get(b, product) - world.supplies.get(v, b, product)).max(0.0);
                 wanted.set(v, b, w);
             }
         }

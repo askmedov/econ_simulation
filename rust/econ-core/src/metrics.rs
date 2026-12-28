@@ -359,6 +359,10 @@ pub struct MonthRecord {
     /// People in the country around the region, whom it can draw on (see
     /// `around`; 0 where nothing limits who comes).
     pub people_around: f64,
+    /// Coal dug, in units of firewood's heat (0 where there is none).
+    pub coal_dug: f64,
+    /// The share of the heat homes and trades got from fuel that came from coal.
+    pub heat_from_coal: f64,
     /// Better ways found this month.
     pub inventions: i64,
 }
@@ -606,6 +610,8 @@ impl MonthRecord {
         f("sharpness", Cell::Float(self.sharpness));
         f("openness", Cell::Float(self.openness));
         f("people_around", Cell::Float(self.people_around));
+        f("coal_dug", Cell::Float(self.coal_dug));
+        f("heat_from_coal", Cell::Float(self.heat_from_coal));
         f("inventions", Cell::Int(self.inventions));
     }
 

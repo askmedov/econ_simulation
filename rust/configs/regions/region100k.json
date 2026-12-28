@@ -298,7 +298,9 @@
    "terrain": "upland",
    "kind": "village",
    "border": false,
-   "resources": [],
+   "resources": [
+    "coal"
+   ],
    "stronghold": false
   },
   {
@@ -512,7 +514,8 @@
    "border": false,
    "resources": [
     "iron",
-    "lead"
+    "lead",
+    "coal"
    ],
    "stronghold": false
   },
@@ -941,7 +944,9 @@
    "terrain": "upland",
    "kind": "village",
    "border": false,
-   "resources": [],
+   "resources": [
+    "coal"
+   ],
    "stronghold": false
   },
   {
@@ -1034,7 +1039,8 @@
    "border": false,
    "resources": [
     "iron",
-    "lead"
+    "lead",
+    "coal"
    ],
    "stronghold": false
   },
@@ -1154,7 +1160,9 @@
    "terrain": "upland",
    "kind": "village",
    "border": false,
-   "resources": [],
+   "resources": [
+    "coal"
+   ],
    "stronghold": false
   },
   {
@@ -2017,7 +2025,9 @@
    "terrain": "upland",
    "kind": "village",
    "border": false,
-   "resources": [],
+   "resources": [
+    "coal"
+   ],
    "stronghold": false
   },
   {
@@ -2086,7 +2096,8 @@
    "border": false,
    "resources": [
     "iron",
-    "lead"
+    "lead",
+    "coal"
    ],
    "stronghold": false
   },
@@ -2206,7 +2217,9 @@
    "terrain": "upland",
    "kind": "village",
    "border": false,
-   "resources": [],
+   "resources": [
+    "coal"
+   ],
    "stronghold": false
   },
   {
@@ -2245,7 +2258,9 @@
    "terrain": "upland",
    "kind": "village",
    "border": false,
-   "resources": [],
+   "resources": [
+    "coal"
+   ],
    "stronghold": false
   },
   {
@@ -2343,7 +2358,8 @@
    "border": false,
    "resources": [
     "iron",
-    "lead"
+    "lead",
+    "coal"
    ],
    "stronghold": false
   },
@@ -2371,7 +2387,8 @@
    "kind": "village",
    "border": false,
    "resources": [
-    "iron"
+    "iron",
+    "coal"
    ],
    "stronghold": false
   },
@@ -2386,7 +2403,8 @@
    "kind": "village",
    "border": false,
    "resources": [
-    "iron"
+    "iron",
+    "coal"
    ],
    "stronghold": false
   },
@@ -3178,7 +3196,9 @@
    "terrain": "upland",
    "kind": "village",
    "border": false,
-   "resources": [],
+   "resources": [
+    "coal"
+   ],
    "stronghold": false
   },
   {
@@ -3350,7 +3370,8 @@
    "border": false,
    "resources": [
     "iron",
-    "lead"
+    "lead",
+    "coal"
    ],
    "stronghold": false
   },
@@ -3365,7 +3386,8 @@
    "kind": "town",
    "border": false,
    "resources": [
-    "iron"
+    "iron",
+    "coal"
    ],
    "stronghold": false
   }
@@ -3716,6 +3738,7 @@
   "woods_years": 40.0,
   "regrowth": 0.15,
   "reach_exponent": 0.5,
+  "thin_woods_cost": true,
   "people_per_plot": 2.9,
   "overcropping": 0.2,
   "fertility_range": [
@@ -5935,6 +5958,54 @@
   "reach_km": 30.0,
   "setting_out": 0.005,
   "refill": 0.01
+ },
+ "coal": {
+  "enabled": true,
+  "product": {
+   "name": "coal",
+   "use": "fuel",
+   "carriage": 2.0
+  },
+  "business": {
+   "name": "collieries",
+   "product": "coal",
+   "output": 10.0,
+   "tool_boost": 0.3,
+   "inputs": [],
+   "uses_land": false,
+   "initial_share": 0.001,
+   "resource": "coal",
+   "woods": 0.0
+  },
+  "trades": [
+   [
+    "smithing",
+    1.0
+   ],
+   [
+    "saltworks",
+    1.1
+   ],
+   [
+    "leadworks",
+    1.5
+   ],
+   [
+    "potting",
+    1.5
+   ],
+   [
+    "ironworks",
+    1.9
+   ]
+  ],
+  "response": 6.0,
+  "trade_months": 36.0,
+  "chimneys": 1.2,
+  "smoke": 2.5,
+  "home_months": 240.0,
+  "easy_coal": 10000.0,
+  "depth_exponent": 0.5
  },
  "products": [
   {

@@ -10,6 +10,7 @@
 pub mod around;
 pub mod checks;
 pub mod chronicle;
+pub mod coal;
 pub mod config;
 pub mod council;
 pub mod crafts;
