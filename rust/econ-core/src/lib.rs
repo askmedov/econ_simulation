@@ -7,6 +7,7 @@
 // Python reads them; iterator chains over several arrays read worse.
 #![allow(clippy::needless_range_loop)]
 
+pub mod around;
 pub mod checks;
 pub mod chronicle;
 pub mod config;

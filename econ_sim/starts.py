@@ -207,4 +207,9 @@ STARTS: tuple[Start, ...] = (
         "Nobody finds a better way: every trade works as in 1300",
         set=(("technology.enabled", False),),
     ),
+    Start(
+        "endless-world",
+        "The world beyond never runs out of people: as many come as care to",
+        set=(("around.enabled", False),),
+    ),
 )

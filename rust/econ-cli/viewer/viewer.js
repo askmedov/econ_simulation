@@ -1235,6 +1235,8 @@
       { key: "deaths", label: "Deaths", unit: `a ${EVERY}`, fmt: fmtInt },
       { key: "births", label: "Births", unit: `a ${EVERY}`, fmt: fmtInt },
       { key: "emigrants", label: "Leaving their homes", unit: `a ${EVERY}`, fmt: fmtInt },
+      { key: "immigrants", label: "Coming to a new home", unit: `a ${EVERY}, from beyond the region or within it`, fmt: fmtInt },
+      { key: "people_around", label: "People in the country around", unit: "whom the region can draw on", fmt: fmtInt },
       { key: "food_stock", label: "Grain in store", unit: "rations", fmt: fmtInt },
       { key: "underfed", label: "Underfed", unit: "people below 90% of their need", fmt: fmtInt },
     ] },

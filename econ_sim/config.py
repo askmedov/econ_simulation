@@ -1051,6 +1051,37 @@ class TechnologyConfig:
 
 
 @dataclass(frozen=True)
+class AroundConfig:
+    """The country around a region: whom it can send. (Rust only.)
+
+    A region with market towns has the world on its doorstep, and people
+    come in where a living is clearly better (MigrationConfig.welcome). Most
+    who moved to a medieval town came from within twenty miles of it, so
+    whom a region can draw is those who live within `reach_km` of its edge,
+    as thickly settled at the start as the region is: 3.5 times its own
+    people for a region of 100,000, as many again for a million, whose edge
+    is short for its size.
+
+    Of them at most `setting_out` a year leave for the region, however good
+    a living it offers (about half as many as leave an ordinary village for
+    anywhere): the more it calls for, the nearer to that. Those who come are
+    gone from the country around, and those who leave the region for the
+    world beyond join it. A country with land to spare fills again by its
+    own births, at most `refill` a year (England grew half as fast in its
+    best medieval century); and as it empties, those left there have more
+    land each and live better, so fewer care to leave: a living in the
+    region is weighed against one there.
+
+    Off, the world beyond never runs out of people. A village on no map has
+    all the country about it to draw on, as before."""
+
+    enabled: bool = True
+    reach_km: float = 30.0
+    setting_out: float = 0.005
+    refill: float = 0.01
+
+
+@dataclass(frozen=True)
 class ChronicleConfig:
     """What the chronicle, the run's log ranked by importance, tells. (Rust only.)
 
@@ -1378,6 +1409,7 @@ class Config:
     crafts: CraftsConfig = field(default_factory=CraftsConfig)
     finance: FinanceConfig = field(default_factory=FinanceConfig)
     technology: TechnologyConfig = field(default_factory=TechnologyConfig)
+    around: AroundConfig = field(default_factory=AroundConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

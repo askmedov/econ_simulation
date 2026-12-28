@@ -1,5 +1,6 @@
 //! The state of the simulated world, and how it is set up at the start.
 
+use crate::around::Around;
 use crate::config::Config;
 use crate::council::{self, Councils};
 use crate::crafts;
@@ -82,6 +83,9 @@ pub struct World {
     pub interest: Vec<f64>,
     /// What each place knows of its trades, and how readily it learns (see `technology`).
     pub knowledge: Knowledge,
+    /// The country around the region, whom it can draw people from (see
+    /// `around`; `None`: nothing limits who comes).
+    pub around: Option<Around>,
 }
 
 impl World {
@@ -220,6 +224,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         .zip_map(&knowledge.technique, |p, t| p * t);
     let mut wage: Vec<f64> = (0..n).map(|r| config.money.food_price * per_worker.get(r, farming)).collect();
     let sizes: Vec<f64> = config.villages.iter().map(|v| v.population as f64).collect();
+    let around = Around::start(&sizes, &land, &geo, config);
     let gets: Vec<f64> = geo.transport.iter().map(|t| (1.0 - t).clamp(MIN_PRICE_LEVEL, 1.0)).collect();
     if geo.on_map {
         let country: Vec<usize> = (0..n).filter(|&r| !geo.town[r]).collect();
@@ -421,6 +426,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         lenders,
         interest: vec![config.credit.interest; n],
         knowledge,
+        around,
     })
 }
 

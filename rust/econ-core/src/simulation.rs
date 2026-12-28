@@ -1420,8 +1420,9 @@ impl Simulation {
                 take_seen[v] = config.migration.usual_take;
             }
         }
-        // (a living here against one in the world beyond, as good as its technique)
-        let outside = world.knowledge.outside;
+        // (a living here against one in the world beyond, as good as its
+        // technique, and its land to spare where people have left it)
+        let outside = world.knowledge.outside * world.around.as_ref().map_or(1.0, |a| a.appeal(config));
         let prospects_seen: Vec<f64> = prospects.iter().map(|p| p / outside).collect();
         let place = migration::appeal(&prospects_seen, &world.memory, &people, &land_seen, &take_seen, config);
         let mut moves = migration::move_people(
@@ -1447,10 +1448,15 @@ impl Simulation {
             &world.households,
             &place,
             &room,
+            world.around.as_ref().map(|a| a.most(config)),
             config,
             self.streams.get("migration"),
             &world.geo,
         );
+        if let Some(around) = &mut world.around {
+            let gone_beyond = moves.left.iter().sum::<f64>() - moves.within as f64;
+            around.month(arrived.iter().sum(), gone_beyond, config);
+        }
         for v in 0..n {
             moves.arrived[v] += arrived[v];
         }
@@ -1794,6 +1800,7 @@ impl Simulation {
             literacy: average(&world.knowledge.literacy, &people_weights),
             sharpness: average(&sharpness_here, &people_weights),
             openness: average(&world.knowledge.openness, &people_weights),
+            people_around: world.around.as_ref().map_or(0.0, |a| a.people),
             inventions: found.len() as i64,
         };
         let staples_share: Vec<f64> =

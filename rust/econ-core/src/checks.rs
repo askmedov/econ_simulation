@@ -87,6 +87,9 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
     if !(share(&k.literacy) && share(&k.childhood) && share(&k.openness)) {
         broken.push("literacy, childhood health or openness out of range".into());
     }
+    if world.around.as_ref().is_some_and(|a| !(a.people.is_finite() && a.people >= 0.0)) {
+        broken.push("people around the region out of range".into());
+    }
     // People: whole, of a real age, in a household of their own place.
     if !pop.is_empty() {
         if pop.count.iter().any(|&c| c < 1) || pop.age_months.iter().any(|&a| a < 0) {

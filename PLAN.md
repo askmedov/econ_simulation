@@ -3558,3 +3558,72 @@ this step also ties pay to the world beyond.
   tied prices stay near the world's where untied ones run away.
 - **Next, if wanted:** arrivals limited by the world's people; coal; and
   several seeds a century, shown as a range on the page's charts.
+
+### 22. A world beyond that can run out of people (built)
+
+The user's direction: "limit migration first, then add coal". Until now
+people came to a good place as fast as they cared to, and nobody asked
+where from: the enlightened century drew a million people into the land of
+100,000, which kept its wages where they had been in year 20 and burned
+its woods.
+
+- **The country around a region** (`around.rs`; `AroundConfig`, Rust
+  only). Most who moved to a medieval town came from within twenty miles
+  of it, so whom a region can draw is those living within 30 km of its
+  edge (`reach_km`), as thickly settled at the start as the region is:
+  355,000 people around a region of 100,000, 923,000 around one of a
+  million, whose edge is short for its size.
+- **How many set out:** at most half a percent of them a year
+  (`setting_out`), however good a living the region offers; nearly all who
+  care to come while few do, and never more than that.
+- **They are gone from where they came.** Those who come leave the country
+  around, those who leave the region for beyond join it, and it fills
+  again by its own births, at most 1% a year (`refill`), as far as its
+  land feeds them.
+- **Those left live better.** As the country around empties, each of its
+  people has more land; a living in the region is weighed against one
+  there (as already against the world's technique), so fewer care to
+  leave.
+- A village on no map has all the country about it, as before, and the
+  start `endless-world` (or `--set around.enabled=false`) lifts the limit.
+  New measure: `people_around`; the page charts it and those who come.
+- **With the limit off** the monthly records (but for the new column),
+  places and the whole log are the same byte for byte as the previous
+  commit's on the seven settings of section 18. The Python model has no
+  such limit, so `scripts/parity.py` turns it off.
+- **Centuries before and after** (100,000 people; one run each; the last
+  ten years' means, but people and woods at the end):
+
+| Start, seed | | People, years 91-100 | Came a year per 1,000 | Real wage | Real output a head | Technique | Woods left | Country around at the end |
+|---|---|---|---|---|---|---|---|---|
+| 1300, 42 | before | 129,368 | 4.8 | 1.64 | 18.7 | 1.28 | 58% | no limit |
+| | after | 122,138 | 6.1 | 2.09 | 19.7 | 1.29 | 63% | 339,760 |
+| 1300, 1 | before | 127,778 | 16.1 | 2.63 | 22.8 | 1.31 | 62% | no limit |
+| | after | 114,685 | 10.6 | 3.15 | 23.0 | 1.28 | 67% | 335,869 |
+| enlightened, 42 | before | 1,055,285 | 13.4 | 2.42 | 82.7 | 6.86 | 1% | no limit |
+| | after | 192,201 | 7.6 | 15.09 | 78.9 | 5.18 | 17% | 288,429 |
+
+  - *Growth now reaches the people who make it.* The enlightened region
+    doubles instead of growing tenfold, and pay buys eight times what it
+    did in the first decade, where before it had stopped rising by year 30.
+  - *Its woods still go*, to 17%: fewer people, but each forge, salt pan
+    and hearth burns as before. Firewood runs short (families get 76% of
+    the warmth they need in the last decade). That is what coal is for.
+- **Ten years hardly change** (100,000 people, 6 seeds): 96,729 people at
+  the end against 97,635, deaths 49.0 per 1,000 a year in both, the last
+  year's grain 1.90 against 1.96 and real wage 1.32 against 1.29.
+- **Chosen, not measured:** the reach, the half percent and the 1%. A
+  region that grows for reasons of its own country would find the country
+  around growing too; here only the region is schooled, and the country
+  around keeps the world's slow pace.
+- **Checks:** the Rust tests (216) and the Python tests (312) pass. The
+  full sanity check fails only the century setting, as before (one village
+  with a price off by 20x, one that grew by half in three years), and the
+  stress test flags the same 3 of 67 scenarios.
+- **Checked by tests:** nobody is limited off a map or with the limit off;
+  a bigger region has more people around it but fewer for each of its own;
+  few called for nearly all come, and never more than would set out; as the
+  country around empties fewer set out, and it fills again no further than
+  its land feeds; those who come are gone from it and those who leave join
+  it, to the person; and a region everyone wants to move to draws no more
+  than the country around can send.

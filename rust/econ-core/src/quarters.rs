@@ -321,6 +321,7 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
         literacy: last.literacy,
         sharpness: last.sharpness,
         openness: last.openness,
+        people_around: last.people_around,
         inventions: count(|m| m.inventions),
     }
 }

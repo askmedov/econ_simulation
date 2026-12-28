@@ -24,5 +24,6 @@
 {"name":"clean-water","about":"Clean wells and drains: fewer fevers, and water to drink instead of ale","set":[["technology.ale_share",0.2],["technology.disease_burden",0.2]],"scale":[]},
 {"name":"open-minds","about":"A culture that welcomes new ways and new knowledge","set":[["technology.openness",0.8]],"scale":[]},
 {"name":"enlightened","about":"All three: a school in every village, clean water instead of ale, and a culture open to new ways","set":[["technology.schooling",0.5],["technology.ale_share",0.2],["technology.disease_burden",0.2],["technology.openness",0.8]],"scale":[]},
-{"name":"fixed-technique","about":"Nobody finds a better way: every trade works as in 1300","set":[["technology.enabled",false]],"scale":[]}
+{"name":"fixed-technique","about":"Nobody finds a better way: every trade works as in 1300","set":[["technology.enabled",false]],"scale":[]},
+{"name":"endless-world","about":"The world beyond never runs out of people: as many come as care to","set":[["around.enabled",false]],"scale":[]}
 ]

@@ -5930,6 +5930,12 @@
   "literate_births": 0.75,
   "outside_growth": 0.002
  },
+ "around": {
+  "enabled": true,
+  "reach_km": 30.0,
+  "setting_out": 0.005,
+  "refill": 0.01
+ },
  "products": [
   {
    "name": "food",

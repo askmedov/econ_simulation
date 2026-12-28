@@ -443,6 +443,17 @@ pub struct FinanceConfig {
     pub supply_response: f64,
 }
 
+/// The country around a region, and whom it can send (see `around.rs`;
+/// Python's `AroundConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AroundConfig {
+    pub enabled: bool,
+    pub reach_km: f64,
+    pub setting_out: f64,
+    pub refill: f64,
+}
+
 /// Better ways of working: thought up, learned and spread (see
 /// `technology.rs`; Python's `TechnologyConfig`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -572,6 +583,7 @@ pub struct Config {
     pub crafts: CraftsConfig,
     pub finance: FinanceConfig,
     pub technology: TechnologyConfig,
+    pub around: AroundConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

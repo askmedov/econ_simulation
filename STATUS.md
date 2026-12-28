@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-quarterly` (Rust); the
+- **Latest work:** branch `claude/rust-arrivals` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-quarterly`), each
+  one per step (`claude/village-model` ... `claude/rust-arrivals`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -182,8 +182,17 @@ validation runs.
   too (at 100,000 people in year ten: grain and tools over two-fifths
   dearer, the real wage 29% lower, deaths the same, 1.7% fewer people);
   `--set town.wage_ties=false` gives the old ones, month for month. A century
-  says more about directions than sizes: arrivals from beyond have no
-  limit, there is no coal, and no new villages appear.
+  says more about directions than sizes: there is no coal, and no new
+  villages appear.
+- **The world beyond can run out of people** (branch
+  `claude/rust-arrivals`; PLAN.md, "Rust engine", section 22; the user's
+  direction): those who come to a region now come from the country within
+  30 km of its edge (355,000 people around a region of 100,000), at most
+  half a percent of them a year, and are gone from it. Ten-year results
+  hardly change. The enlightened century ends with 192,000 people instead
+  of 1,055,000, and pay buys eight times what it did at the start instead
+  of standing still; its woods still fall to 17%. The start
+  `endless-world` lifts the limit.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size

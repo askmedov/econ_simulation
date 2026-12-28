@@ -15,6 +15,7 @@
 //! from beyond come to a place that is clearly better than ordinary, as
 //! servants of its landholders.
 
+use crate::around;
 use crate::config::Config;
 use crate::geography::Geography;
 use crate::grid::{clip, div_or};
@@ -486,12 +487,16 @@ pub fn move_people(
 /// Young people come from beyond to places that are clearly better places
 /// than ordinary (`place` above `welcome`), and settlers to holdings left
 /// empty (the `room` on the land beyond the people there) where the place
-/// is safe enough; they join landholding families. Returns arrivals per place.
+/// is safe enough; they join landholding families. At most about `most` set
+/// out in a month (see `around`; `None`: as many as care to). Returns
+/// arrivals per place.
+#[allow(clippy::too_many_arguments)]
 pub fn arrive(
     population: &mut Population,
     households: &Households,
     place: &[f64],
     room: &[f64],
+    most: Option<f64>,
     config: &Config,
     rng: &mut Rng,
     geo: &Geography,
@@ -505,11 +510,21 @@ pub fn arrive(
     let people = rules::people_by_location(population, n);
     let size = sizes(population, households.len());
     let hosts = hosts_by_place(households, |h| size[h] > 0.0, geo, n);
+    let mut expected: Vec<f64> = (0..n)
+        .map(|v| {
+            let called = cfg.arrive_rate * people[v] / 1000.0 * clip(place[v] - cfg.welcome, 0.0, cfg.max_pull);
+            let safe_enough = clip((place[v] - cfg.settle_appeal) / (cfg.welcome - cfg.settle_appeal), 0.0, 1.0);
+            called + cfg.settle_rate / 12.0 * (room[v] - people[v]).max(0.0) * safe_enough
+        })
+        .collect();
+    if let Some(most) = most {
+        // (a place with no host families calls for nobody)
+        let wanted: f64 = (0..n).filter(|&v| !hosts[v].is_empty()).map(|v| expected[v]).sum();
+        let share = div_or(around::who_come(wanted, most), wanted, 1.0);
+        expected.iter_mut().for_each(|e| *e *= share);
+    }
     for v in 0..n {
-        let mut expected = cfg.arrive_rate * people[v] / 1000.0 * clip(place[v] - cfg.welcome, 0.0, cfg.max_pull);
-        let safe_enough = clip((place[v] - cfg.settle_appeal) / (cfg.welcome - cfg.settle_appeal), 0.0, 1.0);
-        expected += cfg.settle_rate / 12.0 * (room[v] - people[v]).max(0.0) * safe_enough;
-        let count = rng.poisson(expected);
+        let count = rng.poisson(expected[v]);
         // A place with no host families takes nobody.
         if count == 0 || hosts[v].is_empty() {
             continue;

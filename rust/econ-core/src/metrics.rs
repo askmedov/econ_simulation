@@ -356,6 +356,9 @@ pub struct MonthRecord {
     pub sharpness: f64,
     /// Openness to new ways (0-1).
     pub openness: f64,
+    /// People in the country around the region, whom it can draw on (see
+    /// `around`; 0 where nothing limits who comes).
+    pub people_around: f64,
     /// Better ways found this month.
     pub inventions: i64,
 }
@@ -602,6 +605,7 @@ impl MonthRecord {
         f("literacy", Cell::Float(self.literacy));
         f("sharpness", Cell::Float(self.sharpness));
         f("openness", Cell::Float(self.openness));
+        f("people_around", Cell::Float(self.people_around));
         f("inventions", Cell::Int(self.inventions));
     }
 
