@@ -3542,7 +3542,7 @@ this step also ties pay to the world beyond.
     month, the towns 33%; the towns' 133,186 people fall to 54,842;
     credit reaches 41% a year; after ten years there are 972,450 people
     against 1,032,016.
-  - *On crowded land* (100,000 at the start of `crowded`): 26,290 deaths
+  - *On crowded land* (`--size 100k --start crowded`, 150,918 people): 26,290 deaths
     over two years against 18,008, 72% fed in the hungriest month, the
     towns 41%.
 - **Checks:** the Rust tests (210) and the Python tests (312)
@@ -3711,7 +3711,7 @@ the warmth they need.
     month, the towns 33%; the towns' 133,193 people fall to 54,711;
     credit reaches 41% a year; after ten years there are 937,837 people
     against 1,013,970.
-  - *On crowded land* (100,000 at the start of `crowded`): 26,945 deaths
+  - *On crowded land* (`--size 100k --start crowded`, 150,918 people): 26,945 deaths
     over two years against 18,036, 71% fed in the hungriest month, the
     towns 43%.
 - **Chosen, not measured:** the collier's output, the techniques at which
@@ -3812,7 +3812,7 @@ Clean water helped only their wits.
     93,749 without it; the region eats 84% of its need in its hungriest
     month, the towns 33%; the towns' 133,215 people fall to 54,898; after
     ten years there are 939,870 people against 1,016,407.
-  - *On crowded land* (100,000 at the start of `crowded`): 26,748 deaths
+  - *On crowded land* (`--size 100k --start crowded`, 150,918 people): 26,748 deaths
     over two years against 17,946, 71% fed in the hungriest month, the
     towns 43%.
   - *Growth from 1300* is the first two centuries of the table, seed 42.
@@ -4020,6 +4020,15 @@ the region six times the people it began with.
 - **Ten years hardly change** (100,000 people, 6 seeds): 97,012 people at
   the end against 97,186, births 44.7 per 1,000 a year against 44.8,
   deaths 48.6 against 48.5, and the same grain price.
+- **The pages with the new engine** (this step's and section 25's):
+  - *A drought across a million:* deaths over two years 133,652 against
+    93,757 without it; the region eats 84% of its need in its hungriest
+    month, the towns 33%; the towns' 133,237 people fall to 54,522; after
+    ten years there are 939,318 people against 1,015,478.
+  - *On crowded land* (`--size 100k --start crowded`, 150,918 people): 26,491 deaths
+    over two years against 18,114, 71% fed in the hungriest month, the
+    towns 44%.
+  - *Growth from 1300* is the two centuries of the table with seed 42.
 - **Limits:** reading and openness are a place's, not a family's, so the
   rich do not start first, as they did. A couple count the children at
   home, not those who married and left. Nobody weighs what a child costs

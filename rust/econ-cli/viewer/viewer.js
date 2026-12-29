@@ -1203,7 +1203,7 @@
   const eventsShown = () => DATA.events.filter((e) => e.step <= M);
   const ratio = (a, b) => a.map((v, t) => (b[t] > 0 ? v / b[t] : NaN));
   const REGION_CHARTS = [
-    { group: "Economy and welfare", note: "The cost of living is a grown-up's grain, firewood and salt for a month. Output (everything the trades made, at each month's prices) and families' income are in months of those necessities, so that a dearth or more coins don't make them look bigger. Wealth is what families own (land, animals, grain, coins and claims) less what they owe. Life expectancy is at birth, at the last twelve months' chances of dying; the poorest and the best-off quarter of people are told by what their families' work and property bring them a head. Disease is how heavily fevers and foul water lie on them: it eases as people live better, as their villages and towns build wells and drains, and as more of them read. Couples who read, where new ways are welcome, stop once the children they want are alive.", items: [
+    { group: "Economy and welfare", note: "The cost of living is a grown-up's grain, firewood and salt for a month. Output (everything the trades made, at each month's prices) and families' income are in months of those necessities, so that a dearth or more coins don't make them look bigger. Wealth is what families own (land, animals, grain, coins and claims) less what they owe. Life expectancy is at birth, at the last twelve months' chances of dying; the poorest and the best-off quarter of people are told by what their families' work and property bring them a head. Disease is how heavily fevers and foul water lie on them: it eases as people live better, as their villages and towns build wells and drains, and as more of them read. The children a woman has are what she would have if she lived through all the years she can, at the last twelve months' births to women of each age. Couples who plan stop once the children they want are alive: they are those who read, where new ways are welcome.", items: [
       { label: "Output a head", unit: "the last twelve months, in months of necessities", make: (r) => ratio(lastYear(ratio(r.output, r.cost_of_living)), r.population), fmt: fmtLevel },
       { label: "Families' income a head", unit: "the last twelve months, in months of necessities", make: (r) => ratio(lastYear(ratio(r.family_income, r.cost_of_living)), r.population), fmt: fmtLevel },
       { key: "cost_of_living", label: "Cost of living", unit: "coins a month for a grown-up", fmt: fmtLevel },
@@ -1219,8 +1219,8 @@
       { key: "under_five_deaths", label: "Deaths before five", unit: "of 1,000 born", fmt: fmtInt },
       { label: "Death rate", unit: "a year, per 1,000 people", make: (r) => ratio(lastYear(r.deaths), r.population).map((v) => 1000 * v), fmt: fmtLevel },
       { label: "Birth rate", unit: "a year, per 1,000 people", make: (r) => ratio(lastYear(r.births), r.population).map((v) => 1000 * v), fmt: fmtLevel },
-      { key: "children_a_woman", label: "Children a woman has", unit: "who lives through the years she can, at the last twelve months' births", fmt: fmtLevel },
-      { key: "couples_who_plan", label: "Couples who plan", unit: "share of couples who stop at the children they want", fmt: (v) => fmtPct(v) },
+      { key: "children_a_woman", label: "Children a woman has", unit: "at the last year's births", fmt: fmtLevel },
+      { key: "couples_who_plan", label: "Couples who plan", unit: "share of all couples", fmt: (v) => fmtPct(v) },
       { key: "disease", label: "Disease", unit: "against England around 1300", fmt: (v) => fmtPct(v) },
       { label: "Underfed", unit: "share of people", make: (r) => ratio(r.underfed, r.population), fmt: (v) => fmtPct(v) },
       { label: "Landless", unit: "share of people", make: (r) => ratio(r.landless, r.population), fmt: (v) => fmtPct(v) },
