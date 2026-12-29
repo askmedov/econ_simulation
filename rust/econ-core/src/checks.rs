@@ -47,7 +47,7 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
         broken.push("debts and claims don't balance".into());
     }
     // Nothing held is negative.
-    let held: [(&str, &[f64]); 21] = [
+    let held: [(&str, &[f64]); 22] = [
         ("grain", &hh.grain),
         ("money", &hh.money),
         ("land", &hh.land),
@@ -57,6 +57,7 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
         ("business cash", &world.cash.data),
         ("tools", &world.tools.data),
         ("stock", &world.stock.data),
+        ("orders", &world.orders.data),
         ("supplies", &world.supplies.data),
         ("lord's barn", &world.lord.barn),
         ("council reserve", &world.council.reserve),

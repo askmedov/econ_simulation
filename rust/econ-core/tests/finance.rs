@@ -227,3 +227,27 @@ fn in_a_drought_credit_grows_dear_the_towns_lenders_lend_and_the_books_balance()
     assert!(sim.records.iter().map(|r| r.lenders_lent).sum::<f64>() > 0.0);
     assert!(sim.chronicle.entries.iter().any(|e| e.kind == "credit dear"));
 }
+
+#[test]
+fn debts_and_claims_that_drift_apart_are_squared_up_before_interest_makes_much_of_it() {
+    // (a town's neighbours and its lenders are owed 60, a village's lenders 40)
+    let after = |gap: f64| {
+        let mut hh = Households::with_locations(vec![0, 0, 1]);
+        hh.debt = vec![0.0, 60.0, 40.0];
+        hh.lent = vec![30.0, 0.0, 0.0];
+        let mut lenders = two_places();
+        lenders.claims = vec![30.0 + gap, 40.0];
+        credit::accrue_interest(&mut hh, &[0.2, 0.2], Some(&mut lenders));
+        assert_eq!(hh.debt[1], 1.5 * hh.debt[2], "what is owed stands");
+        (hh.debt[1] - hh.lent[0] - lenders.claims[0], hh, lenders)
+    };
+    assert!(after(0.001).0.abs() < 1e-12 && after(-0.001).0.abs() < 1e-12);
+    let left = after(1e-9).0;
+    assert!((left + 1e-9 * 1.2f64.powf(1.0 / 12.0)).abs() < 1e-13, "a billionth of a coin is let be: {left}");
+    // Claims on nothing are let go, and so is a debt nobody claims.
+    let (_, mut hh, mut lenders) = after(0.0);
+    hh.debt = vec![0.0, 0.0, 40.0];
+    lenders.claims[1] = 0.0;
+    credit::accrue_interest(&mut hh, &[0.2, 0.2], Some(&mut lenders));
+    assert_eq!((hh.debt, hh.lent, lenders.claims), (vec![0.0; 3], vec![0.0; 3], vec![0.0; 2]));
+}

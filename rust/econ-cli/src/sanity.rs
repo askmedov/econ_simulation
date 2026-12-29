@@ -1,6 +1,7 @@
 //! Run many seeds and settings and flag outcomes no real village would show
 //! (the port of `scripts/sanity_check.py`, with its settings exported from
-//! Python to `rust/configs/sanity.json`).
+//! Python to `rust/configs/sanity.json`, and centuries of whole regions,
+//! which only this engine is quick enough for).
 //!
 //! Three kinds of finding: impossible values (negative food, broken
 //! accounting), nonsense (hunger with a full granary, a year of hunger with
@@ -12,8 +13,9 @@
 use std::collections::BTreeMap;
 
 use econ_core::checks::broken_invariants;
-use econ_core::config::Config;
+use econ_core::config::{standard_region, Config, Standard};
 use econ_core::metrics::{Cell, MonthRecord};
+use econ_core::starts;
 use econ_core::Simulation;
 use rayon::prelude::*;
 use serde_json::Value;
@@ -28,14 +30,26 @@ const IMPOSSIBLE: [&str; 6] = [
     "money created or destroyed",
     "price not positive",
 ];
-const DISASTERS: [&str; 3] = [
+const DISASTERS: [&str; 4] = [
     "starvation rations (below 50%)",
     "deaths above 30% in a year",
     // A small village can starve out, or empty as its people move away after
     // disasters or a bad living, as thousands of medieval villages did; a
-    // village of many hundreds dying out within a few years is nonsense.
+    // village of many hundreds dying out within a few years is nonsense, but
+    // over a century a run of plagues and dearths empties a few of those too.
     "small village died out or was abandoned",
+    "village died out after many years",
 ];
+/// A village that lasted this many months before it died out was emptied by a
+/// run of bad luck, not by a broken rule; and from then on the most a good
+/// may cost rises with pay (see `dearer`).
+const MANY_YEARS: i64 = 120;
+/// With fewer than this share of the people it started with, a village has no
+/// market: nobody makes most goods, or buys them, and their prices mean nothing.
+const MARKET: f64 = 0.1;
+/// Below this share of the most people it ever held, a village that grows fast
+/// is filling up again: its houses and fields stand empty.
+const REFILLING: f64 = 0.5;
 
 struct Setting {
     label: String,
@@ -48,7 +62,7 @@ struct Setting {
 
 fn settings(full: bool) -> Result<Vec<Setting>, String> {
     let items: Vec<Value> = serde_json::from_str(SUITE).map_err(|e| e.to_string())?;
-    items
+    let mut settings = items
         .into_iter()
         .map(|item| {
             Ok(Setting {
@@ -58,7 +72,33 @@ fn settings(full: bool) -> Result<Vec<Setting>, String> {
                 config: serde_json::from_value(item["config"].clone()).map_err(|e| e.to_string())?,
             })
         })
-        .collect()
+        .collect::<Result<Vec<Setting>, String>>()?;
+    let centuries = region_centuries(&settings, full)?;
+    settings.extend(centuries);
+    Ok(settings)
+}
+
+/// Centuries of whole regions, as England was in 1300 and at the start that
+/// grows most: what a viewer page of a hundred years shows.
+fn region_centuries(settings: &[Setting], full: bool) -> Result<Vec<Setting>, String> {
+    let small = settings.iter().find(|s| s.label == "region of 20 villages").ok_or("the suite has no region")?;
+    let mut centuries = Vec::new();
+    for (label, region, seeds) in [
+        ("region of 20 villages", small.config.clone(), if full { 20 } else { 4 }),
+        ("region of 100,000", standard_region(Standard::HundredThousand), if full { 2 } else { 0 }),
+    ] {
+        for start in [None, Some("enlightened")] {
+            let mut config = match start {
+                Some(start) => starts::apply(&region, &starts::find(start)?)?,
+                None => region.clone(),
+            };
+            config.months = 1200;
+            let label = format!("{label}, {}century", start.map_or(String::new(), |s| format!("{s}, ")));
+            centuries.push(Setting { label, config, seeds, disasters_allowed: Some(0.5) });
+        }
+    }
+    centuries.retain(|c| c.seeds > 0);
+    Ok(centuries)
 }
 
 fn coins(r: &MonthRecord) -> f64 {
@@ -75,6 +115,24 @@ fn coins(r: &MonthRecord) -> f64 {
 
 fn is_close(a: f64, b: f64) -> bool {
     (a - b).abs() <= (1e-6 * a.abs().max(b.abs())).max(1e-6)
+}
+
+/// How much dearer than at first a good may be by `month` for pay alone: pay
+/// over the last year against the first year's, if it has risen. (What takes
+/// a day to make costs a day's pay, which over a century of growth comes to
+/// many times what it was. A price that falls with pay is another matter: the
+/// village is running out of coins.)
+fn dearer(records: &[MonthRecord], month: i64) -> f64 {
+    if month <= MANY_YEARS {
+        return 1.0;
+    }
+    let pay = |months: &[MonthRecord]| months.iter().map(|r| r.wage).sum::<f64>();
+    let (first, last) = (pay(&records[..12]), pay(&records[month as usize - 12..month as usize]));
+    if first > 0.0 {
+        (last / first).max(1.0)
+    } else {
+        1.0
+    }
 }
 
 /// (problem, month number) for everything implausible in a finished run. In
@@ -139,7 +197,9 @@ pub fn problems(sim: &Simulation, extreme: bool) -> Vec<(String, i64)> {
         if r.population >= 20 && r.ration < 0.5 {
             flag("starvation rations (below 50%)", m);
         }
-        if r.prices.iter().zip(&start_prices).any(|((_, v), s)| !(s / 20.0 < *v && *v < 20.0 * s)) {
+        let market = r.population as f64 >= MARKET * start_pop as f64;
+        let most = 20.0 * dearer(records, m);
+        if market && r.prices.iter().zip(&start_prices).any(|((_, v), s)| !(s / 20.0 < *v && *v < most * s)) {
             flag("a price off by 20x", m);
         }
         let farmers = r.jobs.iter().find(|(name, _)| name == "farming").map_or(1, |(_, k)| *k);
@@ -154,16 +214,19 @@ pub fn problems(sim: &Simulation, extreme: bool) -> Vec<(String, i64)> {
             flag("many go hungry for months while the granary is full", m);
         }
     }
-    // The state at the end: land, debts, households and couples consistent.
-    for name in broken_invariants(&sim.world) {
-        flag(&format!("broken invariant: {name}"), records.len() as i64);
-    }
     if extreme {
         return found;
     }
     if records.last().is_some_and(|r| r.population == 0) {
         let died = records.iter().find(|r| r.population == 0).map_or(0, |r| r.month_number);
-        flag(if start_pop < 300 { "small village died out or was abandoned" } else { "village died out" }, died);
+        flag(
+            match died {
+                _ if start_pop < 300 => "small village died out or was abandoned",
+                d if d > MANY_YEARS => "village died out after many years",
+                _ => "village died out",
+            },
+            died,
+        );
     }
     // Yearly rates, over full years only.
     let mut start = 0;
@@ -193,7 +256,9 @@ pub fn problems(sim: &Simulation, extreme: bool) -> Vec<(String, i64)> {
         let pops: Vec<i64> = records.iter().map(|r| r.population).collect();
         let mut i = 36;
         while i < pops.len() {
-            if pops[i] as f64 > 1.5 * pops[i - 36].max(1) as f64 {
+            let most = pops[..=i - 36].iter().max().copied().unwrap_or(0);
+            let refilling = (pops[i - 36] as f64) < REFILLING * most as f64;
+            if pops[i] as f64 > 1.5 * pops[i - 36].max(1) as f64 && !refilling {
                 flag("population up 50%+ in 3 years", i as i64 + 1);
                 break;
             }
@@ -241,8 +306,18 @@ pub fn too_many(count: usize, runs: usize, allowed: f64) -> bool {
 fn check(config: &Config, extreme: bool) -> Vec<(String, i64)> {
     match Simulation::new(config.clone()) {
         Ok(mut sim) => {
-            sim.run();
-            problems(&sim, extreme)
+            // The state every month: land, debts, households and couples
+            // consistent (what breaks for a while and mends would not show at
+            // the end).
+            let mut broken = Vec::new();
+            for month in 1..=config.months {
+                sim.step();
+                broken.extend(
+                    broken_invariants(&sim.world).into_iter().map(|b| (format!("broken invariant: {b}"), month)),
+                );
+            }
+            broken.extend(problems(&sim, extreme));
+            broken
         }
         Err(e) => vec![(format!("broken invariant: the setting doesn't start ({e})"), 0)],
     }
@@ -258,6 +333,7 @@ pub fn run(full: bool) -> Result<usize, String> {
         .collect();
     let found: Vec<Vec<(String, i64)>> = jobs
         .par_iter()
+        .with_max_len(1) // (a region's century takes minutes: never several in one thread's share)
         .map(|&(s, seed)| {
             let mut config = chosen[s].config.clone();
             config.seed = seed;
@@ -334,7 +410,75 @@ mod tests {
     fn every_setting_of_the_suite_reads() {
         let quick = settings(false).unwrap();
         let full = settings(true).unwrap();
-        assert_eq!(quick.len(), full.len());
-        assert!(quick.iter().zip(&full).all(|(q, f)| q.seeds <= f.seeds));
+        // (the quick check leaves out the biggest regions' centuries)
+        assert!(quick.iter().zip(&full).all(|(q, f)| q.label == f.label && 0 < q.seeds && q.seeds <= f.seeds));
+        let more: Vec<&str> = full[quick.len()..].iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(more, ["region of 100,000, century", "region of 100,000, enlightened, century"]);
+    }
+
+    /// A finished run of one village in which, month by month, so many people
+    /// live and iron costs so many times what it did at first.
+    fn story(people: &[(i64, f64)]) -> Vec<String> {
+        story_with_pay(people, |_| 1.0)
+    }
+
+    /// The same, with pay in each month so many times what it was at first.
+    fn story_with_pay(people: &[(i64, f64)], pay: impl Fn(usize) -> f64) -> Vec<String> {
+        let mut config = econ_core::config::default_config();
+        config.months = 1;
+        let mut sim = Simulation::new(config).unwrap();
+        sim.run();
+        let usual = sim.records[0].clone();
+        sim.records = people
+            .iter()
+            .enumerate()
+            .map(|(i, &(people, times))| {
+                let mut r = usual.clone();
+                r.month_number = i as i64 + 1;
+                r.wage *= pay(i);
+                (r.population, r.workers, r.children, r.elderly) = (people, people, 0, 0);
+                (r.births, r.deaths) = (0, 0);
+                r.prices.iter_mut().filter(|(name, _)| name == "iron").for_each(|(_, p)| *p *= times);
+                r
+            })
+            .collect();
+        let mut found: Vec<String> = problems(&sim, false).into_iter().map(|(name, _)| name).collect();
+        found.dedup();
+        found
+    }
+
+    #[test]
+    fn a_price_gone_wild_is_nonsense_unless_the_village_has_emptied() {
+        let months = |people: i64| [vec![(1000, 1.0); 12], vec![(people, 0.04); 24]].concat();
+        assert_eq!(story(&months(400)), ["a price off by 20x"]);
+        assert!(story(&months(60)).is_empty(), "sixty people of a thousand make no market");
+    }
+
+    #[test]
+    fn after_many_years_a_good_may_cost_more_as_pay_rises_but_not_less_as_it_falls() {
+        let dear_from = |year: usize| [vec![(1000, 1.0); 12 * year], vec![(1000, 30.0); 12]].concat();
+        assert_eq!(story(&dear_from(40)), ["a price off by 20x"]);
+        assert!(story_with_pay(&dear_from(40), |i| if i < 240 { 1.0 } else { 4.0 }).is_empty(), "pay is fourfold");
+        assert_eq!(story_with_pay(&dear_from(8), |i| if i < 12 { 1.0 } else { 4.0 }), ["a price off by 20x"]);
+        let cheap = [vec![(1000, 1.0); 480], vec![(1000, 0.04); 12]].concat();
+        let falls = |i| if i < 400 { 1.0 } else { 0.04 };
+        assert_eq!(story_with_pay(&cheap, falls), ["a price off by 20x"], "the village has run out of coins");
+    }
+
+    #[test]
+    fn a_village_may_fill_up_again_but_not_surge() {
+        let years = |people: &[i64]| people.iter().flat_map(|&p| vec![(p, 1.0); 12]).collect::<Vec<_>>();
+        assert_eq!(story(&years(&[1000, 1000, 1200, 1400, 1700])), ["population up 50%+ in 3 years"]);
+        assert_eq!(story(&years(&[1000, 700, 700, 800, 1100])), ["population up 50%+ in 3 years"]);
+        assert!(story(&years(&[1000, 300, 150, 160, 200, 250, 400])).is_empty(), "its houses stood empty");
+    }
+
+    #[test]
+    fn a_big_village_may_die_out_over_many_years_but_not_within_a_few() {
+        let dies_after = |years: usize| [vec![(1000, 1.0); 12 * years], vec![(0, 1.0); 12]].concat();
+        assert_eq!(story(&dies_after(5)), ["village died out"]);
+        let later = story(&dies_after(40));
+        assert_eq!(later, ["village died out after many years"]);
+        assert!(DISASTERS.contains(&later[0].as_str()), "allowed now and then");
     }
 }

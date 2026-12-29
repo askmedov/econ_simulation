@@ -50,9 +50,33 @@ DISASTERS = {
     "deaths above 30% in a year",
     # A small village can starve out, or empty as its people move away after
     # disasters or a bad living, as thousands of medieval villages did; a
-    # village of many hundreds dying out within a few years is nonsense.
+    # village of many hundreds dying out within a few years is nonsense, but
+    # over a century a run of plagues and dearths empties a few of those too.
     "small village died out or was abandoned",
+    "village died out after many years",
 }
+# A village that lasted this many months before it died out was emptied by a
+# run of bad luck, not by a broken rule; and from then on the most a good may
+# cost rises with pay (see `dearer`).
+MANY_YEARS = 120
+# With fewer than this share of the people it started with, a village has no
+# market: nobody makes most goods, or buys them, and their prices mean nothing.
+MARKET = 0.1
+# Below this share of the most people it ever held, a village that grows fast
+# is filling up again: its houses and fields stand empty.
+REFILLING = 0.5
+
+
+def dearer(records: list, month: int) -> float:
+    """How much dearer than at first a good may be by `month` for pay alone:
+    pay over the last year against the first year's, if it has risen. (What
+    takes a day to make costs a day's pay, which over a century of growth
+    comes to many times what it was. A price that falls with pay is another
+    matter: the village is running out of coins.)"""
+    if month <= MANY_YEARS:
+        return 1.0
+    first = sum(r.wage for r in records[:12])
+    return max(1.0, sum(r.wage for r in records[month - 12:month]) / first) if first > 0 else 1.0
 
 
 def problems(sim: Simulation, extreme: bool = False) -> list[tuple[str, int]]:
@@ -102,7 +126,9 @@ def problems(sim: Simulation, extreme: bool = False) -> list[tuple[str, int]]:
             flag("more than 3 years of food in store", r.month_number)
         if r.population >= 20 and r.ration < 0.5:
             flag("starvation rations (below 50%)", r.month_number)
-        if any(not start_prices[k] / 20 < v < 20 * start_prices[k] for k, v in r.prices.items()):
+        market = r.population >= MARKET * start_pop
+        most = 20 * dearer(records, r.month_number)
+        if market and any(not start_prices[k] / 20 < v < most * start_prices[k] for k, v in r.prices.items()):
             flag("a price off by 20x", r.month_number)
         if r.population >= 50 and r.jobs.get("farming", 1) == 0:
             flag("nobody farms", r.month_number)
@@ -119,7 +145,10 @@ def problems(sim: Simulation, extreme: bool = False) -> list[tuple[str, int]]:
 
     if records and records[-1].population == 0:
         died = next(r.month_number for r in records if r.population == 0)
-        flag("small village died out or was abandoned" if start_pop < 300 else "village died out", died)
+        if start_pop < 300:
+            flag("small village died out or was abandoned", died)
+        else:
+            flag("village died out after many years" if died > MANY_YEARS else "village died out", died)
 
     # Yearly rates, over full years only.
     for start in range(0, len(records) - 11, 12):
@@ -141,7 +170,8 @@ def problems(sim: Simulation, extreme: bool = False) -> list[tuple[str, int]]:
     if len(records) >= 36 and start_pop >= 50:
         pops = [r.population for r in records]
         for i in range(36, len(pops), 12):
-            if pops[i] > 1.5 * max(pops[i - 36], 1):
+            refilling = pops[i - 36] < REFILLING * max(pops[: i - 35])
+            if pops[i] > 1.5 * max(pops[i - 36], 1) and not refilling:
                 flag("population up 50%+ in 3 years", i + 1)
                 break
 

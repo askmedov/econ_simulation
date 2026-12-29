@@ -3,7 +3,7 @@
 //! needs it (the smiths, every family, the potters); and the region's crafts
 //! sold beyond it at the border towns.
 
-use econ_core::config::{configs_dir, Config};
+use econ_core::config::{configs_dir, standard_region, Config, Standard};
 use econ_core::Simulation;
 
 fn region(name: &str) -> Config {
@@ -156,4 +156,35 @@ fn a_village_off_the_map_has_every_resource_and_boils_its_own_salt() {
     let mean = records.iter().map(|r| r.staples_bought).sum::<f64>() / records.len() as f64;
     assert!(mean > 0.6, "families got {mean:.2} of their salt");
     assert!(sim.world.population.job.contains(&(business(&sim, "saltworks") as i16)));
+}
+
+#[test]
+fn a_potting_town_whose_woods_are_gone_loses_its_orders_to_towns_that_still_have_theirs() {
+    // The woods around the town with the most orders for pots are felled:
+    // its share of the region's orders five years later.
+    let share = |cheaper: f64| {
+        let mut c = standard_region(Standard::HundredThousand);
+        c.random_events = false;
+        c.crafts.cheaper_makers = cheaper;
+        let mut sim = Simulation::new(c).unwrap();
+        let b = business(&sim, "potting");
+        let p = sim.config.products.iter().position(|p| p.name == "pottery").unwrap();
+        let to = sim.world.geo.town_of();
+        let mut orders = Vec::new();
+        let mut felled = usize::MAX;
+        for month in 0..72 {
+            for v in (0..to.len()).filter(|&v| to[v] == felled) {
+                sim.world.woods[v] = 0.01 * sim.world.woods_normal[v];
+            }
+            sim.step();
+            orders = sim.world.orders.column(p);
+            if month == 11 {
+                let makers = (0..to.len()).filter(|&v| !sim.world.lacking[v][b]);
+                felled = makers.max_by(|&x, &y| orders[x].total_cmp(&orders[y])).unwrap();
+            }
+        }
+        orders[felled] / orders.iter().sum::<f64>()
+    };
+    let (weighed, blind) = rayon::join(|| share(2.0), || share(0.0));
+    assert!(weighed < 0.5 * blind, "{weighed} against {blind}");
 }

@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-longer-lives` (Rust); the
+- **Latest work:** branch `claude/rust-sanity-century` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-longer-lives`), each
+  one per step (`claude/village-model` ... `claude/rust-sanity-century`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -215,6 +215,16 @@ validation runs.
   of children die before five instead of 49%. Births stay high, so it ends
   with nearly three times the people and pay that buys over a third less.
   The start `short-lives` gives the old results, month for month.
+- **The sanity check covers a century, and passes** (branch
+  `claude/rust-sanity-century`; PLAN.md, "Rust engine", section 25; the
+  user's direction): it now runs centuries of whole regions, looks at the
+  state every month, and judges prices and surges only where a village has
+  people enough for them to mean something. What it found is cured in the
+  model: a lone village's grain fetches the town's price less the carting,
+  so it no longer runs out of coins; merchants order more from makers who
+  ask less, so pots no longer cost 25 times as much once one potting town
+  has burned its woods; debts and claims no longer drift apart; and nobody
+  orders less than no firewood, which had made coins from nothing.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size
@@ -492,10 +502,12 @@ The machine this was built on: 4 cores, Python 3.13 / numpy 2.x in
 - **The grain price follows the place's whole store**, family grain
   included, not what is offered for sale. So in this model hoarding can't
   raise prices (PLAN.md, Rust milestone 7).
-- **The sanity check's century setting fails about every other time** it
-  runs with new seeds, in either engine. Its two "nonsense" checks
-  (population up half in 3 years, a price twentyfold) fire in 1-2% of
-  century runs.
+- **The Python engine's century of one village still runs out of coins**
+  now and then, and iron then costs a twentieth of its first price: only
+  the Rust engine has the cure (`town.merchants_bid`).
+- **Salt can still grow very dear for a year or two** in a rich, dug-out
+  region after a dearth: it can sell crafts beyond its border but not buy
+  them there (PLAN.md, "Rust engine", section 25).
 - **The 10m region needs re-exporting** after the finance settings were
   added (`python scripts/export_config.py --large`): an old
   `region10m.json` lacks them, and the engine refuses it.
@@ -507,8 +519,8 @@ The machine this was built on: 4 cores, Python 3.13 / numpy 2.x in
 ## What's next
 
 **Waiting on the user:** whether the grain price should follow what is offered for sale
-(needed to ask whether hoarding raised prices in 1315); whether to fix
-the wool `worth` bug; and whether to loosen the century sanity checks.
+(needed to ask whether hoarding raised prices in 1315); and whether to fix
+the wool `worth` bug.
 
 **Open at a million:** a drought over the whole region still starves the
 market towns (187 more deaths per 1,000 there, against 24 in the

@@ -388,8 +388,12 @@ impl Simulation {
         // what the places ask for among the pits.
         let can_dig = world.coal.as_ref().map(|c| possible.column(c.collieries));
         let coal_line = world.coal.as_ref().and_then(|c| world.supply[c.product].clone());
+        let pits_favour = match (&world.coal, &coal_line) {
+            (Some(coal), Some(line)) => crafts::favour(&world.prices, line, coal.product, config),
+            _ => Vec::new(),
+        };
         let to_pits = |asked: Vec<f64>| match (&coal_line, &can_dig) {
-            (Some(line), Some(can)) => crafts::orders_to_makers(asked.iter().sum(), line, can),
+            (Some(line), Some(can)) => crafts::orders_to_makers(asked.iter().sum(), line, can, &pits_favour),
             _ => asked,
         };
         let usual_coal = to_pits((0..n).map(|v| heat_at_home[v] * homes_on_coal[v]).collect());
@@ -455,7 +459,8 @@ impl Simulation {
             }
         }
         // where a good can't be made, it costs what it takes to bring it
-        crafts::price_brought_in(&mut fair, &world.prices, &world.stock, &world.supply);
+        let orders = crafts::orders_seen(&world.orders, config);
+        crafts::price_brought_in(&mut fair, &world.prices, &world.stock, orders, &world.supply);
         world.prices = fair.zip_map(&world.markup, |f, m| f * m);
 
         // 3. How well the place's stores and coming harvests cover the year
@@ -814,11 +819,20 @@ impl Simulation {
             farms::sellers_share(&sold_food, &plan.spare, &farm_grain, &hh_loc, Some(&lord_offer), Some(&brought));
         sold.set_column(food, &sold_food);
         let sold_by_lord = sellers.lord.clone();
-        lords::sold(&mut world.lord, &sold_by_lord, &food_price);
-        let grain_receipts: Vec<f64> =
-            (0..n_hh).map(|h| sellers.families[h] * food_price[hh_loc[h] as usize]).collect();
+        // What merchants from the town outside pay for a ration, and what
+        // the sellers get for one on average, sold to them or in the place.
+        let merchants_pay = if has_towns {
+            food_price.clone()
+        } else {
+            town::merchants_pay(&food_price, &town_price, config, &world.geo.transport)
+        };
+        let gets: Vec<f64> = (0..n)
+            .map(|v| food_price[v] + (merchants_pay[v] - food_price[v]) * div_or(exported[v], sold_food[v], 0.0))
+            .collect();
+        lords::sold(&mut world.lord, &sold_by_lord, &gets);
+        let grain_receipts: Vec<f64> = (0..n_hh).map(|h| sellers.families[h] * gets[hh_loc[h] as usize]).collect();
         for v in 0..n {
-            *world.cash.at(v, farm) += sellers.farms[v] * food_price[v];
+            *world.cash.at(v, farm) += sellers.farms[v] * gets[v];
             farm_grain[v] -= sellers.farms[v];
         }
         world.set_farm_grain(&farm_grain);
@@ -870,7 +884,8 @@ impl Simulation {
                 world.sends[v] = (1.0 - weight) * world.sends[v] + weight * sending;
             }
         } else {
-            world.town.purse += (0..n).map(|v| (imported[v] - exported[v]) * food_price[v]).sum::<f64>();
+            world.town.purse +=
+                (0..n).map(|v| imported[v] * food_price[v] - exported[v] * merchants_pay[v]).sum::<f64>();
         }
 
         let homespun = work::home_cloth(&world.population, n_hh, month_of_year, config);
@@ -1418,7 +1433,10 @@ impl Simulation {
                 }
             }
         }
-        world.orders = world.orders.zip_map(&steady, |o, s| (1.0 - weight) * o + weight * s);
+        // (never below none: wood carted in counts in the orders of the town
+        // it came from, but winter's evening out takes off all that is burned
+        // here, which can be more than was ordered here)
+        world.orders = world.orders.zip_map(&steady, |o, s| ((1.0 - weight) * o + weight * s).max(0.0));
         let mut orders = world.orders.take_columns(&product_of);
         for v in 0..n {
             let wanted = if has_towns {
@@ -2199,11 +2217,15 @@ fn trade(
     let regional = world.supply.get(product).and_then(|line| line.clone());
     let sale = if let Some(line) = regional {
         // a good made only where a resource is: sold across the region from the makers' stock
-        let at_makers = crafts::makers_price(&world.prices, &world.stock, &line, product);
+        let orders = crafts::orders_seen(&world.orders, config);
+        let at_makers = crafts::makers_price(&world.prices, &world.stock, orders, &line, product);
+        let favour = crafts::favour(&world.prices, &line, product, config);
         let held = world.stock.column(product);
         let b = seller.expect("a business makes every good");
         let can = possible.column(b);
-        let r = crafts::regional_market(&mut money, &want, &place, &prices, &held, &can, &line, at_makers, &world.geo);
+        let r = crafts::regional_market(
+            &mut money, &want, &place, &prices, &held, &can, &favour, &line, at_makers, &world.geo,
+        );
         for v in 0..n {
             let s = world.stock.at(v, product);
             *s = (*s - r.sold_by[v]).max(0.0);

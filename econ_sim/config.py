@@ -527,6 +527,13 @@ class TownConfig:
     dealers_payout: float = 0.5
     outside_transport: float = 0.15
     outside_capacity: float = 0.5
+    # Merchants who cart a village's grain to the town outside bid against
+    # each other, so its sellers get the town's price less the carting,
+    # however cheap grain is in the village. (Rust only; off, as in Python,
+    # merchants pay the village's own price and keep the difference, and a
+    # village that has run out of coins stays without them for decades.)
+    # On a map with towns, dealers there do the carting.
+    merchants_bid: bool = True
     # On a map with towns, what ties the customary wages (TradeConfig.
     # wage_adjustment) of places that trade with each other (Rust only).
     # Coins alone hold no price level: how many months of earnings families
@@ -918,6 +925,12 @@ class CraftsConfig:
         ("iron", 2.0, 0.65),
         ("lead", 3.0, 2.0),
     )
+    # Merchants order more of a good from the makers who ask less for it:
+    # each maker's share of the orders goes by what it can make, times (the
+    # makers' usual price over its own) to this power. At 0 they never mind
+    # the price, and a town that has burned its woods bare keeps its trade
+    # while its neighbours could make the same for a tenth of the cost.
+    cheaper_makers: float = 2.0
 
 
 @dataclass(frozen=True)

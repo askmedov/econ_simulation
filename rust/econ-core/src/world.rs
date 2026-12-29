@@ -256,7 +256,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         }
         // where a good can't be made, it costs what it takes to bring it
         let made_here = prices.clone();
-        crafts::price_brought_in(&mut prices, &made_here, &Grid::zeros(n, np), &supply);
+        crafts::price_brought_in(&mut prices, &made_here, &Grid::zeros(n, np), None, &supply);
     }
 
     let lives = Lives::start(&knowledge.literacy, config);

@@ -35,6 +35,7 @@ def broken_invariants(world: World) -> list[str]:
     held = {
         "grain": hh.grain, "money": hh.money, "land": hh.land, "animals": hh.animals, "debt": hh.debt, "lent": hh.lent,
         "business cash": world.cash, "tools": world.tools, "stock": world.stock, "supplies": world.supplies,
+        "orders": world.orders,
         "lord's barn": world.lord.barn, "council reserve": world.council.reserve, "treasury": world.council.treasury,
         "woods": world.woods, "dealers' grain": world.dealers_grain, "dealers' coins": world.dealers_cash,
     }

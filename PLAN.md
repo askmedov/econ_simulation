@@ -3845,3 +3845,106 @@ Clean water helped only their wits.
 - **Next, if wanted:** births that fall as more children live and parents
   read, which now matters most for the long runs; and new villages on
   empty land.
+
+### 25. A century the sanity check can judge (built)
+
+"Fix the sanity check": it failed about every other time on its century
+of one village, whose prices or people did what no village's do. Three
+things were asked for: let near-empty villages be, find out why iron grew
+so cheap and cure it in the model, and check a century of a whole region.
+
+- **Why iron grew cheap: the village ran out of coins.** Not a glut of
+  iron, as first thought: it cost about as many days' pay as ever, and it
+  was pay and every price that fell, as coins went from 4.3 a head to
+  between 0.1 and 1. Merchants bought a poor village's grain at the
+  village's own price, a fourteenth of the town's, and kept the
+  difference, so grain sold brought hardly a coin back.
+  - **Now merchants bid against each other** (`town.merchants_bid`): grain
+    carted out of a village alone fetches the town's price less the
+    carting. Regions with market towns had this in their dealers already.
+  - Over 300 centuries of the lone village: a price off twentyfold in 4
+    instead of 11, all in villages down to about 50 people or fewer; died
+    out in 4 instead of 3; 964 people on average instead of 945.
+  - *Tried and dropped:* holding its pay to the town's as a region's is
+    (section 21). No price strays, but it empties villages (17 to 24 of
+    300 die out): pay that cannot fall keeps them from winning coins back.
+- **What the check asks now** (`scripts/sanity_check.py` and
+  `econ-cli/src/sanity.rs`):
+  - a price means something only while a tenth of the first people are left;
+  - people up by half in three years is nonsense unless the village is
+    filling again after it fell below half of the most it held;
+  - a village of hundreds may die out after ten years or more in a small
+    share of runs, as a disaster; sooner is still nonsense;
+  - after a run's first ten years, *the most a good may cost rises with
+    pay* (the last year's over the first's); the least does not. See
+    salt, below;
+  - *a century of a whole region,* from 1300 and from `enlightened`: 20
+    villages (20 seeds) and 100,000 people (2 seeds, only with `--full`).
+    Only the Rust engine is quick enough for these;
+  - *the state is checked every month,* not only at the end (Rust).
+- **What the region centuries found,** none of it to be seen in ten years:
+  - **Merchants never minded what a maker charged.** Orders for salt,
+    pots, iron, lead and coal went to whoever could make the most. A
+    potting town that had burned its woods bare kept 6,569 of the orders
+    for pots at 21 coins each, while three others with their woods
+    standing got 433 at 2. A maker's share of the orders now also goes by
+    the makers' usual price over its own, squared
+    (`crafts.cheaper_makers`), and where nobody has stock the price others
+    pay goes by the orders.
+  - **Debts and the claims on them drifted apart.** Both bear interest,
+    and so did a rounding error between them: 1e-14 of a coin came to a
+    thousandth of one in 70 to 80 years, in 16 of 40 centuries of 20
+    villages. Where they are a millionth of a coin apart the claims are
+    now set to what is owed.
+  - **Orders for firewood could fall below none** in a village whose wood
+    comes by cart. Its orders count in the town they went to, but evening
+    winter out took off all that the village burns. Carters then took more
+    wood than there was, a smith bought less than none of it and made less
+    than no tools, and the sale made coins from nothing (3 coins of
+    28,000). Orders now stop at none, in the Python model too.
+- **Centuries** (100,000 people at the start; the century's means, and the
+  last ten years'):
+
+| Start, seed | | A pot, mean | highest | Salt, mean | highest | Months off twentyfold | People at the end | Deaths per 1,000 | Real wage |
+|---|---|---|---|---|---|---|---|---|---|
+| 1300, 42 | before | 8.68 | 23.0 | 0.39 | 1.85 | 206 | 108,654 | 50.8 | 1.84 |
+| | now | 3.94 | 8.2 | 0.29 | 1.53 | 0 | 116,476 | 49.6 | 1.84 |
+| 1300, 1 | before | 8.76 | 26.1 | 0.42 | 1.38 | 193 | 113,952 | 47.3 | 2.55 |
+| | now | 3.81 | 6.6 | 0.28 | 1.23 | 0 | 122,435 | 46.0 | 2.84 |
+| enlightened, 42 | before | 5.05 | 10.5 | 0.98 | 3.21 | 79 | 581,553 | 23.6 | 7.65 |
+| | now | 4.66 | 7.3 | 0.52 | 2.32 | 15 | 595,099 | 22.9 | 7.99 |
+| enlightened, 1 | before | 4.77 | 12.1 | 0.87 | 2.58 | 23 | 598,709 | 23.4 | 7.41 |
+| | now | 4.38 | 6.4 | 0.48 | 1.40 | 0 | 598,914 | 23.3 | 7.53 |
+
+- **Ten years do not change** (100,000 people, 6 seeds): 97,186 people at
+  the end against 97,124, 48.5 deaths per 1,000 a year in both, and the
+  same real wage.
+- **Salt still runs short now and then,** and this is why the upper limit
+  now follows pay. In 5 of 10 enlightened centuries salt cost more than
+  twenty times its first price for 2 to 15 months. In seed 42, the growth
+  page's, two bad harvests and an epidemic in years 73 to 75 cut the salt
+  boilers' numbers while coal was dear, and salt went from 0.85 to 2.3
+  coins and back to 0.3. By then pay is three to four times 1300's, so
+  that is seven to ten times as many days' pay as at first, which a dearth
+  can do. With the limit following pay none of 12 centuries is
+  flagged. It is a weaker check: it would still have caught the pots, but
+  in 2 of 4 centuries from 1300 rather than all 4 (the check's first seed
+  among them), and not the salt that merchants' blindness to price made
+  dear. The cure in the model would be to let the region buy salt from
+  beyond its border, as England did from the Bay; it can only sell there.
+- **Off:** `--set town.merchants_bid=false --set crafts.cheaper_makers=0`.
+  The two corrections (debts, orders) have no switch. With both settings
+  off, five of the seven settings of section 18 give the previous commit's
+  records, places and log byte for byte; the other two (100,000 people for
+  ten years and a million for one) do too once the floor under orders is
+  taken out, and nothing else differs.
+- **Checks:** the Rust tests (243) and the Python tests (312) pass, and
+  for the first time the full sanity check passes whole: 35 settings,
+  3,054 runs, 7 minutes. The stress test flags 3 of 67 scenarios (2 before).
+- **Checked by tests:** merchants pay the town's price less the carting,
+  or the village's if it is higher; a village drained of its coins earns
+  them back five times as fast; merchants order more from makers who ask
+  less, unless told never to mind the price; a potting town whose woods are
+  gone loses its orders; debts and claims that drift apart are squared up;
+  nobody orders less than nothing over 22 years of a region; and each new
+  rule of the check still catches what it is for.

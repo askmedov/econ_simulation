@@ -583,7 +583,10 @@ class Simulation:
         steady = demand.copy()
         if firewood_need > 0:
             steady[:, fuel] += families_heating * (heating.mean() / firewood_need - 1.0)
-        world.orders = (1 - weight) * world.orders + weight * steady
+        # (never below none: wood carted in counts in the orders of the town
+        # it came from, but winter's evening out takes off all that is burned
+        # here, which can be more than was ordered here)
+        world.orders = np.maximum((1 - weight) * world.orders + weight * steady, 0.0)
         orders = world.orders[:, product_of]
         orders[:, farm] = need * (1.0 + config.food.reserve_margin)
         if has_towns:  # villages grow the grain they send to town; towns grow none

@@ -1,9 +1,12 @@
 //! Runs of decades: pay is tied to the world beyond the region, so that
-//! prices don't wander off over a long run (`towns::wage_pull`).
+//! prices don't wander off over a long run (`towns::wage_pull`), and a village
+//! alone earns coins at the world's price (`town::merchants_pay`).
 
-use econ_core::config::{configs_dir, Config};
+use econ_core::checks::broken_invariants;
+use econ_core::config::{configs_dir, default_config, Config};
 use econ_core::geography::{self, Geography};
 use econ_core::simulation::PLACE_SERIES;
+use econ_core::town::merchants_pay;
 use econ_core::towns::wage_pull;
 use econ_core::Simulation;
 
@@ -101,4 +104,51 @@ fn over_forty_years_pay_and_prices_stay_near_the_worlds() {
     let gap = |sim: &Simulation| pay(sim).1 / pay(sim).0;
     assert!((0.9..2.0).contains(&gap(&tied)), "towns pay {} times the villages", gap(&tied));
     assert!(gap(&untied) > gap(&tied), "{} untied, {} tied", gap(&untied), gap(&tied));
+}
+
+#[test]
+fn merchants_pay_the_towns_price_less_the_carting_where_a_village_is_cheaper() {
+    let mut config = default_config();
+    let (village, town, way) = ([0.1, 1.0, 1.5, 0.1], [1.4; 4], [0.3, 0.3, 0.3, f64::INFINITY]);
+    let paid = merchants_pay(&village, &town, &config, &way);
+    assert!((paid[0] - 1.4 * 0.7).abs() < 1e-12, "not the village's 0.1: {paid:?}");
+    assert_eq!(paid[1..], village[1..], "where grain is no cheaper than that, or no road goes, its own price");
+    config.town.merchants_bid = false;
+    assert_eq!(merchants_pay(&village, &town, &config, &way), village);
+}
+
+#[test]
+fn a_village_drained_of_its_coins_earns_them_back_by_selling_grain() {
+    let run = |bid: bool| {
+        let mut config = default_config();
+        config.random_events = false;
+        config.months = 20 * 12;
+        config.town.merchants_bid = bid;
+        let mut sim = Simulation::new(config).unwrap();
+        sim.world.households.money.iter_mut().for_each(|m| *m *= 0.02);
+        sim.world.wage_level.iter_mut().for_each(|w| *w *= 0.1);
+        sim.run();
+        // coins a head after five years, and what grain costs in the second
+        // ten against the town's (pay and prices follow the coins slowly)
+        let r = &sim.records;
+        let coins = r[59].coins_held / r[59].population as f64;
+        let grain = r[120..].iter().map(|r| r.food_price / r.town_price).sum::<f64>() / 120.0;
+        (coins, grain)
+    };
+    let (with, without) = rayon::join(|| run(true), || run(false));
+    assert!(with.0 > 2.0 * without.0, "{with:?} against {without:?}");
+    assert!(with.1 > 1.5 * without.1, "{with:?} against {without:?}");
+}
+
+#[test]
+fn nobody_orders_less_than_nothing_in_a_village_whose_wood_comes_by_cart() {
+    // (its orders for wood fell below none after twenty years or so, and
+    // carters took more than it had: negative wood, then tools, then coins)
+    let mut config = region("region20_seed2");
+    config.random_events = false;
+    let mut sim = Simulation::new(config).unwrap();
+    for month in 1..=22 * 12 {
+        sim.step();
+        assert_eq!(broken_invariants(&sim.world), Vec::<String>::new(), "month {month}");
+    }
 }

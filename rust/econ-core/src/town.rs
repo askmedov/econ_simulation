@@ -85,6 +85,22 @@ pub fn merchants(
     Merchants { exports, imports }
 }
 
+/// What merchants pay for a ration they cart off, per place. They bid against
+/// each other, and a farmer can cart grain himself, so where a village is
+/// cheap its sellers get the town's price less the carting, not the
+/// village's: coins come back to a village that has run out of them.
+pub fn merchants_pay(village_price: &[f64], town_price: &[f64], config: &Config, transport: &[f64]) -> Vec<f64> {
+    (0..village_price.len())
+        .map(|v| {
+            if config.town.merchants_bid {
+                village_price[v].max(town_price[v] * (1.0 - transport[v]))
+            } else {
+                village_price[v]
+            }
+        })
+        .collect()
+}
+
 /// A month's share of the coins lost, worn away or buried for good.
 pub fn lose_coins(money: &mut [f64], town: &mut Town, config: &Config) -> f64 {
     let rate = 1.0 - (1.0 - config.town.coins_lost_a_year).powf(1.0 / 12.0);

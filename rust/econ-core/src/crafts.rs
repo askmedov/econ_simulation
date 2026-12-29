@@ -241,21 +241,34 @@ impl PartialOrd for Ordered {
 }
 
 /// The makers' price of a good: their prices, weighted by what each has in
-/// stock (by none, if none has any).
-pub fn makers_price(prices: &Grid, stock: &Grid, line: &SupplyLine, p: usize) -> f64 {
-    let held: f64 = line.makers.iter().map(|&u| stock.get(u, p).max(0.0)).sum();
-    let weight = |u: usize| if held > 0.0 { stock.get(u, p).max(0.0) } else { 1.0 };
+/// stock; if none has any, by the `orders` each gets (by none without them).
+pub fn makers_price(prices: &Grid, stock: &Grid, orders: Option<&Grid>, line: &SupplyLine, p: usize) -> f64 {
+    let all = |g: &Grid| line.makers.iter().map(|&u| g.get(u, p).max(0.0)).sum::<f64>();
+    let by = [Some(stock), orders].into_iter().flatten().find(|g| all(g) > 0.0);
+    let weight = |u: usize| by.map_or(1.0, |g| g.get(u, p).max(0.0));
     let total: f64 = line.makers.iter().map(|&u| weight(u)).sum();
     line.makers.iter().map(|&u| prices.get(u, p) * weight(u)).sum::<f64>() / total.max(1e-12)
 }
 
+/// The `orders` merchants weigh the makers' prices by when none has stock:
+/// none where they never mind the price (`crafts.cheaper_makers` of 0).
+pub fn orders_seen<'a>(orders: &'a Grid, config: &Config) -> Option<&'a Grid> {
+    (config.crafts.cheaper_makers > 0.0).then_some(orders)
+}
+
 /// In each place lacking a good, its price (before any mark-up: it has
 /// none of its own) is the makers' price, from `previous` prices and the
-/// makers' `stock`, times the way. Changes `prices`.
-pub fn price_brought_in(prices: &mut Grid, previous: &Grid, stock: &Grid, lines: &[Option<SupplyLine>]) {
+/// makers' `stock` and `orders`, times the way. Changes `prices`.
+pub fn price_brought_in(
+    prices: &mut Grid,
+    previous: &Grid,
+    stock: &Grid,
+    orders: Option<&Grid>,
+    lines: &[Option<SupplyLine>],
+) {
     for (p, line) in lines.iter().enumerate() {
         let Some(line) = line else { continue };
-        let at_makers = makers_price(previous, stock, line, p);
+        let at_makers = makers_price(previous, stock, orders, line, p);
         for v in 0..prices.rows {
             if line.from[v].is_some() {
                 prices.set(v, p, at_makers * line.way[v]);
@@ -264,12 +277,27 @@ pub fn price_brought_in(prices: &mut Grid, previous: &Grid, stock: &Grid, lines:
     }
 }
 
+/// How much merchants favour each maker of good `p` for its price: the
+/// makers' usual price (the middle one) over its own, to the power
+/// `crafts.cheaper_makers`. Per place, 1 where none is made.
+pub fn favour(prices: &Grid, line: &SupplyLine, p: usize, config: &Config) -> Vec<f64> {
+    let mut asked: Vec<f64> = line.makers.iter().map(|&u| prices.get(u, p)).collect();
+    asked.sort_by(f64::total_cmp);
+    let usual = asked.get(asked.len() / 2).copied().unwrap_or(1.0);
+    let mut favour = vec![1.0; prices.rows];
+    for &u in &line.makers {
+        favour[u] = div_or(usual, prices.get(u, p), 1.0).powf(config.crafts.cheaper_makers);
+    }
+    favour
+}
+
 /// The region's orders for a good, `asked` in all, shared among its makers
 /// by what each `can` make this month (at least a tenth of the makers'
-/// mean, so an idle maker can start again). Per place, 0 where none is made.
-pub fn orders_to_makers(asked: f64, line: &SupplyLine, can: &[f64]) -> Vec<f64> {
+/// mean, so an idle maker can start again) and how much merchants `favour`
+/// it. Per place, 0 where none is made.
+pub fn orders_to_makers(asked: f64, line: &SupplyLine, can: &[f64], favour: &[f64]) -> Vec<f64> {
     let mean_can = line.makers.iter().map(|&u| can[u].max(0.0)).sum::<f64>() / line.makers.len().max(1) as f64;
-    let can_at = |u: usize| can[u].max(0.1 * mean_can).max(1e-12);
+    let can_at = |u: usize| can[u].max(0.1 * mean_can).max(1e-12) * favour[u];
     let all_can: f64 = line.makers.iter().map(|&u| can_at(u)).sum();
     let mut orders = vec![0.0; can.len()];
     for &u in &line.makers {
@@ -295,8 +323,8 @@ pub struct Regional {
 /// what was sold elsewhere; the rest (the carting and the margin) goes to
 /// the merchants of the buyer's market town. The orders go to the makers
 /// by what each `can` make this month (at least a tenth of the makers'
-/// mean, so an idle maker can start again), not by their stock: a maker
-/// that ran out still has its customers. Takes the payments out of `money`.
+/// mean, so an idle maker can start again) and how much merchants `favour`
+/// it, not by their stock: a maker that ran out still has its customers. Takes the payments out of `money`.
 #[allow(clippy::too_many_arguments)]
 pub fn regional_market(
     money: &mut [f64],
@@ -305,6 +333,7 @@ pub fn regional_market(
     prices: &[f64],
     stock: &[f64],
     can: &[f64],
+    favour: &[f64],
     line: &SupplyLine,
     at_makers: f64,
     geo: &Geography,
@@ -346,7 +375,7 @@ pub fn regional_market(
         }
     }
     let total_sold: f64 = sold.iter().sum();
-    let orders = orders_to_makers(all_asked, line, can);
+    let orders = orders_to_makers(all_asked, line, can, favour);
     let mut sold_by = vec![0.0; n];
     let mut paid_to = vec![0.0; n];
     for &u in &line.makers {
@@ -486,7 +515,7 @@ mod tests {
         }
         let held: f64 = stock.iter().sum();
         let mut money = vec![1e6; n];
-        let r = regional_market(&mut money, &want, &place, &prices, &stock, &can, &line, 2.0, &geo);
+        let r = regional_market(&mut money, &want, &place, &prices, &stock, &can, &vec![1.0; n], &line, 2.0, &geo);
         for i in 0..n {
             assert!((r.sale.bought[i] - 10.0 * held / (10.0 * n as f64)).abs() < 1e-9, "the same share for each");
             assert!((1e6 - money[i] - r.sale.spent[i]).abs() < 1e-6);
@@ -499,5 +528,31 @@ mod tests {
             assert!((r.sold_by[u] - stock[u]).abs() < 1e-9, "each by its stock");
         }
         assert!(r.merchants.iter().enumerate().all(|(v, &m)| m == 0.0 || geo.town[v]), "the merchants are in towns");
+    }
+
+    #[test]
+    fn merchants_order_more_from_the_makers_who_ask_less_unless_they_never_mind_the_price() {
+        let (mut c, _, line) = iron_line("region20");
+        let n = c.villages.len();
+        let (first, last) = (line.makers[0], *line.makers.last().unwrap());
+        assert_ne!(first, last, "two makers at least");
+        let mut prices = Grid::new(n, 1, 2.0);
+        prices.set(first, 0, 1.0);
+        prices.set(last, 0, 20.0);
+        let can = vec![5.0; n];
+        let orders = |c: &Config| orders_to_makers(100.0, &line, &can, &favour(&prices, &line, 0, c));
+        c.crafts.cheaper_makers = 1.0;
+        let weighed = orders(&c);
+        assert!((weighed[first] / weighed[last] - 20.0).abs() < 1e-9, "twenty times the price, a twentieth the orders");
+        assert!((weighed.iter().sum::<f64>() - 100.0).abs() < 1e-9, "every order goes to a maker");
+        c.crafts.cheaper_makers = 0.0;
+        let blind = orders(&c);
+        assert_eq!(blind[first], blind[last], "by what each can make alone");
+        // With nobody's stock to go by, the makers' price is that of the orders.
+        let seen = Grid { data: weighed.clone(), ..prices.clone() };
+        let none = Grid::zeros(n, 1);
+        let paid = weighed.iter().zip(&prices.data).map(|(o, p)| o * p).sum::<f64>() / 100.0;
+        assert!((makers_price(&prices, &none, Some(&seen), &line, 0) - paid).abs() < 1e-9);
+        assert!(makers_price(&prices, &none, None, &line, 0) > paid, "the dear makers count as much as the rest");
     }
 }

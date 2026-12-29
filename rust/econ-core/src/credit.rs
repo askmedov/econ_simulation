@@ -120,8 +120,36 @@ pub fn accrue_interest(households: &mut Households, rates: &[f64], town: Option<
         for (c, m) in lenders.claims.iter_mut().zip(&monthly) {
             *c *= 1.0 + m;
         }
+        square_up(households, lenders);
     }
     interest
+}
+
+/// Debts and the claims on them grow at the same interest, and so does a
+/// rounding error between them: at three percent a month, 1e-14 of a coin
+/// comes to a thousandth of one within seventy years. Where they have
+/// drifted `APART` coins apart, the claims are set to what is owed.
+fn square_up(households: &mut Households, lenders: &mut Lenders) {
+    const APART: f64 = 1e-6;
+    let n = lenders.claims.len();
+    let (owed, lent) = (households.by_place(n, |h| households.debt[h]), households.by_place(n, |h| households.lent[h]));
+    let claimed: Vec<f64> = lent.iter().zip(&lenders.claims).map(|(a, b)| a + b).collect();
+    let apart = |v: usize| (owed[v] - claimed[v]).abs() > APART;
+    if !(0..n).any(apart) {
+        return;
+    }
+    // (debts nobody claims any more are forgiven)
+    let right: Vec<f64> = (0..n).map(|v| if apart(v) { div_or(owed[v], claimed[v], 0.0) } else { 1.0 }).collect();
+    for h in 0..households.len() {
+        let v = households.location[h] as usize;
+        households.lent[h] *= right[v];
+        if claimed[v] <= 0.0 && apart(v) {
+            households.debt[h] = 0.0;
+        }
+    }
+    for (c, r) in lenders.claims.iter_mut().zip(&right) {
+        *c *= r;
+    }
 }
 
 /// Families `short` of coins borrow up to their credit limit (`loan_to_value`

@@ -116,9 +116,10 @@ def write_config(config: Config) -> str:
     """The config for the Rust engine, with its families following the rules,
     no garrison in the stronghold, no crafts beyond the village's four,
     neither town lenders nor a moving interest rate, no better ways of
-    working found, no wages tied by trade, no limit to the people beyond, no
-    coal, no price on thin woods and no longer lives for the rich: this
-    model has none of them, so parity is checked without them."""
+    working found, no wages tied by trade, merchants who pay a village its
+    own price, no limit to the people beyond, no coal, no price on thin
+    woods and no longer lives for the rich: this model has none of them, so
+    parity is checked without them."""
     handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
     rules = replace(
         config,
@@ -127,7 +128,7 @@ def write_config(config: Config) -> str:
         crafts=replace(config.crafts, enabled=False),
         finance=replace(config.finance, enabled=False),
         technology=replace(config.technology, enabled=False),
-        town=replace(config.town, wage_ties=False),
+        town=replace(config.town, wage_ties=False, merchants_bid=False),
         around=replace(config.around, enabled=False),
         coal=replace(config.coal, enabled=False),
         lives=replace(config.lives, enabled=False),

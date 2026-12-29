@@ -261,6 +261,7 @@ pub struct TownConfig {
     pub dealers_payout: f64,
     pub outside_transport: f64,
     pub outside_capacity: f64,
+    pub merchants_bid: bool,
     pub wage_ties: bool,
     pub town_wages: (f64, f64),
     pub tie_slack: f64,
@@ -424,6 +425,7 @@ pub struct CraftsConfig {
     pub staples: Vec<(String, f64)>,
     pub comforts: Vec<(String, f64)>,
     pub exports: Vec<(String, f64, f64)>,
+    pub cheaper_makers: f64,
 }
 
 /// Moneylenders in the market towns and an interest rate that moves (see

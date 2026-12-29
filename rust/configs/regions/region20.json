@@ -569,6 +569,7 @@
   "dealers_payout": 0.5,
   "outside_transport": 0.15,
   "outside_capacity": 0.5,
+  "merchants_bid": true,
   "wage_ties": true,
   "town_wages": [
    1.0,
@@ -1057,7 +1058,8 @@
     3.0,
     2.0
    ]
-  ]
+  ],
+  "cheaper_makers": 2.0
  },
  "finance": {
   "enabled": true,
