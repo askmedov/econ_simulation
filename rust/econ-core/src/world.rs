@@ -2,7 +2,7 @@
 
 use crate::around::Around;
 use crate::coal::Coal;
-use crate::config::Config;
+use crate::config::{Config, VillageConfig};
 use crate::council::{self, Councils};
 use crate::crafts;
 use crate::economy::{self, Needs};
@@ -20,6 +20,7 @@ use crate::minds::Minds;
 use crate::population::{Population, NO_JOB};
 use crate::rng::{cumulative, RandomStreams, Rng};
 use crate::rules;
+use crate::settling::{self, Settling};
 use crate::technology::{self, Knowledge};
 use crate::town::Town;
 use crate::towns;
@@ -93,6 +94,9 @@ pub struct World {
     /// How heavily disease lies on each place (see `lives`; `None`: deaths
     /// don't follow riches).
     pub lives: Option<Lives>,
+    /// The empty land people could settle, and the villages they founded
+    /// (see `settling`; `None`: nobody founds any).
+    pub settling: Option<Settling>,
 }
 
 impl World {
@@ -139,6 +143,109 @@ impl World {
             + self.council.treasury.iter().sum::<f64>()
             + self.dealers_cash.iter().sum::<f64>()
             + self.lenders.cash.iter().sum::<f64>()
+    }
+
+    /// One place more on the map (`geo` and the supply lines already have
+    /// it), with nobody and nothing in it but its woods.
+    pub fn add_place(&mut self, village: &VillageConfig, config: &Config) {
+        let place = self.names.len();
+        let (capacity, in_balance) = settling::woods_of(village.land, place, &self.geo, config);
+        // (every field by name: one that is new to the world can't be forgotten here)
+        let World {
+            month: _,
+            population: _,
+            land,
+            households: _,
+            stock,
+            prices,
+            markup,
+            wage_level,
+            cash,
+            tools,
+            supplies,
+            pay,
+            orders,
+            food: _,
+            council,
+            names,
+            active_events: _,
+            council_costs,
+            coin_earnings,
+            seed,
+            lord,
+            town: _,
+            memory,
+            sown,
+            last_started,
+            woods,
+            woods_capacity,
+            woods_normal,
+            soil,
+            geo,
+            dealers_grain,
+            dealers_cash,
+            arrivals,
+            sends,
+            unhealthy,
+            refugees,
+            skill,
+            lacking: _,
+            supply: _,
+            lenders,
+            interest,
+            knowledge,
+            around: _,
+            coal,
+            lives,
+            settling: _,
+        } = self;
+        names.push(village.name.clone());
+        [land, council_costs, dealers_grain, dealers_cash, arrivals, sends, refugees]
+            .into_iter()
+            .chain(coin_earnings.as_mut())
+            .chain(seed.as_mut())
+            .for_each(|x| x.push(0.0));
+        [wage_level, sown, soil, unhealthy].into_iter().for_each(|x| x.push(1.0));
+        [stock, cash, tools, orders].into_iter().for_each(|x| x.push_row(0.0));
+        [prices, markup, pay, skill].into_iter().for_each(|x| x.push_row(1.0));
+        supplies.push_row();
+        woods.push(capacity);
+        woods_capacity.push(capacity);
+        woods_normal.push(in_balance);
+        interest.push(config.credit.interest);
+        council.add_place();
+        lord.add_place();
+        memory.add_place();
+        last_started.add_place();
+        lenders.add_place(geo.market[place]);
+        knowledge.add_place();
+        if let Some(coal) = coal {
+            coal.add_place();
+        }
+        if let Some(lives) = lives {
+            lives.add_place();
+        }
+    }
+
+    /// The people of `place` have just come from place `from`, `share` of
+    /// it: they trade, are paid, work and live as there.
+    pub fn start_like(&mut self, place: usize, from: usize, share: f64) {
+        [&mut self.prices, &mut self.markup, &mut self.pay, &mut self.orders]
+            .into_iter()
+            .for_each(|x| x.copy_row(from, place));
+        self.orders.row_mut(place).iter_mut().for_each(|o| *o *= share);
+        self.wage_level[place] = self.wage_level[from];
+        self.interest[place] = self.interest[from];
+        if let Some(earned) = &mut self.coin_earnings {
+            earned[place] = earned[from] * share;
+        }
+        self.knowledge.learn_from(from, place);
+        if let Some(coal) = &mut self.coal {
+            coal.build_as(from, place);
+        }
+        if let Some(lives) = &mut self.lives {
+            lives.live_as(from, place);
+        }
     }
 
     /// Every coin there was at the start: in the places, taken by the lord
@@ -260,6 +367,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
     }
 
     let lives = Lives::start(&knowledge.literacy, config);
+    let settling = Settling::start(config, &geo);
     let coal = Coal::start(config, &geo, &land, &prices, &knowledge.level(&workers));
 
     // Every family starts with a few months of food and firewood money saved.
@@ -443,6 +551,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         around,
         coal,
         lives,
+        settling,
     })
 }
 

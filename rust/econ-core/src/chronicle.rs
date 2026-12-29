@@ -19,6 +19,7 @@ use crate::config::{ChronicleConfig, Config, EffectValue, EventSpec};
 use crate::geography::{thousands, Geography};
 use crate::metrics::MonthRecord;
 use crate::quarters::{self, Every};
+use crate::settling::Founded;
 use crate::technology::Invention;
 
 const MONTH_NAME: [&str; 13] = [
@@ -123,6 +124,8 @@ pub struct Month<'a> {
     pub councils: &'a [usize],
     /// Better ways of working found this month (see `technology`).
     pub inventions: &'a [Invention],
+    /// Villages founded this month on empty land (see `settling`).
+    pub founded: &'a [Founded],
 }
 
 /// Where a group of places lies in the region: "across the region", "in the
@@ -182,6 +185,13 @@ fn plural(count: usize, one: &str, many: &str) -> String {
 impl Chronicle {
     pub fn new(n: usize) -> Chronicle {
         Chronicle { famine: vec![false; n], short: vec![false; n], lived_in: vec![true; n], ..Default::default() }
+    }
+
+    /// One place more in the region.
+    pub fn add_place(&mut self) {
+        self.famine.push(false);
+        self.short.push(false);
+        self.lived_in.push(true);
     }
 
     /// The rank of something touching `people` of the region's `total`.
@@ -533,6 +543,25 @@ impl Chronicle {
                 .collect();
             self.note(r, 3, "invention", what, people, if n > 1 { details } else { Vec::new() }, listed);
         }
+        // Villages founded, or settled again.
+        if !m.founded.is_empty() {
+            let people: f64 = m.founded.iter().map(|f| f.people).sum();
+            let who = |f: &Founded| {
+                format!("{} people in {} families, most from {}", thousands(f.people as i64), f.families, names[f.from])
+            };
+            let what = match m.founded {
+                [one] if one.again => format!("{}, which lay empty, is settled again: {}", names[one.place], who(one)),
+                [one] => format!("A new village, {}: {}", names[one.place], who(one)),
+                many => format!(
+                    "{} on empty land ({} people)",
+                    plural(many.len(), "new village", "new villages"),
+                    thousands(people as i64)
+                ),
+            };
+            let details =
+                m.founded.iter().map(|f| (f.people, Detail { place: names[f.place].into(), what: who(f) })).collect();
+            self.note(r, 3, "founded", what, people, details, listed);
+        }
         let emptied: Vec<usize> = (0..n).filter(|&v| self.lived_in[v] && m.people[v] <= 0.0).collect();
         if !emptied.is_empty() {
             let what = if n == 1 || emptied.len() == n {
@@ -648,6 +677,11 @@ pub fn year_line(records: &[MonthRecord], year: i64) -> String {
     let mut progress = String::new();
     if found > 0 {
         progress += &format!("; {}", plural(found as usize, "better way found", "better ways found"));
+    }
+    let (villages, had) =
+        (last.new_villages, records.iter().rev().find(|r| r.year < year).map_or(0, |r| r.new_villages));
+    if villages > had {
+        progress += &format!("; {}", plural((villages - had) as usize, "new village", "new villages"));
     }
     if moved.abs() >= 0.0005 {
         progress += &format!("; technique {:+.1}%", 100.0 * moved);

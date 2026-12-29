@@ -4126,3 +4126,122 @@ went without (section 25).
   rest for whoever has the coins; and a region whose springs fail lives on
   salt from beyond, while without it people go short, with every invariant
   holding.
+
+### 28. New villages on empty land (built)
+
+"Then add new villages": the 250 places a region of 100,000 began with were
+all it ever had. An enlightened century put 375,000 people on fields meant for
+100,000 and wore the soil out, with gaps of woods and heath between its
+villages.
+
+- **Where** (`settling.rs`; its settings are `SettlingConfig`): wherever the
+  map has room for a village 2 km from every other place there is a site, the
+  widest gap first, up to a quarter as many as there are villages (60 for
+  240). Its ground, cleared, makes half an ordinary village's farmland. The sites come from the map alone, so every
+  run on a map has the same ones under the same names ("Newland 1" is the
+  widest gap), whichever it settles and when.
+- **When:** each October, a site may be opened if the villages within 10 km
+  are more crowded than usual: a chance of 5% a year where they hold twice
+  the people their land usually does, none where there is land to spare.
+- **Who:** fifteen families from those villages, the nearer the likelier.
+  They work on the land but hold less than half the usual share of it, owe
+  nobody, have two grown workers and six months' food or the coins for it,
+  and would live at least a fifth better on a holding there than on a farm
+  hand's pay at home. If there are not fifteen, nobody goes.
+- **What they do there:** they bring their stores, coins, animals and tools
+  and take up a plot each. Every farm worker then clears a fifth of a plot a
+  year for the families with least, until no waste is left. The place has a
+  path to its nearest neighbour, a market, prices, woods, a wage and all
+  else a village has; people marry, die, come and go as elsewhere. A village
+  that has died out is settled again in the same way, on its old fields.
+- **How it is built:** a place is added to the running world when it is
+  founded (`World::add_place`), so *a run is the same month for month as
+  without new villages until the first is founded.* From then on whatever is
+  drawn place by place (events, what they do, better ways of working) is
+  drawn for a new village from luck of its own, set by its site and the
+  month, and for the old places from the same streams as ever. Without that,
+  one village more in one run of a what-if would have given the two runs
+  different plagues, raids and fires from that month on, everywhere. Tried on
+  an enlightened region over twenty years, with and without a drought in
+  month 4 and its sites opened twenty times as fast: the two runs found 43
+  and 35 villages, and all 1,007 plagues, outbreaks, raids, fires and passing
+  armies that the log of the one names at an old place are in the other's.
+  Listings by place (`places`, `places.csv`, the page) always have the old
+  places and then every site, so a column is the same place in every run.
+- **Measured:** `new_villages` (lived in now), `new_village_people` and
+  `farmland`. The chronicle tells of each founding and where most of its
+  people came from. On the page a new village joins the map, ringed, when it
+  is founded; its panel says when that was; and two charts count the
+  villages and their people, a third the land they cleared.
+- **Off:** the start `no-new-villages` (or `--set settling.enabled=false`).
+  The monthly records and places (but for the new columns) and the whole log
+  are then the same byte for byte as the previous commit's on the seven
+  settings of section 18. Parity with Python is checked with it off.
+- **Centuries** (100,000 people at the start, 4 seeds each: 42, 1, 0, 5;
+  means, "last" being the last ten years):
+
+| Start | | People at the end | Real wage | last | Grain | Soil at the end | Deaths per 1,000 | Landless |
+|---|---|---|---|---|---|---|---|---|
+| 1300 | before | 128,354 | 1.93 | 2.60 | 1.48 | 0.98 | 47.6 | 29% |
+| | new villages | 128,241 | 1.93 | 2.57 | 1.48 | 0.98 | 47.6 | 29% |
+| enlightened | before | 378,645 | 5.72 | 10.2 | 0.89 | 0.63 | 24.7 | 21% |
+| | new villages | 384,799 | 6.01 | 10.7 | 0.87 | 0.66 | 24.6 | 21% |
+
+  - *From 1300 the land is hardly short, and hardly anyone goes:* the first
+    village comes between year 43 and year 81, and there are 2 to 14 after a
+    century, with about 1% of the people at most. Nothing else moves beyond
+    chance.
+  - *In an enlightened century all the empty land fills:* the first village
+    comes between year 6 and year 15, and 58 to 60 of the 60 sites are
+    settled by the end, with 27,000 to 30,000 people (7 to 8%) on 12% more
+    farmland. Pay buys 5% more (4 to 7% in each of the four seeds) and the
+    soil is a little less worn.
+  - *It eases the crowding, it does not end it.* There are 12% more fields
+    for almost four times the people, and there are as many landless as
+    before.
+  - *The size of a site matters most:* with whole villages' worth of land
+    instead of half (`--set settling.size=1`, seed 42) an enlightened century
+    ends with 388,600 people and pay in the last ten years that buys 11.5,
+    against 384,600 and 10.8, and 375,500 and 10.3 without new villages.
+- **Tried first: only families with no land at all, weighing a holding against
+  the ordinary wage at home.** One village was founded in a century from
+  1300 and none in an enlightened one: by its fortieth year only some 300
+  landless families were left in the villages (the rest live in the towns),
+  and the ordinary wage, trades included, bought three to four times what a
+  holding would give. Those who go now are farmers with too little land,
+  who weigh it against a farm hand's pay.
+- **Ten years do not change at all:** nobody founds a village in the first
+  ten years of any of six seeds from 1300.
+- **A small region can tip either way.** In the region of 20 villages,
+  whether it comes through one bad dearth with its coins decides its pay for
+  decades, and a village more or less can decide that. The test that coal
+  makes pay buy more (40 years from 1750) is therefore run without new
+  villages. With them it still does on average over six seeds, 1.87 against
+  1.57, but only in three of the six; without them, in all six.
+- **What it leaves out:** the villages there were at the start do not clear
+  their own waste; no new towns or roads appear, only paths; new villages pay
+  the state's tax, but their lord has no land, labour days or rent there; and
+  clearing takes no hands from other work.
+- **Chosen, not measured:** all the numbers above. The clearing rate is
+  reckoned from an acre of wood being about a month's work for one; that the
+  land left was poorer or less, that settlers were short of land and that
+  founding slowed as the best was taken are as remembered of medieval
+  England, without sources looked up.
+- **Checks:** the Rust tests (266) and the Python tests (312) pass; the full
+  sanity check passes whole (3,054 runs), as does Python's quick one (753).
+  Being run again since new villages have luck of their own: the comparison
+  with the previous commit, village parity, the stress test, ten years from
+  six seeds and the coal figures above.
+- **Checked by tests:** a map has the same sites in every run, each well away
+  from the rest; nobody opens a site where there is land to spare; a run is
+  the same until its first village is founded; two runs that found different
+  villages still meet the same events in every old place; only farming
+  families short of land, free of debt and near by set out, and none for a
+  life no better; founding moves people and all they own and makes nothing
+  but fields; a new village clears its land over twelve years with every
+  invariant holding each month; one that died out is settled again on its old
+  fields; every run lists its places alike, and so does a page of two runs of
+  which only one founds villages; and off, nobody goes.
+- **Next, if wanted:** old villages clearing their own waste; new market
+  towns where new villages cluster; and rents on new land, which paid for
+  much of the founding.

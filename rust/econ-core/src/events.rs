@@ -8,7 +8,7 @@ use crate::config::{Config, Duration, EffectValue, EventSpec, HealthConfig, Sche
 use crate::geography::{self, Geography};
 use crate::grid::Grid;
 use crate::population::Population;
-use crate::rng::Rng;
+use crate::rng::{PlaceLuck, Rng};
 
 /// What an event does, every month it is active.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +75,11 @@ impl LastStarted {
     /// Whether event `spec` started in `place` in the 12 months up to `month`.
     pub fn within_a_year(&self, spec: usize, place: usize, month: i64) -> bool {
         month - self.months[spec][place] <= 12
+    }
+
+    /// One place more, where nothing has started yet.
+    pub fn add_place(&mut self) {
+        self.months.iter_mut().for_each(|places| places.push(NEVER));
     }
 
     pub fn set(&mut self, spec: usize, place: usize, month: i64) {
@@ -264,18 +269,18 @@ fn candidates(config: &Config, month_of_year: i64, on_map: bool) -> Vec<(String,
 pub fn start_location_events(
     state: &mut EventState,
     config: &Config,
-    rng: &mut Rng,
+    luck: &mut PlaceLuck,
     weather: Option<Weather>,
 ) -> Vec<usize> {
     let groups = candidates(config, state.month_of_year, weather.is_some());
     if let Some(weather) = weather {
-        return start_on_map(state, config, &groups, rng, weather);
+        return start_on_map(state, config, &groups, luck, weather);
     }
     let mut started = Vec::new();
     for location in 0..state.n_locations {
         let here: Vec<usize> = state.active.iter().filter(|e| e.location == location).map(|e| e.spec).collect();
         for (key, members) in &groups {
-            let roll = rng.random();
+            let roll = luck.at(location).random();
             let busy = here.iter().any(|&s| {
                 let spec = &config.events[s];
                 let name_hit = members.iter().any(|&m| config.events[m].name == spec.name) || spec.name == *key;
@@ -292,7 +297,7 @@ pub fn start_location_events(
             for &s in members {
                 threshold += chance_now(&config.events[s], state.last_started.within_a_year(s, location, state.month));
                 if roll < threshold {
-                    started.push(start(state, config, s, location, rng));
+                    started.push(start(state, config, s, location, luck.at(location)));
                     break;
                 }
             }
@@ -309,11 +314,11 @@ fn start_on_map(
     state: &mut EventState,
     config: &Config,
     groups: &[(String, Vec<usize>)],
-    rng: &mut Rng,
+    luck: &mut PlaceLuck,
     weather: Weather,
 ) -> Vec<usize> {
     let n = state.n_locations;
-    let rolls: Vec<Vec<f64>> = (0..n).map(|_| (0..groups.len()).map(|_| rng.random()).collect()).collect();
+    let rolls: Vec<Vec<f64>> = (0..n).map(|v| (0..groups.len()).map(|_| luck.at(v).random()).collect()).collect();
     let mut started = Vec::new();
     for (column, (key, members)) in groups.iter().enumerate() {
         let mut free = vec![true; n];
@@ -348,7 +353,7 @@ fn start_on_map(
                     }
                     for loc in 0..n {
                         if free[loc] && at[loc] >= low[loc] && at[loc] < threshold[loc] {
-                            started.push(start(state, config, s, loc, rng));
+                            started.push(start(state, config, s, loc, luck.at(loc)));
                             free[loc] = false;
                         }
                     }
@@ -368,7 +373,7 @@ pub fn start_scheduled_events(
     config: &Config,
     geo: &Geography,
     month_number: i64,
-    rng: &mut Rng,
+    luck: &mut PlaceLuck,
 ) -> Vec<usize> {
     let mut started = Vec::new();
     for item in &config.scheduled_events {
@@ -388,7 +393,7 @@ pub fn start_scheduled_events(
             if state.active.iter().any(|e| config.events[e.spec].name == *name && e.location == location) {
                 continue;
             }
-            started.push(start(state, config, s, location, rng));
+            started.push(start(state, config, s, location, luck.at(location)));
         }
     }
     started

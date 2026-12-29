@@ -160,7 +160,20 @@
       values.push(arm);
     }
     if (at !== raw.length) throw new Error("The run's data is not what this page expects.");
+    for (let a = 0; a < ARMS; a++) {
+      founded.push(DATA.places.people.map((people, p) => {
+        for (let t = 1; t <= STEPS; t++) if (people > 0 || peopleIn(a, t, p) > 0) return t;
+        return Infinity;
+      }));
+    }
   }
+
+  // A place with nobody at the start is empty land where a village may be
+  // founded: from the step when it is (never: Infinity), it is on the map.
+  const founded = [];
+  const isNew = (p) => !(DATA.places.people[p] > 0);
+  const there = (a, t, p) => t >= founded[a][p];
+  const onMap = (t, p) => (state.view === "gap" ? there(0, t, p) || there(1, t, p) : there(armOf(state.view), t, p));
 
   const raw = (a, s, t, p) => values[a][s][(t - 1) * P + p];
   const peopleIn = (a, t, p) => raw(a, SI.population, t, p);
@@ -173,12 +186,14 @@
 
   // The value of measure s at place p in step t, as the map shows it.
   function shown(s, a, t, p) {
+    if (!there(a, t, p)) return NaN;
     const series = SERIES[s];
     const v = raw(a, s, t, p);
     const people = peopleIn(a, t, p);
     switch (series.show) {
       case "change": {
-        const start = DATA.places.people[p];
+        // (a new village: since the step it was founded)
+        const start = DATA.places.people[p] || peopleIn(a, founded[a][p], p);
         return start > 0 ? v / start - 1 : NaN;
       }
       case "rate": return people > 0 ? (1000 * v * 12) / monthsIn(t) / people : NaN;
@@ -393,6 +408,7 @@
     frame: $("map-frame"),
     width: 0, height: 0, dpr: 1,
     index: null,    // the place each pixel of the map belongs to (-1: none)
+    drawn: "",      // the new villages the index, edges and roads are drawn with
     edge: null,     // pixels on a boundary between places
     image: null,
     offscreen: document.createElement("canvas"),
@@ -403,7 +419,7 @@
   const X = DATA.places.x, Y = DATA.places.y;
   const minX = Math.min(...X), maxX = Math.max(...X), minY = Math.min(...Y), maxY = Math.max(...Y);
   const spanKm = Math.max(maxX - minX, maxY - minY, 1);
-  const spacingKm = Math.sqrt(((maxX - minX + 1) * (maxY - minY + 1)) / Math.max(P, 1));
+  const spacingKm = Math.sqrt(((maxX - minX + 1) * (maxY - minY + 1)) / Math.max(DATA.places.people.filter((n) => n > 0).length, 1));
 
   function layoutMap() {
     const frameWidth = $("map-body").clientWidth;
@@ -429,6 +445,15 @@
       map.py[p] = height - (Y[p] - minY + pad) * k;
     }
     map.spacing = spacingKm * k;
+    map.drawn = null;
+    drawPlaces();
+  }
+  // Which pixels are whose, and the roads and paths, with the new villages
+  // there are in the step shown.
+  function drawPlaces() {
+    const now = DATA.places.people.flatMap((_, p) => (isNew(p) && onMap(state.step, p) ? [p] : [])).join();
+    if (now === map.drawn) return;
+    map.drawn = now;
     buildIndex();
     drawLines();
   }
@@ -440,6 +465,7 @@
     const cols = Math.ceil(W / cell) + 1, rows = Math.ceil(H / cell) + 1;
     const buckets = Array.from({ length: cols * rows }, () => []);
     for (let p = 0; p < P; p++) {
+      if (!onMap(state.step, p)) continue;
       const c = Math.min(cols - 1, Math.max(0, Math.floor(map.px[p] / cell)));
       const r = Math.min(rows - 1, Math.max(0, Math.floor(map.py[p] / cell)));
       buckets[r * cols + c].push(p);
@@ -494,7 +520,7 @@
     g.strokeStyle = tokens.road;
     g.lineWidth = DATA.roads.length > 2000 ? 0.5 : 0.8;
     g.beginPath();
-    for (const [a, b] of DATA.roads) { g.moveTo(map.px[a], map.py[a]); g.lineTo(map.px[b], map.py[b]); }
+    for (const [a, b] of DATA.roads) if (onMap(state.step, a) && onMap(state.step, b)) { g.moveTo(map.px[a], map.py[a]); g.lineTo(map.px[b], map.py[b]); }
     g.stroke();
     g.strokeStyle = tokens.river;
     g.lineWidth = 2.4;
@@ -518,6 +544,7 @@
 
   function drawMap() {
     if (!values || !map.index) return;
+    drawPlaces();
     const colours = placeColours();
     const data = map.image.data;
     const index = map.index, edge = map.edge;
@@ -540,6 +567,7 @@
     if (state.roads) g.drawImage(map.lines, 0, 0);
     g.setTransform(map.dpr, 0, 0, map.dpr, 0, 0);
     if (state.villages) drawVillages(g);
+    drawNewVillages(g);
     if (state.resources) drawResources(g);
     drawTowns(g);
     drawRings(g);
@@ -558,6 +586,17 @@
       g.beginPath(); g.arc(map.px[p], map.py[p], r, 0, 2 * Math.PI); g.fill();
     }
     g.globalAlpha = 1;
+  }
+
+  // A ring where a village stands that was not there at the start.
+  function drawNewVillages(g) {
+    const r = Math.max(2.2, Math.min(4, map.spacing * 0.2));
+    for (let p = 0; p < P; p++) {
+      if (!isNew(p) || !onMap(state.step, p)) continue;
+      g.beginPath(); g.arc(map.px[p], map.py[p], r, 0, 2 * Math.PI);
+      g.strokeStyle = tokens.halo; g.lineWidth = 3.5; g.stroke();
+      g.strokeStyle = tokens.marker; g.lineWidth = 1.5; g.stroke();
+    }
   }
 
   const RESOURCE_ORDER = ["iron", "lead", "salt", "clay"];
@@ -815,6 +854,9 @@
     if (DATA.places.border.some(Boolean)) {
       items.push(item(icon((s) => s.append(svg("path", { d: "M7 1.5L12.5 7L7 12.5L1.5 7Z", fill: "var(--marker)" }))), "Trades beyond the region"));
     }
+    if (founded.some((arm) => arm.some((t, p) => isNew(p) && t <= M))) {
+      items.push(item(icon((s) => s.append(svg("circle", { cx: 7, cy: 7, r: 4, fill: "none", stroke: "var(--marker)", "stroke-width": 1.6 }))), "New village"));
+    }
     items.push(item(icon((s) => s.append(svg("path", { d: "M1 10L13 4", stroke: "var(--river)", "stroke-width": 2.4, "stroke-linecap": "round" }))), "River"));
     if (state.resources) {
       const shapes = {
@@ -1007,6 +1049,15 @@
     { key: "arrived", label: "Arriving", fmt: fmtInt },
   ].filter((c) => c.key in SI);
   let placeCharts = [];
+  // How many live in a place, against the start.
+  function placeStats(p) {
+    const a = armOf(state.view), start = DATA.places.people[p], now = peopleIn(a, state.step, p);
+    if (start > 0) return `${fmtInt(start)} people at the start, ${fmtInt(now)} now (${fmtSigned(fmtPct(Math.abs(now / start - 1)), now / start - 1)})`;
+    const since = founded[a][p];
+    if (since > STEPS) return "Empty land: nobody settled here in this run";
+    if (since > state.step) return `Empty land, until a village is founded in ${dateText(since, true)}`;
+    return `A new village, founded in ${dateText(since, true)}: ${fmtInt(now)} people now`;
+  }
   function drawPlace() {
     const panel = $("place-panel");
     const p = state.selected;
@@ -1023,16 +1074,15 @@
     }
     if (DATA.places.border[p]) facts.push(el("li", { text: "Trades beyond the region" }));
     if (DATA.by_town && DATA.places.villages[p]) facts.push(el("li", { text: `With its ${DATA.places.villages[p]} villages` }));
-    const start = DATA.places.people[p];
-    const now = peopleIn(armOf(state.view), state.step, p);
-    const stats = el("p", { class: "place-stats", text: `${fmtInt(start)} people at the start, ${fmtInt(now)} now (${fmtSigned(fmtPct(Math.abs(now / start - 1)), now / start - 1)})` });
+    const stats = el("p", { class: "place-stats", text: placeStats(p) });
     const grid = el("div", { class: "place-charts" });
     placeCharts = PLACE_CHARTS.map((c) => {
       const s = SI[c.key];
       const lines = [];
       for (let a = 0; a < ARMS; a++) {
         const arr = new Float64Array(M);
-        for (let t = 1; t <= M; t++) arr[t - 1] = raw(a, s, t, p);
+        // (no prices or meals where nobody lives yet)
+        for (let t = 1; t <= M; t++) arr[t - 1] = there(a, t, p) ? raw(a, s, t, p) : NaN;
         lines.push(arr);
       }
       const chart = makeChart({ title: c.label, unit: c.key === "deaths" || c.key === "left" || c.key === "arrived" ? `people a ${EVERY}` : SERIES[s].unit, lines, fmt: c.fmt, guides: c.lines, compact: true });
@@ -1247,6 +1297,9 @@
       { key: "people_around", label: "People around the region", unit: "whom it can draw on", fmt: fmtInt },
       { key: "food_stock", label: "Grain in store", unit: "rations", fmt: fmtInt },
       { key: "underfed", label: "Underfed", unit: "people below 90% of their need", fmt: fmtInt },
+      { key: "new_villages", label: "New villages", unit: "founded on empty land since the start, and lived in", fmt: fmtInt },
+      { key: "new_village_people", label: "People in the new villages", fmt: fmtInt },
+      { label: "Land cleared", unit: "plots brought under the plough by new villages", make: (r) => r.farmland.map((v) => v - r.farmland[0]), fmt: fmtInt },
     ] },
     { group: "Prices", note: "Coins a unit. Grain is weighed by what each place needs; the other goods are a plain mean over places.", items: [
       { key: "food_price", label: "Grain", unit: "a ration", fmt: fmtLevel },
@@ -1431,8 +1484,7 @@
     if (state.selected >= 0) {
       const stats = document.querySelector(".place-stats");
       if (stats) {
-        const p = state.selected, start = DATA.places.people[p], now = peopleIn(armOf(state.view), state.step, p);
-        stats.textContent = `${fmtInt(start)} people at the start, ${fmtInt(now)} now (${fmtSigned(fmtPct(Math.abs(now / start - 1)), now / start - 1)})`;
+        stats.textContent = placeStats(state.selected);
       }
     }
   }
@@ -1465,6 +1517,7 @@
     drawStrip();
     state.step = Math.min(state.step, M);
     drawLegend();
+    drawSymbols();
     drawPlace();
     goTo(state.step);
   }
@@ -1616,6 +1669,7 @@
     try {
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       await unpack();
+      drawSymbols(); // (with the new villages there are)
     } catch (error) {
       $("loading").textContent = error.message;
       throw error;

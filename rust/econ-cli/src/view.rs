@@ -24,6 +24,7 @@ use econ_core::households;
 use econ_core::metrics::{self, Cell, MonthRecord};
 use econ_core::quarters::{self, Every, Over};
 use econ_core::rules;
+use econ_core::settling;
 use econ_core::starts;
 use econ_core::Simulation;
 use serde_json::{json, Value};
@@ -251,7 +252,7 @@ fn monthly_measures(config: &Config) -> Vec<Measure> {
             "People",
             "People",
             "against the start",
-            "People living here, against how many lived here at the start.",
+            "People living here, against how many lived here at the start (in a new village, when it was founded).",
             WHOLE,
             Weight::Sum,
             Over::End,
@@ -630,8 +631,9 @@ pub struct Watched {
     /// People and families per place, month by month, to weigh by.
     pub people: Vec<Vec<f64>>,
     pub families: Vec<Vec<f64>>,
-    /// What each place's woods held at the start.
-    pub woods: Vec<f64>,
+    /// What each place's woods held at the start, month by month (nothing
+    /// while nobody has settled there).
+    pub woods: Vec<Vec<f64>>,
 }
 
 impl Watched {
@@ -652,29 +654,42 @@ impl Watched {
                 .collect(),
             people: quarters::by_place(&self.people, &steps, Over::End),
             families: quarters::by_place(&self.families, &steps, Over::End),
-            woods: self.woods.clone(),
+            woods: quarters::by_place(&self.woods, &steps, Over::End),
         })
+    }
+
+    /// The arm with `n` places: those its run could not come to have (it let
+    /// nobody found villages, and the run beside it did) with nothing in them.
+    fn with_places(mut self, n: usize) -> Watched {
+        let months = self.values.iter_mut().flatten();
+        for places in months.chain(&mut self.people).chain(&mut self.families).chain(&mut self.woods) {
+            places.resize(n, 0.0);
+        }
+        self
     }
 }
 
 /// Run `config` month by month as `econ-sim` does, and read each place's
-/// measures after every month.
+/// measures after every month (the places as `settling::with_sites` lists
+/// them).
 pub fn watch(config: Config) -> Result<Watched, String> {
     let mut sim = Simulation::new(config)?;
     let measures = measures(&sim.config, Every::Month);
     let months = sim.config.months.max(0) as usize;
     let mut values: Vec<Vec<Vec<f64>>> = vec![Vec::with_capacity(months); measures.len()];
     let (mut people, mut families) = (Vec::with_capacity(months), Vec::with_capacity(months));
+    let mut woods = Vec::with_capacity(months);
     for _ in 0..months {
         sim.step();
         let month = read_places(&sim, &measures);
         for (k, v) in month.values.into_iter().enumerate() {
             if let Some(v) = v {
-                values[k].push(v);
+                values[k].push(sim.laid_out(&v));
             }
         }
-        people.push(month.people);
-        families.push(month.families);
+        people.push(sim.laid_out(&month.people));
+        families.push(sim.laid_out(&month.families));
+        woods.push(sim.laid_out(&sim.world.woods_normal));
     }
     // The measures the simulation keeps itself, and those made from them.
     let series = sim.place_series();
@@ -712,7 +727,7 @@ pub fn watch(config: Config) -> Result<Watched, String> {
             }
             "lenders_land_share" => {
                 let held = kept("lenders_land");
-                let land = &sim.world.land;
+                let land = sim.laid_out(&sim.world.land);
                 (0..months).map(|t| (0..held[t].len()).map(|v| per(held[t][v], land[v])).collect()).collect()
             }
             "lenders_debt" => {
@@ -729,7 +744,6 @@ pub fn watch(config: Config) -> Result<Watched, String> {
         };
         values[k] = made;
     }
-    let woods = sim.world.woods_normal.clone();
     Ok(Watched { records: sim.records, chronicle: sim.chronicle, values, people, families, woods })
 }
 
@@ -901,7 +915,7 @@ fn shown_values(arm: &Watched, measures: &[Measure], shown: &Shown) -> Vec<Vec<V
                         Weight::Sum => shown.gather(values, None),
                         Weight::People => shown.gather(values, Some(&arm.people[t])),
                         Weight::Families => shown.gather(values, Some(&arm.families[t])),
-                        Weight::Woods => shown.gather(values, Some(&arm.woods)),
+                        Weight::Woods => shown.gather(values, Some(&arm.woods[t])),
                     }
                 })
                 .collect()
@@ -1118,7 +1132,8 @@ pub struct Page {
 }
 
 /// The page's data from finished arms (the first without the forced events,
-/// the second with them, if any).
+/// the second with them, if any). `config` has every place the arms may come
+/// to have (see `every_place`).
 pub fn page_data(
     config: &Config,
     forced: &[ScheduledEvent],
@@ -1140,7 +1155,7 @@ pub fn page_data(
     for (v, village) in config.villages.iter().enumerate() {
         let s = shown.of[v];
         people[s] += village.population;
-        villages[s] += (village.kind == "village") as usize;
+        villages[s] += (village.kind == "village" && village.population > 0) as usize;
         for r in &village.resources {
             if !resources[s].contains(r) {
                 resources[s].push(r.clone());
@@ -1233,6 +1248,18 @@ pub fn page_data(
             "tax": if config.state.enabled { json!(config.state.collection_month) } else { Value::Null },
         },
     }))
+}
+
+/// `config` with every place its run, or the run of `other` beside it, may
+/// come to have: the page shows a village founded in either.
+fn every_place(config: &Config, other: Option<&Config>) -> Result<Config, String> {
+    let mut places = settling::with_sites(config)?;
+    if let Some(other) = other {
+        let mut theirs = settling::with_sites(other)?;
+        places.villages.extend(theirs.villages.drain(places.villages.len().min(theirs.villages.len())..));
+        places.map.roads.extend(theirs.map.roads.drain(places.map.roads.len().min(theirs.map.roads.len())..));
+    }
+    Ok(places)
 }
 
 /// The page itself: the template with its style, script and data put in.
@@ -1344,10 +1371,11 @@ pub fn run(
     Simulation::new(check)?;
 
     let geo = geography::build(&config)?;
+    let places = every_place(&config, other.as_ref())?;
     let shown = if by_town || config.villages.len() > MOST_PLACES {
-        Shown::by_town(&geo.market)
+        Shown::by_town(&geography::build(&places)?.market)
     } else {
-        Shown::every_place(config.villages.len())
+        Shown::every_place(places.villages.len())
     };
     println!("{}", geography::describe(&config, &geo));
     println!(
@@ -1372,6 +1400,7 @@ pub fn run(
         let (without, with) = rayon::join(|| watch(config.clone()), || watch(with_events));
         vec![without?, with?]
     };
+    let arms: Vec<Watched> = arms.into_iter().map(|arm| arm.with_places(places.villages.len())).collect();
 
     let people: i64 = config.villages.iter().map(|v| v.population).sum();
     let start_about = match &args.start {
@@ -1398,7 +1427,7 @@ pub fn run(
             || compared.as_ref().map_or_else(|| default_title(args, &forced), Compared::title),
             str::to_string,
         ),
-        data: page_data(&config, &forced, &arms, &shown, about, compared.as_ref(), every)?,
+        data: page_data(&places, &forced, &arms, &shown, about, compared.as_ref(), every)?,
     };
     let html = page_html(&page);
     let path = match page_path {
@@ -1503,7 +1532,9 @@ mod tests {
         let arm = watch(small_region(15)).unwrap();
         let config = econ_core::crafts::with_crafts(&small_region(15));
         let measures = measures(&config, Every::Month);
-        let n = config.villages.len();
+        let old = config.villages.len();
+        let n = settling::with_sites(&config).unwrap().villages.len();
+        assert!(n > old, "there is room for new villages");
         assert_eq!(arm.values.len(), measures.len());
         for (m, months) in measures.iter().zip(&arm.values) {
             assert_eq!(months.len(), 15, "{}", m.key);
@@ -1537,7 +1568,7 @@ mod tests {
             assert!((landless - record.landless as f64).abs() < 1.0, "{landless} {}", record.landless);
             // (the region's prices are a plain mean over places)
             let tools = measures.iter().position(|m| m.key == "price_tools").unwrap();
-            let plain = arm.values[tools][t].iter().sum::<f64>() / n as f64;
+            let plain = arm.values[tools][t].iter().sum::<f64>() / (old as f64 + record.new_villages as f64);
             let recorded = record.prices.iter().find(|(p, _)| p == "tools").unwrap().1;
             assert!((plain - recorded).abs() < 1e-9, "{plain} {recorded}");
         }
@@ -1563,8 +1594,9 @@ mod tests {
             let price: f64 = months.map(|t| of(&arm, "food_price", t)).sum::<f64>() / 3.0;
             assert!((of(&quarterly, "food_price", q) - price).abs() < 1e-9);
         }
-        let shown = Shown::every_place(config.villages.len());
-        let data = page_data(&config, &forced, &[arm], &shown, json!({}), None, Every::Quarter).unwrap();
+        let places = every_place(&config, None).unwrap();
+        let shown = Shown::every_place(places.villages.len());
+        let data = page_data(&places, &forced, &[arm], &shown, json!({}), None, Every::Quarter).unwrap();
         assert_eq!((data["steps"].as_i64(), data["months"].as_i64()), (Some(5), Some(15)));
         assert_eq!(data["events"][0]["step"], 3, "month 8 is in the third quarter");
         for entry in data["chronicle"][0]["entries"].as_array().unwrap() {
@@ -1605,10 +1637,11 @@ mod tests {
         let mut with = config.clone();
         with.scheduled_events.extend_from_slice(&forced);
         let arms = vec![watch(config.clone()).unwrap(), watch(with).unwrap()];
-        let shown = Shown::every_place(config.villages.len());
+        let places = every_place(&config, None).unwrap();
+        let shown = Shown::every_place(places.villages.len());
         let data =
-            page_data(&config, &forced, &arms, &shown, json!({"note": "</script><b>"}), None, Every::Month).unwrap();
-        assert_eq!(data["places"]["name"].as_array().unwrap().len(), config.villages.len());
+            page_data(&places, &forced, &arms, &shown, json!({"note": "</script><b>"}), None, Every::Month).unwrap();
+        assert_eq!(data["places"]["name"].as_array().unwrap().len(), places.villages.len());
         assert_eq!(data["records"][1]["population"].as_array().unwrap().len(), 6);
         assert_eq!(data["arms"][1]["label"], "With the drought");
         let html = page_html(&Page { title: "A <drought>".into(), data });

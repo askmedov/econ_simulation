@@ -10,6 +10,7 @@ use econ_core::quarters::{self, Every};
 use econ_core::scenarios::{
     about_number, compare, effect, run_batch, write_places_csv, write_summary_csv, Comparison, Run,
 };
+use econ_core::settling;
 use econ_core::Simulation;
 
 use crate::options::RunArgs;
@@ -88,6 +89,8 @@ pub fn run(args: &RunArgs) -> Result<(), String> {
     std::fs::write(out.join("log.txt"), text).map_err(io)?;
     std::fs::write(out.join("log.json"), json).map_err(io)?;
     if config.map.enabled {
+        // (with the villages founded since the start)
+        let config = settling::with_sites(&config)?;
         let geo = geography::build(&config)?;
         let names: Vec<String> = config.villages.iter().map(|v| v.name.clone()).collect();
         let about = vec![

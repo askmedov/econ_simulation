@@ -184,6 +184,9 @@ fn in_a_growing_region_coal_spares_the_woods_and_pay_buys_more() {
     let start = starts::find("era-1750").unwrap();
     let mut with = starts::apply(&region("region20"), &start).unwrap();
     with.months = 40 * 12;
+    // (a village more or less can decide whether so small a region comes
+    // through a dearth with its coins, which moves pay more than coal does)
+    with.settling.enabled = false;
     let mut without = with.clone();
     without.coal.enabled = false;
     let (with, without) = rayon::join(|| ran(with), || ran(without));

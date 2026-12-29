@@ -218,6 +218,11 @@ pub struct MonthRecord {
     pub appeal: f64,
     /// Villages with nobody left.
     pub empty_villages: i64,
+    /// Villages founded since the start that people live in, how many they
+    /// are, and the region's farmland, in plots (see `settling`).
+    pub new_villages: i64,
+    pub new_village_people: f64,
+    pub farmland: f64,
     /// Rations leavers took with them.
     pub food_emigrated: f64,
     /// At the end of the month.
@@ -555,6 +560,9 @@ impl MonthRecord {
         f("moved_within", Cell::Int(self.moved_within));
         f("appeal", Cell::Float(self.appeal));
         f("empty_villages", Cell::Int(self.empty_villages));
+        f("new_villages", Cell::Int(self.new_villages));
+        f("new_village_people", Cell::Float(self.new_village_people));
+        f("farmland", Cell::Float(self.farmland));
         f("food_emigrated", Cell::Float(self.food_emigrated));
         f("food_stock", Cell::Float(self.food_stock));
         f("food_margin", Cell::Float(self.food_margin));

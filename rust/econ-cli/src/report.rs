@@ -5,6 +5,7 @@ use econ_core::geography::{self, thousands};
 use econ_core::metrics::MonthRecord;
 use econ_core::quarters::{self, Every};
 use econ_core::scenarios::{effect_by, series, spread_by_month, Comparison, Effect, Run, Spread};
+use econ_core::settling;
 
 const MONTH_ABBR: [&str; 13] = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH_NAME: [&str; 13] = [
@@ -364,11 +365,14 @@ pub fn print_effect(result: &Effect, forced: &[ScheduledEvent], runs: usize, mon
 /// The effect where the forced events struck and elsewhere, in villages and
 /// towns, and in villages by terrain and by distance from market.
 pub fn print_places(comparison: &Comparison, config: &Config, forced: &[ScheduledEvent]) {
+    // (with the villages founded since the start, but told apart by the old ones)
+    let old = config.villages.len();
+    let config = &settling::with_sites(config).expect("a valid map");
     let geo = geography::build(config).expect("a valid map");
     let n = config.villages.len();
     let village: Vec<bool> = geo.town.iter().map(|t| !t).collect();
     let cost: Vec<f64> = geo.transport.iter().map(|&t| if t.is_finite() { t } else { 9.0 }).collect();
-    let village_costs: Vec<f64> = (0..n).filter(|&i| village[i]).map(|i| cost[i]).collect();
+    let village_costs: Vec<f64> = (0..old).filter(|&i| village[i]).map(|i| cost[i]).collect();
     let cuts = if village_costs.is_empty() {
         [0.0, 0.0]
     } else {

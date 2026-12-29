@@ -23,8 +23,9 @@ use crate::market;
 use crate::metrics::{self, MonthRecord};
 use crate::migration;
 use crate::planning;
-use crate::rng::RandomStreams;
+use crate::rng::{PlaceLuck, RandomStreams, Rng};
 use crate::rules;
+use crate::settling::{self, Founding};
 use crate::technology;
 use crate::town;
 use crate::towns::{self, Carts};
@@ -148,19 +149,71 @@ impl Simulation {
         &self.records
     }
 
-    /// Each per-place measure as (months x places), by name.
+    /// Each per-place measure as (months x places), by name; the places as
+    /// `settling::with_sites` lists them.
     pub fn place_series(&self) -> Vec<(&'static str, Vec<Vec<f64>>)> {
-        PLACE_SERIES.iter().zip(&self.places).map(|(&name, v)| (name, v.clone())).collect()
+        let laid_out = |months: &Vec<Vec<f64>>| months.iter().map(|month| self.laid_out(month)).collect();
+        PLACE_SERIES.iter().zip(&self.places).map(|(&name, months)| (name, laid_out(months))).collect()
+    }
+
+    /// Per-place `values` of this run in the order of `settling::with_sites`,
+    /// with nothing where nobody has settled.
+    pub fn laid_out(&self, values: &[f64]) -> Vec<f64> {
+        self.world.settling.as_ref().map_or_else(|| values.to_vec(), |s| s.laid_out(values))
+    }
+
+    /// Once a year, before the winter corn is sown, families may set out for
+    /// empty land (see `settling`): their villages are places of the region
+    /// from this month on.
+    fn found_villages(&mut self) -> Founding {
+        if self.world.settling.is_none() || self.world.month_of_year() != farms::sowing_month(&self.config) {
+            return Founding::default();
+        }
+        let parties = settling::parties(&self.world, &self.config, &self.streams);
+        if parties.is_empty() {
+            return Founding::default();
+        }
+        let before = self.world.n_locations();
+        let founding = settling::found(&mut self.world, Arc::make_mut(&mut self.config), &parties)
+            .expect("a site on a map that was sound without it");
+        for _ in before..self.world.n_locations() {
+            self.chronicle.add_place();
+            self.short_since.push(None);
+        }
+        for f in &founding.villages {
+            let message = format!(
+                "{} by {} families ({} people), most of them from {}",
+                if f.again { "Settled again" } else { "Founded on empty land" },
+                f.families,
+                f.people,
+                self.world.names[f.from]
+            );
+            self.note(Some(f.place), &message);
+        }
+        founding
+    }
+
+    /// Luck of its own for rule `name` in each village founded since the
+    /// start, this month (see `rng::PlaceLuck`).
+    fn new_places_luck(&self, name: &str) -> Vec<Rng> {
+        let name = format!("{name} in a new village");
+        let sites = self.world.settling.iter().flat_map(|s| &s.settled);
+        sites.map(|&site| self.streams.apart(&name, site, self.world.month)).collect()
     }
 
     pub fn step(&mut self) -> MonthRecord {
+        let alive_at_start = !self.extinct();
+        let founding = self.found_villages();
+        // (what is drawn for every place, a new village draws for itself)
+        let old_places = self.world.settling.as_ref().map_or(usize::MAX, |s| s.first);
+        let [forced_in_new, events_in_new, ideas_in_new] =
+            ["scheduled_events", "events", "technology"].map(|rule| self.new_places_luck(rule));
         let config = Arc::clone(&self.config);
         let config = &*config;
         let n = self.world.n_locations();
         let has_towns = self.world.geo.has_towns();
         let is_town = self.world.geo.town.clone(); // market towns as places, on a map
         let on_map = self.world.geo.on_map;
-        let alive_at_start = !self.extinct();
         let coins_before = self.world.village_money();
         let month_of_year = self.world.month_of_year();
         // the stronghold where the state pays a garrison, if it does
@@ -181,13 +234,8 @@ impl Simulation {
                 month_of_year,
                 n_locations: n,
             };
-            events::start_scheduled_events(
-                &mut state,
-                config,
-                &w.geo,
-                month_number,
-                self.streams.get("scheduled_events"),
-            )
+            let mut luck = PlaceLuck::new(self.streams.get("scheduled_events"), old_places, forced_in_new);
+            events::start_scheduled_events(&mut state, config, &w.geo, month_number, &mut luck)
         };
         self.note_events(&scheduled, " (scheduled)");
         // (for the chronicle: each event that started, where, and whether forced)
@@ -212,7 +260,8 @@ impl Simulation {
                 let (events_rng, weather_rng) = self.streams.pair("events", "weather");
                 let weather =
                     on_map.then_some(Weather { geo: &w.geo, scale_km: config.map.weather_km, rng: weather_rng });
-                events::start_location_events(&mut state, config, events_rng, weather)
+                let mut luck = PlaceLuck::new(events_rng, old_places, events_in_new);
+                events::start_location_events(&mut state, config, &mut luck, weather)
             };
             self.note_events(&started, "");
             started_now.extend(begun(self, &started, false));
@@ -1425,6 +1474,18 @@ impl Simulation {
                 cover[v].max(land_cover)
             })
             .collect();
+        if let Some(settling) = &mut world.settling {
+            // What people compare who think of empty land (see `settling`):
+            // a farm hand's pay here with a holding there.
+            settling.on_hire = rules::wage_cover(&world.pay.column(farm), &food_price, &need, &all_workers);
+            let to_farm = world.geo.usual_land(&world.land);
+            for v in 0..n {
+                let feeds = div_or(normal_gross[v] - seed_needed[v] / 12.0, need[v], 0.0);
+                let farm_it = div_or(workers.get(v, farm), all_workers[v], 0.0);
+                let crowded = div_or(people_here[v], to_farm[v] * config.environment.people_per_plot, 0.0);
+                settling.on_fresh_land[v] = settling::on_fresh_land(feeds, farm_it, crowded, world.soil[v], config);
+            }
+        }
         let willing = rules::marriage_factor(&prospects, config);
         // (families who read have fewer children: see `technology`)
         let fertility = if config.technology.enabled {
@@ -1546,8 +1607,11 @@ impl Simulation {
             config,
             Some(&mods.mortality_mult),
         );
+        // (a new village's waste is as good as land to those who would clear it)
+        let to_farm = world.settling.as_ref().map_or_else(|| world.land.clone(), |s| s.with_waste(&world.land));
+        let usual_to_farm = world.geo.usual_land(&to_farm);
         // (a town is not judged by its farmland)
-        let mut land_seen = world.geo.usual_land(&world.land);
+        let mut land_seen = usual_to_farm.clone();
         // (nor by its lord: its rents, tolls and dues count as an ordinary take)
         let mut take_seen: Vec<f64> = (0..n).map(|v| to_lord[v] + to_lenders[v]).collect();
         if has_towns {
@@ -1572,13 +1636,20 @@ impl Simulation {
             &world.geo,
         );
         world.town.purse += moves.coins;
+        // (with those who set out this month to found a village)
+        for v in 0..founding.left.len() {
+            moves.left[v] += founding.left[v];
+            moves.arrived[v] += founding.arrived[v];
+        }
+        moves.within += founding.arrived.iter().sum::<f64>() as u64;
+        moves.families += founding.villages.iter().map(|f| f.families as u64).sum::<u64>();
         if config.refugees.enabled {
             let fade = 1.0 / config.refugees.memory_months.max(1.0);
             for v in 0..n {
                 world.refugees[v] = world.refugees[v] * (1.0 - fade) + moves.refugees[v];
             }
         }
-        let room: Vec<f64> = usual_land.iter().map(|l| l * config.environment.people_per_plot).collect(); // people the land feeds at a usual density
+        let room: Vec<f64> = usual_to_farm.iter().map(|l| l * config.environment.people_per_plot).collect(); // people the land feeds at a usual density
         let arrived = migration::arrive(
             &mut world.population,
             &world.households,
@@ -1630,6 +1701,7 @@ impl Simulation {
         for v in 0..n {
             levied[v] += to_reserve[v];
         }
+        settling::clear(world, &workers.column(farm), config);
         world.population.remove_empty(); // rows emptied by deaths and departures, once a month
         if month_of_year == 12 {
             // Births and weddings put people out of family order: once a year, back in it.
@@ -1711,7 +1783,8 @@ impl Simulation {
                 care: &care_now,
                 burden: &burden,
             };
-            technology::advance(&mut world.knowledge, &month, &world.geo, config, self.streams.get("technology"))
+            let mut luck = PlaceLuck::new(self.streams.get("technology"), old_places, ideas_in_new);
+            technology::advance(&mut world.knowledge, &month, &world.geo, config, &mut luck)
         } else {
             Vec::new()
         };
@@ -1872,6 +1945,12 @@ impl Simulation {
             moved_within: moves.within as i64,
             appeal: (0..n).map(|v| place[v] * people[v]).sum::<f64>() / sum(&people).max(1e-9),
             empty_villages: final_people.iter().filter(|&&p| p == 0.0).count() as i64,
+            new_villages: world
+                .settling
+                .as_ref()
+                .map_or(0, |s| final_people[s.first..].iter().filter(|&&p| p > 0.0).count() as i64),
+            new_village_people: settling::people_in_new(world, &final_people),
+            farmland: sum(&world.land),
             food_emigrated: moves.grain,
             food_stock: sum(&world.granary()),
             food_margin: if need_total > 0.0 {
@@ -2033,6 +2112,7 @@ impl Simulation {
             started: &started_now,
             councils: &councils,
             inventions: &found,
+            founded: &founding.villages,
         };
         self.chronicle.month(&month, config, &self.world.geo);
         self.records.push(record.clone());

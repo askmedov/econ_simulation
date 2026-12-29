@@ -493,6 +493,25 @@ pub struct PlanningConfig {
     pub slip: f64,
 }
 
+/// New villages on empty land (see `settling.rs`; Python's
+/// `SettlingConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettlingConfig {
+    pub enabled: bool,
+    pub gap_km: f64,
+    pub most: f64,
+    pub size: f64,
+    pub opening: f64,
+    pub reach_km: f64,
+    pub party: i64,
+    pub little: f64,
+    pub stake_months: f64,
+    pub better: f64,
+    pub first_fields: f64,
+    pub clearing: f64,
+}
+
 /// The country around a region, and whom it can send (see `around.rs`;
 /// Python's `AroundConfig`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -637,6 +656,7 @@ pub struct Config {
     pub coal: CoalConfig,
     pub lives: LivesConfig,
     pub planning: PlanningConfig,
+    pub settling: SettlingConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

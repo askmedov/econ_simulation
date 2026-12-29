@@ -104,6 +104,7 @@ fn a_famine_names_its_places_worst_first_and_counts_the_rest() {
         started: &[],
         councils: &[],
         inventions: &[],
+        founded: &[],
     };
     let mut chronicle = Chronicle::new(n);
     chronicle.month(&month, &c, &geo);
@@ -144,6 +145,7 @@ fn deaths_within_what_chance_brings_are_no_surge() {
             started: &[],
             councils: &[],
             inventions: &[],
+            founded: &[],
         };
         chronicle.month(&month, &c, &geo);
     }

@@ -37,6 +37,12 @@ impl Lords {
             garrison_pay: None,
         }
     }
+
+    /// One place more, of which the lord holds nothing.
+    pub fn add_place(&mut self) {
+        let Lords { land, barn, purse, state_purse, garrison_pay: _ } = self;
+        [land, barn, purse, state_purse].into_iter().for_each(|x| x.push(0.0));
+    }
 }
 
 /// Plots the lord holds in each place at the start.

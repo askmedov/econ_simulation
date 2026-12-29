@@ -27,6 +27,15 @@ impl Councils {
     pub fn none(n: usize) -> Councils {
         Councils { formed: vec![false; n], months_ready: vec![0; n], treasury: vec![0.0; n], reserve: vec![0.0; n] }
     }
+
+    /// One place more, without a council.
+    pub fn add_place(&mut self) {
+        let Councils { formed, months_ready, treasury, reserve } = self;
+        formed.push(false);
+        months_ready.push(0);
+        treasury.push(0.0);
+        reserve.push(0.0);
+    }
 }
 
 /// Count months each place has been big enough; returns places whose council forms now.

@@ -54,6 +54,24 @@ impl Lives {
         })
     }
 
+    /// One place more, with nobody ill in it (see `live_as`).
+    pub fn add_place(&mut self) {
+        let Lives { living, works, burden } = self;
+        // (nobody's living is known before the first month)
+        [works, burden].into_iter().for_each(|x| x.push(0.0));
+        if !living.is_empty() {
+            living.push(0.0);
+        }
+    }
+
+    /// Place `v` lives as the people of place `from` do.
+    pub fn live_as(&mut self, from: usize, v: usize) {
+        let Lives { living, works, burden } = self;
+        for x in [living, works, burden].into_iter().filter(|x| !x.is_empty()) {
+            x[v] = x[from];
+        }
+    }
+
     /// The burden on a family this well off (see `well_off`) in place `v`.
     fn at(&self, v: usize, well_off: f64, literacy: &[f64], config: &Config) -> f64 {
         let cfg = &config.lives;

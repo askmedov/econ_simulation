@@ -105,6 +105,16 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
             broken.push("works against disease or its burden out of range".into());
         }
     }
+    // Empty land: the waste each place has to clear, and new villages known
+    // to every part of the world.
+    if let Some(s) = &world.settling {
+        if s.waste.iter().any(|w| !(w.is_finite() && *w >= -1e-9)) {
+            broken.push("waste out of range".into());
+        }
+        if s.waste.len() != n || world.names.len() != n || s.first + s.settled.len() != n {
+            broken.push("new villages miscounted".into());
+        }
+    }
     // People: whole, of a real age, in a household of their own place.
     if !pop.is_empty() {
         if pop.count.iter().any(|&c| c < 1) || pop.age_months.iter().any(|&a| a < 0) {

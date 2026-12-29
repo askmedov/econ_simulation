@@ -145,6 +145,39 @@ pub fn cumulative(weights: &[f64]) -> Vec<f64> {
         .collect()
 }
 
+/// A rule's luck, place by place. The places there were at the start draw
+/// from its stream one after another; each village founded since draws from
+/// a stream of its own (see `RandomStreams::apart`). So two runs of a pair
+/// that found different villages, or one of them none, still meet the same
+/// luck everywhere else.
+pub struct PlaceLuck<'a> {
+    stream: &'a mut Rng,
+    first: usize,
+    new: Vec<Rng>,
+}
+
+impl<'a> PlaceLuck<'a> {
+    /// The luck of `first` places from `stream`, and of those after them
+    /// from `new`, one each.
+    pub fn new(stream: &'a mut Rng, first: usize, new: Vec<Rng>) -> PlaceLuck<'a> {
+        PlaceLuck { stream, first, new }
+    }
+
+    /// The same stream for every place.
+    pub fn of_all(stream: &'a mut Rng) -> PlaceLuck<'a> {
+        PlaceLuck::new(stream, usize::MAX, Vec::new())
+    }
+
+    #[inline]
+    pub fn at(&mut self, place: usize) -> &mut Rng {
+        if place < self.first {
+            self.stream
+        } else {
+            &mut self.new[place - self.first]
+        }
+    }
+}
+
 /// The streams of one run, by name, made the first time each is asked for.
 #[derive(Clone, Debug)]
 pub struct RandomStreams {
@@ -160,6 +193,14 @@ impl RandomStreams {
     pub fn get(&mut self, name: &str) -> &mut Rng {
         let at = self.index(name);
         &mut self.streams[at].1
+    }
+
+    /// Luck of its own for `name`'s `which`th case in this month. It takes
+    /// nothing from any stream, and is the same in every run of the seed,
+    /// whatever else happened in it.
+    pub fn apart(&self, name: &str, which: usize, month: i64) -> Rng {
+        let seed = Rng::named(self.seed, name).0.gen::<u64>();
+        Rng::from_pair(seed, ((which as u64) << 32) | month as u64)
     }
 
     /// Two different streams at once.

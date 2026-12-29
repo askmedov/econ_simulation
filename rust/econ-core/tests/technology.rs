@@ -4,7 +4,7 @@ use econ_core::checks::broken_invariants;
 use econ_core::config::{configs_dir, default_config, Config};
 use econ_core::geography::{self, Geography};
 use econ_core::grid::Grid;
-use econ_core::rng::Rng;
+use econ_core::rng::{PlaceLuck, Rng};
 use econ_core::starts;
 use econ_core::technology::{self, Knowledge, Month};
 use econ_core::Simulation;
@@ -88,7 +88,7 @@ fn where_more_people_read_their_workers_find_better_ways_more_often() {
     for _ in 0..600 {
         // (place 1 reads; place 0 as in 1300)
         knowledge.literacy = vec![config.technology.village_literacy, 0.9];
-        for i in technology::advance(&mut knowledge, &plain.month(), &geo, &config, &mut rng) {
+        for i in technology::advance(&mut knowledge, &plain.month(), &geo, &config, &mut PlaceLuck::of_all(&mut rng)) {
             found[i.place] += 1;
         }
     }
@@ -147,7 +147,7 @@ fn literacy_moves_toward_the_share_taught_over_a_generation_and_openness_follows
     let mut rng = Rng::named(1, "test");
     let generation = config.technology.generation_months as usize;
     for _ in 0..generation {
-        technology::advance(&mut knowledge, &plain.month(), &geo, &config, &mut rng);
+        technology::advance(&mut knowledge, &plain.month(), &geo, &config, &mut PlaceLuck::of_all(&mut rng));
     }
     // (most of the way after a generation: 1 - 1/e of it)
     let start = config.technology.village_literacy;
@@ -206,7 +206,7 @@ fn the_world_s_better_ways_come_in_through_the_border_towns_and_to_a_lone_villag
     let mut knowledge = Knowledge::start(2, nb, &[false, false], &plain.child_health, &config);
     let mut rng = Rng::named(1, "test");
     for _ in 0..1200 {
-        technology::advance(&mut knowledge, &plain.month(), &geo, &config, &mut rng);
+        technology::advance(&mut knowledge, &plain.month(), &geo, &config, &mut PlaceLuck::of_all(&mut rng));
     }
     let world = (1.0 + config.technology.outside_growth).powf(100.0);
     assert!((knowledge.outside - world).abs() < 1e-9);
@@ -224,7 +224,13 @@ fn the_further_a_trade_has_come_the_less_a_better_way_adds() {
     knowledge.literacy = vec![1.0; 2];
     knowledge.openness = vec![1.0; 2];
     knowledge.technique.set(1, 0, 2.0);
-    let found = technology::advance(&mut knowledge, &plain.month(), &geo, &config, &mut Rng::named(1, "test"));
+    let found = technology::advance(
+        &mut knowledge,
+        &plain.month(),
+        &geo,
+        &config,
+        &mut PlaceLuck::of_all(&mut Rng::named(1, "test")),
+    );
     let gain = |v: usize| found.iter().find(|i| i.place == v && i.business == 0).unwrap().gain;
     // (each draw's luck differs: the bounds of half to one and a half steps)
     let step = config.technology.step;

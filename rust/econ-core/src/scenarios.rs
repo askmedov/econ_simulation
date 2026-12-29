@@ -222,6 +222,17 @@ pub fn place_series<'a>(runs: &'a [Run], name: &str) -> Vec<&'a Vec<Vec<f64>>> {
     runs.iter().map(|r| r.place(name)).collect()
 }
 
+/// Which places (as each run's `places` list them) anyone ever lived in, in
+/// any run: a site nobody settled (see `settling`) is no place to report on.
+pub fn ever_lived_in<'a>(runs: impl IntoIterator<Item = &'a Run>) -> Vec<bool> {
+    let mut lived: Vec<bool> = Vec::new();
+    for month in runs.into_iter().flat_map(|run| run.place("population")) {
+        lived.resize(month.len().max(lived.len()), false);
+        lived.iter_mut().zip(month).for_each(|(yes, &people)| *yes |= people > 0.0);
+    }
+    lived
+}
+
 /// What the forced events did to one group of places (by terrain, or by
 /// distance from market), across runs.
 #[derive(Clone, Debug)]
@@ -239,9 +250,10 @@ pub struct PlaceEffect {
 /// place's index into `labels`, or -1 for none); empty groups are left out.
 pub fn effect_by(c: &Comparison, groups: &[i64], labels: &[String]) -> Vec<PlaceEffect> {
     let start: Vec<f64> = c.baseline[0].config.villages.iter().map(|v| v.population as f64).collect();
+    let lived = ever_lived_in(c.baseline.iter().chain(&c.scenario));
     let mut out = Vec::new();
     for (g, label) in labels.iter().enumerate() {
-        let mine: Vec<usize> = (0..groups.len()).filter(|&i| groups[i] == g as i64).collect();
+        let mine: Vec<usize> = (0..groups.len()).filter(|&i| groups[i] == g as i64 && lived[i]).collect();
         if mine.is_empty() {
             continue;
         }
@@ -277,7 +289,8 @@ pub fn effect_by(c: &Comparison, groups: &[i64], labels: &[String]) -> Vec<Place
         out.push(PlaceEffect {
             label: label.clone(),
             villages: mine.len(),
-            people: mine.iter().map(|&i| start[i]).sum(),
+            // (a village founded later had nobody at the start)
+            people: mine.iter().filter_map(|&i| start.get(i)).sum(),
             extra_deaths: spread(&(0..runs).map(|r| sum(&d1[r]) - sum(&d0[r])).collect::<Vec<_>>()),
             population_change: spread(
                 &(0..runs).map(|r| p1[r].last().unwrap_or(&0.0) - p0[r].last().unwrap_or(&0.0)).collect::<Vec<_>>(),
@@ -332,12 +345,13 @@ pub fn write_summary_csv(path: &Path, baseline: &[Run], scenario: Option<&[Run]>
             columns.push((format!("{metric}{suffix}_high"), s.iter().map(|x| fmt_number(x.high)).collect()));
         }
     }
-    write_columns(path, &columns, first.len())
+    write_columns(path, &columns, &(0..first.len()).collect::<Vec<_>>())
 }
 
 /// One row per place: what it is (`about`: terrain, place on the map, cost
 /// of carriage...) and how it fared, averaged over runs (and with the forced
-/// events, if any).
+/// events, if any). A village founded in some of the runs has nobody in the
+/// others, and its worst months are of those it was founded in.
 pub fn write_places_csv(
     path: &Path,
     names: &[String],
@@ -356,6 +370,14 @@ pub fn write_places_csv(
         let average = |f: &dyn Fn(&Run, usize) -> f64| -> Vec<String> {
             (0..n).map(|i| fmt_number(mean(&runs.iter().map(|r| f(r, i)).collect::<Vec<_>>()))).collect()
         };
+        // a measure's furthest month since the place was first lived in
+        let furthest = |name: &'static str, start: f64, further: fn(f64, f64) -> f64| -> Vec<String> {
+            let of = |r: &Run, i: usize| {
+                let since = r.place("population").iter().position(|month| month[i] > 0.0)?;
+                Some(r.place(name)[since..].iter().map(|month| month[i]).fold(start, further))
+            };
+            (0..n).map(|i| fmt_number(mean(&runs.iter().filter_map(|r| of(r, i)).collect::<Vec<_>>()))).collect()
+        };
         let total = |name: &'static str| move |r: &Run, i: usize| r.place(name).iter().map(|m| m[i]).sum::<f64>();
         columns.push((
             format!("population_end{suffix}"),
@@ -363,26 +385,21 @@ pub fn write_places_csv(
         ));
         columns.push((format!("deaths{suffix}"), average(&total("deaths"))));
         columns.push((format!("left{suffix}"), average(&total("left"))));
-        columns.push((
-            format!("lowest_ration{suffix}"),
-            average(&|r, i| r.place("ration").iter().map(|m| m[i]).fold(f64::INFINITY, f64::min)),
-        ));
-        columns.push((
-            format!("highest_price{suffix}"),
-            average(&|r, i| r.place("food_price").iter().map(|m| m[i]).fold(f64::NEG_INFINITY, f64::max)),
-        ));
+        columns.push((format!("lowest_ration{suffix}"), furthest("ration", f64::INFINITY, f64::min)));
+        columns.push((format!("highest_price{suffix}"), furthest("food_price", f64::NEG_INFINITY, f64::max)));
     }
-    write_columns(path, &columns, n)
+    let lived = ever_lived_in(baseline.iter().chain(scenario.unwrap_or_default()));
+    write_columns(path, &columns, &(0..n).filter(|&i| lived.get(i) != Some(&false)).collect::<Vec<_>>())
 }
 
-fn write_columns(path: &Path, columns: &[(String, Vec<String>)], rows: usize) -> std::io::Result<()> {
+fn write_columns(path: &Path, columns: &[(String, Vec<String>)], rows: &[usize]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
     let header: Vec<String> = columns.iter().map(|(n, _)| crate::metrics::csv_text(n)).collect();
     write!(out, "{}\r\n", header.join(","))?; // (line ends as Python's csv module writes them)
-    for i in 0..rows {
+    for &i in rows {
         let row: Vec<String> = columns.iter().map(|(_, v)| crate::metrics::csv_text(&v[i])).collect();
         write!(out, "{}\r\n", row.join(","))?;
     }

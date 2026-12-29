@@ -71,6 +71,17 @@ impl Grid {
         &mut self.data[row * self.cols..(row + 1) * self.cols]
     }
 
+    /// Append a row, each of its cells `value`.
+    pub fn push_row(&mut self, value: f64) {
+        self.data.extend(std::iter::repeat_n(value, self.cols));
+        self.rows += 1;
+    }
+
+    /// Make row `to` as row `from`.
+    pub fn copy_row(&mut self, from: usize, to: usize) {
+        self.data.copy_within(from * self.cols..(from + 1) * self.cols, to * self.cols);
+    }
+
     pub fn column(&self, col: usize) -> Vec<f64> {
         (0..self.rows).map(|r| self.get(r, col)).collect()
     }
@@ -137,6 +148,12 @@ pub struct Grid3 {
 impl Grid3 {
     pub fn zeros(rows: usize, cols: usize, depth: usize) -> Grid3 {
         Grid3 { rows, cols, depth, data: vec![0.0; rows * cols * depth] }
+    }
+
+    /// Append a row of noughts.
+    pub fn push_row(&mut self) {
+        self.data.extend(std::iter::repeat_n(0.0, self.cols * self.depth));
+        self.rows += 1;
     }
 
     #[inline]

@@ -38,6 +38,7 @@ pub mod region;
 pub mod rng;
 pub mod rules;
 pub mod scenarios;
+pub mod settling;
 pub mod simulation;
 pub mod starts;
 pub mod technology;

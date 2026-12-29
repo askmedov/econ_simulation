@@ -16,7 +16,7 @@
 use crate::config::{Config, TechnologyConfig};
 use crate::geography::Geography;
 use crate::grid::Grid;
-use crate::rng::Rng;
+use crate::rng::PlaceLuck;
 
 /// What each place knows and how readily it learns.
 #[derive(Debug, Clone)]
@@ -73,6 +73,20 @@ impl Knowledge {
             openness: vec![cfg.openness; n],
             outside: cfg.initial_level,
         }
+    }
+
+    /// One place more, which knows nothing until people come (see `learn_from`).
+    pub fn add_place(&mut self) {
+        let Knowledge { technique, literacy, childhood, openness, outside: _ } = self;
+        technique.push_row(0.0);
+        [literacy, childhood, openness].into_iter().for_each(|x| x.push(0.0));
+    }
+
+    /// Place `v` knows and thinks as the people of place `from` do.
+    pub fn learn_from(&mut self, from: usize, v: usize) {
+        let Knowledge { technique, literacy, childhood, openness, outside: _ } = self;
+        technique.copy_row(from, v);
+        [literacy, childhood, openness].into_iter().for_each(|x| x[v] = x[from]);
     }
 
     /// How sharp a childhood's health, the place's diseases and its drink
@@ -166,7 +180,7 @@ pub fn advance(
     month: &Month,
     geo: &Geography,
     config: &Config,
-    rng: &mut Rng,
+    luck: &mut PlaceLuck,
 ) -> Vec<Invention> {
     let cfg = &config.technology;
     let n = knowledge.literacy.len();
@@ -192,6 +206,7 @@ pub fn advance(
         for b in 0..nb {
             // (one draw for each trade in each place, every month)
             let chance = 1.0 - (-cfg.invention_rate * month.workers.get(v, b) / 1000.0 * learning[v]).exp();
+            let rng = luck.at(v);
             let lucky = rng.random();
             // (the easy ideas are found first: the further a trade has come,
             // the less the next one adds)

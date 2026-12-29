@@ -103,6 +103,20 @@ impl Coal {
         Some(coal)
     }
 
+    /// One place more, without a pit.
+    pub fn add_place(&mut self) {
+        self.fires.push_row(0.0);
+        self.burning.push_row(0.0);
+        [&mut self.homes, &mut self.dug, &mut self.easy].into_iter().for_each(|x| x.push(0.0));
+    }
+
+    /// Place `v` builds its hearths and fires as place `from` does.
+    pub fn build_as(&mut self, from: usize, v: usize) {
+        self.fires.copy_row(from, v);
+        self.burning.copy_row(from, v);
+        self.homes[v] = self.homes[from];
+    }
+
     /// The share of fires that burn coal where all have had time to turn to
     /// what the prices make worth while: half where a unit of coal, taken to
     /// cost `dearer` times its price, costs as much as one of firewood.

@@ -6063,6 +6063,20 @@
   "done_by": 35,
   "slip": 0.2
  },
+ "settling": {
+  "enabled": true,
+  "gap_km": 2.0,
+  "most": 0.25,
+  "size": 0.5,
+  "opening": 0.05,
+  "reach_km": 10.0,
+  "party": 15,
+  "little": 0.5,
+  "stake_months": 6.0,
+  "better": 1.2,
+  "first_fields": 1.0,
+  "clearing": 0.2
+ },
  "products": [
   {
    "name": "food",

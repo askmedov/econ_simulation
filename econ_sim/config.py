@@ -1227,6 +1227,51 @@ class PlanningConfig:
 
 
 @dataclass(frozen=True)
+class SettlingConfig:
+    """New villages on empty land. (Rust only.)
+
+    A region's villages leave gaps between them: woods, heaths and wet
+    ground that nobody farms. Wherever a gap on a map with market towns is
+    wide enough for a village `gap_km` from every place, there is a site,
+    the widest first, up to `most` for each village there is. Its ground,
+    cleared, makes `size` of an ordinary village's farmland (the best land
+    was taken long ago, and its neighbours' fields come up to it).
+
+    A site lies empty until the villages within `reach_km` of it are more
+    crowded than the usual density (EnvironmentConfig.people_per_plot): each
+    year there is a chance that someone opens it to settlers, `opening`
+    times how much more crowded they are (as crowded again: `opening`). They
+    set out in the month the winter corn is sown, if a `party` of families
+    can be found: from villages within reach, the nearest the likelier, who
+    work on the land but hold less than `little` of the usual share of it,
+    owe nobody, have two grown workers and `stake_months` of food or the
+    coins for it, and would live `better` times as well on a holding there
+    as on a farm hand's pay at home.
+
+    They find `first_fields` plots a family cleared before they came. From
+    then on each farm worker clears `clearing` plots a year (a plot is some
+    five or six acres, an acre of wood a month's work for one), which go to
+    whoever there has least land, until no waste is left. The land is
+    theirs, with no demesne: new villages were founded on such terms. A
+    village that had died out is settled again in the same way.
+
+    Off, no village is ever founded, as before."""
+
+    enabled: bool = True
+    gap_km: float = 2.0
+    most: float = 0.25
+    size: float = 0.5
+    opening: float = 0.05
+    reach_km: float = 10.0
+    party: int = 15
+    little: float = 0.5
+    stake_months: float = 6.0
+    better: float = 1.2
+    first_fields: float = 1.0
+    clearing: float = 0.2
+
+
+@dataclass(frozen=True)
 class AroundConfig:
     """The country around a region: whom it can send. (Rust only.)
 
@@ -1589,6 +1634,7 @@ class Config:
     coal: CoalConfig = field(default_factory=CoalConfig)
     lives: LivesConfig = field(default_factory=LivesConfig)
     planning: PlanningConfig = field(default_factory=PlanningConfig)
+    settling: SettlingConfig = field(default_factory=SettlingConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

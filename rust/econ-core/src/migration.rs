@@ -37,6 +37,12 @@ impl Memory {
     pub fn calm(n: usize) -> Memory {
         Memory { hunger: vec![0.0; n], danger: vec![0.0; n], leaving: vec![0.0; n], danger_now: vec![0.0; n] }
     }
+
+    /// One place more, which has nothing to remember.
+    pub fn add_place(&mut self) {
+        let Memory { hunger, danger, leaving, danger_now } = self;
+        [hunger, danger, leaving, danger_now].into_iter().for_each(|m| m.push(0.0));
+    }
 }
 
 /// Add a month's hunger and danger to the memory (older months fade).

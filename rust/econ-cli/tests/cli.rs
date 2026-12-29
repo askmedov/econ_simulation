@@ -286,7 +286,9 @@ fn the_viewer_writes_one_page_with_the_run_and_its_pair_in_it() {
     assert!(html.starts_with("<!doctype html>"));
     assert!(html.contains("<title>Drought in month 4</title>"));
     let data = page_data(&html);
-    assert_eq!(data["places"]["name"].as_array().unwrap().len(), 250);
+    let people = data["places"]["people"].as_array().unwrap();
+    assert_eq!(people.iter().filter(|p| p.as_i64().unwrap() > 0).count(), 250);
+    assert!(people.len() > 250, "and the empty land where villages may be founded");
     assert_eq!(data["months"], 6);
     assert_eq!((&data["every"], &data["steps"]), (&"quarter".into(), &2.into()));
     assert_eq!(data["arms"][1]["label"], "With the drought");
@@ -305,6 +307,20 @@ fn the_viewer_writes_one_page_with_the_run_and_its_pair_in_it() {
         data["records"][0]["births"].as_array().unwrap()[t].iter().map(|b| b.as_i64().unwrap()).sum()
     };
     assert_eq!(births(&data, 1..2), births(&months, 3..6), "a quarter is its three months");
+}
+
+#[test]
+fn a_page_of_two_runs_has_the_places_of_both_when_only_one_may_found_villages() {
+    let out = folder("view-new-villages");
+    let places = |more: &[&str]| -> usize {
+        run(&[&["view", "--size", "100k", "--months", "3"][..], more].concat(), &out);
+        let data = page_data(&std::fs::read_to_string(out.join("viewer.html")).unwrap());
+        data["places"]["name"].as_array().unwrap().len()
+    };
+    let with_sites = places(&[]);
+    assert_eq!(places(&["--versus", "no-new-villages"]), with_sites);
+    assert_eq!(places(&["--start", "no-new-villages", "--versus", "standard"]), with_sites);
+    assert_eq!(places(&["--start", "no-new-villages"]), 250);
 }
 
 #[test]

@@ -79,6 +79,15 @@ impl Lenders {
         }
     }
 
+    /// One place more, which trades with market town `market` (-1: none);
+    /// its people owe the lenders there nothing yet.
+    pub fn add_place(&mut self, market: i64) {
+        let lend_there = market >= 0 && self.town.get(market as usize) == Some(&market);
+        let Lenders { town, cash, capital, claims, asked, offered, land, barn, flows: _ } = self;
+        town.push(if lend_there { market } else { -1 });
+        [cash, capital, claims, asked, offered, land, barn].into_iter().for_each(|x| x.push(0.0));
+    }
+
     /// The lenders at the start: in each market town, the richest fifth of
     /// its families (by their coins, at least one) put `capital_share` of
     /// their coins into lending. Without towns, or with finance off, none.

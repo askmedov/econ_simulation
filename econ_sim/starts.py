@@ -231,6 +231,11 @@ STARTS: tuple[Start, ...] = (
         set=(("crafts.imports", ()),),
     ),
     Start(
+        "no-new-villages",
+        "Empty land stays empty: nobody founds a village",
+        set=(("settling.enabled", False),),
+    ),
+    Start(
         "large-families",
         "However many of their children live, couples take all who come",
         set=(("planning.enabled", False),),

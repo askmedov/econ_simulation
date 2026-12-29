@@ -9,7 +9,7 @@ use econ_core::config::{
 };
 use econ_core::events::{self, EventState, LastStarted, Weather};
 use econ_core::geography::{self, Geography, Routes};
-use econ_core::rng::{RandomStreams, Rng};
+use econ_core::rng::{PlaceLuck, RandomStreams, Rng};
 use econ_core::world::create_world;
 use econ_core::{migration, Simulation};
 
@@ -69,7 +69,7 @@ fn roll(config: &Config, geo: &Geography, seed: u64, on_map: bool) -> Vec<(Strin
     let mut rng = Rng::from_pair(seed, 0);
     let mut weather_rng = Rng::from_pair(seed, 1);
     let weather = on_map.then_some(Weather { geo, scale_km: 250.0, rng: &mut weather_rng });
-    events::start_location_events(&mut state, config, &mut rng, weather);
+    events::start_location_events(&mut state, config, &mut PlaceLuck::of_all(&mut rng), weather);
     active.iter().map(|e| (config.events[e.spec].name.clone(), e.location)).collect()
 }
 
