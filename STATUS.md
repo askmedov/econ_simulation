@@ -250,7 +250,7 @@ validation runs.
   it. From 1300 that is 2 to 14 villages in a century and nothing else
   moves; in an enlightened century all 60 sites of a region of 100,000
   fill, with 12% more farmland, and pay buys 5% more. Runs are the same as
-  before until the first is founded, so ten years from 1300 do not change.
+  before until the first is founded, so ten years from 1300 hardly change.
   The start `no-new-villages` gives the old results, month for month.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and

@@ -4210,8 +4210,18 @@ villages.
   and the ordinary wage, trades included, bought three to four times what a
   holding would give. Those who go now are farmers with too little land,
   who weigh it against a farm hand's pay.
-- **Ten years do not change at all:** nobody founds a village in the first
-  ten years of any of six seeds from 1300.
+- **Ten years hardly change:** in a region of 100,000 nobody founds a village
+  in the first ten years of any of six seeds from 1300, so nothing changes at
+  all. On crowded land a few do: four villages in the run without the
+  drought and one with it, that one at the same site and in the same quarter
+  in both.
+- **The three pages, remade** (seed 42): *Growth From 1300* ends with 116,894
+  people and 4 new villages as in 1300, and with 384,591 and all 60 where the
+  start is enlightened, the first in year 6. *Drought Across a Million* ends
+  with 1,015,143 people without the drought and 938,618 with it, where one
+  village is founded, in the tenth year. *Drought on Crowded Land* ends with
+  121,957 and 109,306. Each is free of errors in the browser, wide, dark and
+  on a phone, and the century page takes 12 ms a step.
 - **Why the luck is kept apart:** in the first version a new village shifted
   everyone's luck, and coal seemed to make pay buy more in only three of six
   seeds of the region of 20 villages (40 years from 1750). That was two runs
