@@ -27,5 +27,6 @@
 {"name":"fixed-technique","about":"Nobody finds a better way: every trade works as in 1300","set":[["technology.enabled",false]],"scale":[]},
 {"name":"endless-world","about":"The world beyond never runs out of people: as many come as care to","set":[["around.enabled",false]],"scale":[]},
 {"name":"no-coal","about":"No coal under the hills: every fire burns wood","set":[["coal.enabled",false]],"scale":[]},
-{"name":"short-lives","about":"However rich people get, they die as young as in 1300","set":[["lives.enabled",false]],"scale":[]}
+{"name":"short-lives","about":"However rich people get, they die as young as in 1300","set":[["lives.enabled",false]],"scale":[]},
+{"name":"large-families","about":"However many of their children live, couples take all who come","set":[["planning.enabled",false]],"scale":[]}
 ]

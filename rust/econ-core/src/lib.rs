@@ -31,6 +31,7 @@ pub mod market;
 pub mod metrics;
 pub mod migration;
 pub mod minds;
+pub mod planning;
 pub mod population;
 pub mod quarters;
 pub mod region;

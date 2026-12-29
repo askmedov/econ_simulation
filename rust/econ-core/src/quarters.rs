@@ -303,6 +303,8 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
         wealth: last.wealth,
         // (already over the last twelve months)
         life_expectancy: last.life_expectancy,
+        children_a_woman: last.children_a_woman,
+        couples_who_plan: last.couples_who_plan,
         under_five_deaths: last.under_five_deaths,
         life_expectancy_poor: last.life_expectancy_poor,
         life_expectancy_rich: last.life_expectancy_rich,

@@ -225,4 +225,9 @@ STARTS: tuple[Start, ...] = (
         "However rich people get, they die as young as in 1300",
         set=(("lives.enabled", False),),
     ),
+    Start(
+        "large-families",
+        "However many of their children live, couples take all who come",
+        set=(("planning.enabled", False),),
+    ),
 )

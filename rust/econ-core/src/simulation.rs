@@ -22,6 +22,7 @@ use crate::lords;
 use crate::market;
 use crate::metrics::{self, MonthRecord};
 use crate::migration;
+use crate::planning;
 use crate::rng::RandomStreams;
 use crate::rules;
 use crate::technology;
@@ -79,6 +80,7 @@ pub struct Simulation {
     short_since: Vec<Option<i64>>,  // place -> month rationing began
     pub places: Vec<Vec<Vec<f64>>>, // per series in PLACE_SERIES: month by month, per place
     at_risk: std::collections::VecDeque<rules::AtRiskByLiving>, // the last twelve months, for the life tables
+    mothers: std::collections::VecDeque<rules::Mothers>, // and for the children a woman has
     start_prices: Vec<f64>,         // each product's price at the start, by people: output at them is real output
 }
 
@@ -121,6 +123,7 @@ impl Simulation {
             short_since: vec![None; n],
             places: vec![Vec::new(); PLACE_SERIES.len()],
             at_risk: std::collections::VecDeque::new(),
+            mothers: std::collections::VecDeque::new(),
             start_prices,
         })
     }
@@ -1403,7 +1406,16 @@ impl Simulation {
         } else {
             mods.fertility_mult.clone()
         };
-        let born = rules::births(&mut world.population, &fertility, config, self.streams.get("births"), n);
+        // (and couples who plan stop at the children they want: see `planning`)
+        let planners = planning::who_plan(&world.knowledge.literacy, &world.knowledge.openness, &config.planning);
+        let plans = config
+            .planning
+            .enabled
+            .then(|| planning::Plans::new(&world.population, world.households.len(), planners.clone(), config));
+        let mut mothers = rules::Mothers::default();
+        let births_stream = self.streams.get("births");
+        let born =
+            rules::births(&mut world.population, &fertility, plans.as_ref(), config, births_stream, n, &mut mothers);
         rules::grow_older(&mut world.population);
         let people = rules::people_by_location(&world.population, n);
         let formed_now = council::check_formation(&mut world.council, &people, config);
@@ -1734,6 +1746,12 @@ impl Simulation {
         if self.at_risk.len() > 12 {
             self.at_risk.pop_front();
         }
+        self.mothers.push_back(mothers);
+        if self.mothers.len() > 12 {
+            self.mothers.pop_front();
+        }
+        // (with `planning` off nobody plans)
+        let plan_here = if config.planning.enabled { planners } else { vec![0.0; n] };
         let usual_chances = rules::MortalityTable::new(config);
         let life_table = |of: fn(&rules::AtRiskByLiving) -> &rules::AtRisk| {
             let mut window = rules::AtRisk::default();
@@ -1902,6 +1920,8 @@ impl Simulation {
             top_tenth_wealth,
             wealth: div_or(net_worth.iter().sum(), sum(&final_people), 0.0),
             life_expectancy,
+            children_a_woman: rules::Mothers::children_a_woman(self.mothers.iter()),
+            couples_who_plan: average(&plan_here, &people_weights),
             under_five_deaths,
             life_expectancy_poor: life_table(|m| &m.poorest).0,
             life_expectancy_rich: life_table(|m| &m.best_off).0,

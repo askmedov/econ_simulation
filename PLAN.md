@@ -3948,3 +3948,94 @@ so cheap and cure it in the model, and check a century of a whole region.
   gone loses its orders; debts and claims that drift apart are squared up;
   nobody orders less than nothing over 22 years of a region; and each new
   rule of the check still catches what it is for.
+
+### 26. Fewer births as children live and parents read (built)
+
+"Make births fall." After section 24 deaths halved in an enlightened
+century and births did not: women had five children each to the end, and
+the region six times the people it began with.
+
+- **Who plans** (`planning.rs`; `PlanningConfig`, Rust only): families
+  grew smaller once couples thought it was theirs to choose, had reason
+  to, and knew how. So the share of a place's couples who plan is the
+  share who read times how open the place is to new ways: 1 to 2 in a
+  hundred at 1300, 85 at the end of an enlightened century.
+- **What planning does:** a couple who plan stop once enough of their
+  children live, two for half of them and three for the rest (`wanted`
+  2.5), or once the wife is 35 and has at least one (`done_by`). After
+  that a fifth of the usual births still come (`slip`). If a child dies
+  they try again. Nobody looks at the death rate: births follow it because
+  the children at home are alive.
+- Her children are the unmarried of her family at least fifteen years
+  younger than she is, to the nearest five years. That a couple who read
+  marry later and space their children more
+  (`technology.literate_births`) is as before, and comes on top.
+- New measures: `children_a_woman` (what a woman would have who lived
+  through the ages she can, at the last twelve months' births at each age)
+  and `couples_who_plan`. The page charts both beside the birth rate.
+- **Off:** the start `large-families` (or `--set planning.enabled=false`).
+  The monthly records and places (but for the new columns) and the whole
+  log are then the same byte for byte as the previous commit's on the
+  seven settings of section 18, and so are the records of an enlightened
+  century. The Python model has none of this, so `scripts/parity.py` turns
+  it off.
+- **Centuries** (100,000 people at the start; the last ten years' means;
+  people at the end):
+
+| Start, seed | | Births per 1,000 | Children a woman | Deaths | People | Real wage | Real output a head | Woods left |
+|---|---|---|---|---|---|---|---|---|
+| 1300, 42 | before | 44.6 | | 49.6 | 116,476 | 1.84 | 19.8 | 75% |
+| | planning | 44.2 | 5.5 | 48.0 | 117,888 | 1.95 | 19.6 | 75% |
+| 1300, 1 | before | 47.6 | | 46.0 | 122,435 | 2.84 | 22.9 | 78% |
+| | planning | 46.8 | 5.8 | 45.5 | 121,964 | 2.86 | 23.0 | 78% |
+| enlightened, 42 | before | 39.1 | 5.1 | 22.9 | 595,099 | 7.99 | 65.3 | 6% |
+| | planning | 28.8 | 3.5 | 22.6 | 375,865 | 10.18 | 76.8 | 13% |
+| enlightened, 1 | before | 38.4 | 4.9 | 23.3 | 598,914 | 7.53 | 76.9 | 7% |
+| | planning | 28.6 | 3.4 | 22.7 | 374,553 | 10.49 | 82.7 | 14% |
+
+  - *The region grows from within by 0.6% a year at the end,* not 1.6%. It
+    ends with 37% fewer people, and pay buys 27 to 39% more. Techniques
+    are a little behind (5.4 and 5.6 against 5.5 and 5.9): fewer people
+    find fewer better ways.
+  - *There are fewer children and more old people:* 31% under working age
+    instead of 38%, 7% past it instead of 5%.
+  - *A century from 1300 hardly changes:* at its end 5 couples in a
+    hundred plan.
+- **Reading does most of it, children living the rest.** With deaths kept
+  as in 1300 (`short-lives`) planning still takes 1.2 births off each
+  woman by the end of an enlightened century (4.9 to 3.6 or 3.7); with the
+  longer lives, 1.5 or 1.6. So that more children live adds about a
+  quarter to what planning does.
+- **Against England** (as remembered, but for the last): births ran in the
+  mid-thirties per 1,000 through the 1870s and were 27 to 29 in the 1900s;
+  the Cambridge Group for the History of Population puts children a woman
+  at 4.5 in 1881 and 3 in 1911. The enlightened century ends between the
+  two. *But the fall comes too early:* from 1750 the model's births fall
+  at once (4.1 children a woman after 25 years, 3.7 after 55), and
+  England's began only when nearly all could read. There the habit also
+  had to spread from couple to couple, which is left out.
+- **It matters little how old is too old:** with `done_by` 40 the
+  enlightened century (seed 42) ends at 30.1 births per 1,000 and 3.6
+  children a woman, and with no such age at 30.8 and 3.8.
+- **Ten years hardly change** (100,000 people, 6 seeds): 97,012 people at
+  the end against 97,186, births 44.7 per 1,000 a year against 44.8,
+  deaths 48.6 against 48.5, and the same grain price.
+- **Limits:** reading and openness are a place's, not a family's, so the
+  rich do not start first, as they did. A couple count the children at
+  home, not those who married and left. Nobody weighs what a child costs
+  to raise or brings in.
+- **Chosen, not measured:** the 2.5, the 35 and the fifth.
+- **Checks:** the Rust tests (251) and the Python tests (312) pass, the
+  full sanity check passes whole (3,054 runs), village parity with Python
+  holds, and the stress test flags 3 of 67 scenarios, as before.
+- **Checked by tests:** couples plan where they read and new ways are
+  welcome; one who plan want no more once enough of their children live,
+  and past `done_by` one is enough, but not none; one who lose a child try
+  again; a wife's brothers and her mother-in-law are not her children;
+  births among planners go to families with few; a woman's children are
+  counted over the ages she can have them; off, nobody plans; and over
+  forty years births fall in an open, reading region while they hardly do
+  from 1300, with every invariant holding.
+- **Next, if wanted:** new villages on empty land; salt and other goods
+  bought from beyond the region; and planning that spreads from couple to
+  couple.

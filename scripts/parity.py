@@ -118,8 +118,8 @@ def write_config(config: Config) -> str:
     neither town lenders nor a moving interest rate, no better ways of
     working found, no wages tied by trade, merchants who pay a village its
     own price, no limit to the people beyond, no coal, no price on thin
-    woods and no longer lives for the rich: this model has none of them, so
-    parity is checked without them."""
+    woods, no longer lives for the rich and no planned families: this model
+    has none of them, so parity is checked without them."""
     handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
     rules = replace(
         config,
@@ -132,6 +132,7 @@ def write_config(config: Config) -> str:
         around=replace(config.around, enabled=False),
         coal=replace(config.coal, enabled=False),
         lives=replace(config.lives, enabled=False),
+        planning=replace(config.planning, enabled=False),
         environment=replace(config.environment, thin_woods_cost=False),
     )
     json.dump(json.loads(json.dumps(dataclasses.asdict(rules))), handle)

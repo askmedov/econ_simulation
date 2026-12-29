@@ -1183,6 +1183,39 @@ class LivesConfig:
 
 
 @dataclass(frozen=True)
+class PlanningConfig:
+    """Fewer births, as more children live and more parents read. (Rust only.)
+
+    Couples of 1300 took the children who came: about six for a woman who
+    married at 18 and whose husband lived until she was 45. Families grew
+    smaller only once couples thought it was theirs to choose, had reason
+    to, and knew how. Here `most` of the couples who read plan their
+    families, as far as their place is open to new ways
+    (TechnologyConfig.openness): one in a hundred in 1300, four in five
+    where nearly all read and the culture welcomes the new.
+
+    A couple who plan stop once `wanted` of their children live (a mean:
+    with 2.5 half of them stop at two and the rest at three), or once the
+    mother is `done_by`, and then have `slip` of the births they would have
+    had: abstaining, withdrawing and nursing longer fail now and then. If a
+    child dies they try again. So the same plans mean fewer births where
+    children live: 1.5 fewer a woman by the end of an enlightened century,
+    1.2 where half of all children still die. Children who married and left
+    are not counted, which `done_by` makes up for.
+
+    (`TechnologyConfig.literate_births`, that who reads marries later and
+    spaces children more, comes on top.)
+
+    Off, couples who read have as many children as if none were enough."""
+
+    enabled: bool = True
+    most: float = 1.0
+    wanted: float = 2.5
+    done_by: int = 35
+    slip: float = 0.2
+
+
+@dataclass(frozen=True)
 class AroundConfig:
     """The country around a region: whom it can send. (Rust only.)
 
@@ -1544,6 +1577,7 @@ class Config:
     around: AroundConfig = field(default_factory=AroundConfig)
     coal: CoalConfig = field(default_factory=CoalConfig)
     lives: LivesConfig = field(default_factory=LivesConfig)
+    planning: PlanningConfig = field(default_factory=PlanningConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

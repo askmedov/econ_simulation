@@ -84,7 +84,8 @@ fn newborns_join_their_mothers_household() {
     let (mut world, mut config) = village(1000, 1, 0);
     config.demography.annual_birth_chance = 1.0;
     let before = world.population.len();
-    rules::births(&mut world.population, &[1.0], &config, &mut Rng::named(0, "test"), 1);
+    let mut mothers = rules::Mothers::default();
+    rules::births(&mut world.population, &[1.0], None, &config, &mut Rng::named(0, "test"), 1, &mut mothers);
     let pop = &world.population;
     assert!(pop.len() > before);
     for baby in before..pop.len() {

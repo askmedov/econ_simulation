@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-sanity-century` (Rust); the
+- **Latest work:** branch `claude/rust-fewer-births` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-sanity-century`), each
+  one per step (`claude/village-model` ... `claude/rust-fewer-births`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -212,8 +212,9 @@ validation runs.
   people read; clean water saves lives too. A century from 1300 hardly
   changes. In the enlightened one deaths fall to 23.6 per 1,000 a year
   instead of 43.9, life expectancy reaches 38 years instead of 21, and 27%
-  of children die before five instead of 49%. Births stay high, so it ends
-  with nearly three times the people and pay that buys over a third less.
+  of children die before five instead of 49%. While births stayed high it
+  ended with nearly three times the people and pay that bought over a third
+  less (they fall now too: see below).
   The start `short-lives` gives the old results, month for month.
 - **The sanity check covers a century, and passes** (branch
   `claude/rust-sanity-century`; PLAN.md, "Rust engine", section 25; the
@@ -225,6 +226,15 @@ validation runs.
   ask less, so pots no longer cost 25 times as much once one potting town
   has burned its woods; debts and claims no longer drift apart; and nobody
   orders less than no firewood, which had made coins from nothing.
+- **Births fall as children live and parents read** (branch
+  `claude/rust-fewer-births`; PLAN.md, "Rust engine", section 26; the
+  user's direction): couples who read, where new ways are welcome, stop
+  once two or three of their children live, and try again if one dies. An
+  enlightened century ends at 29 births per 1,000 a year instead of 39
+  and 3.5 children a woman instead of 5, with 37% fewer people and pay that
+  buys a quarter to two-fifths more. A century from 1300 hardly changes.
+  Reading does most of it; from 1750 the fall comes earlier than England's
+  did. The start `large-families` gives the old results, month for month.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size

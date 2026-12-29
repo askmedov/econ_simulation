@@ -749,6 +749,13 @@
   "works_months": 240.0,
   "initial_works": 0.0
  },
+ "planning": {
+  "enabled": true,
+  "most": 1.0,
+  "wanted": 2.5,
+  "done_by": 35,
+  "slip": 0.2
+ },
  "products": [
   {
    "name": "food",

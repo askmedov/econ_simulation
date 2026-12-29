@@ -480,6 +480,18 @@ pub struct LivesConfig {
     pub initial_works: f64,
 }
 
+/// Births that fall as more children live and more parents read (see
+/// `planning.rs`; Python's `PlanningConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanningConfig {
+    pub enabled: bool,
+    pub most: f64,
+    pub wanted: f64,
+    pub done_by: i64,
+    pub slip: f64,
+}
+
 /// The country around a region, and whom it can send (see `around.rs`;
 /// Python's `AroundConfig`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -623,6 +635,7 @@ pub struct Config {
     pub around: AroundConfig,
     pub coal: CoalConfig,
     pub lives: LivesConfig,
+    pub planning: PlanningConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

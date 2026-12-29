@@ -318,6 +318,11 @@ pub struct MonthRecord {
     /// Years a child born now would live if the last twelve months' chances
     /// of dying at each age held for life.
     pub life_expectancy: f64,
+    /// Children a woman would have who lived through the fertile ages at the
+    /// last twelve months' births to women of each age.
+    pub children_a_woman: f64,
+    /// Share of couples who plan their families (see `planning`).
+    pub couples_who_plan: f64,
     /// Of 1,000 born, deaths before the age of five at those chances.
     pub under_five_deaths: f64,
     /// Life expectancy among the poorest quarter of people, by how well
@@ -597,6 +602,8 @@ impl MonthRecord {
         f("top_tenth_wealth", Cell::Float(self.top_tenth_wealth));
         f("wealth", Cell::Float(self.wealth));
         f("life_expectancy", Cell::Float(self.life_expectancy));
+        f("children_a_woman", Cell::Float(self.children_a_woman));
+        f("couples_who_plan", Cell::Float(self.couples_who_plan));
         f("under_five_deaths", Cell::Float(self.under_five_deaths));
         f("life_expectancy_poor", Cell::Float(self.life_expectancy_poor));
         f("life_expectancy_rich", Cell::Float(self.life_expectancy_rich));

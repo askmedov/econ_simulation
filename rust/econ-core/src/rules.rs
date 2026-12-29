@@ -6,7 +6,8 @@
 //! which is the same as rolling once per person.
 
 use crate::config::{Config, SkillConfig};
-use crate::grid::{clip, Grid};
+use crate::grid::{clip, div_or, Grid};
+use crate::planning::Plans;
 use crate::population::{Population, NO_JOB};
 use crate::rng::Rng;
 
@@ -341,6 +342,37 @@ pub struct AtRiskByLiving {
     pub best_off: AtRisk,
 }
 
+/// The women of each fertile age (from the first) over some months, and the
+/// births expected of them, for the children a woman has.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Mothers {
+    pub women: Vec<f64>,
+    pub births: Vec<f64>,
+}
+
+impl Mothers {
+    fn add(&mut self, age: usize, women: f64, births: f64) {
+        if self.women.len() <= age {
+            self.women.resize(age + 1, 0.0);
+            self.births.resize(age + 1, 0.0);
+        }
+        self.women[age] += women;
+        self.births[age] += births;
+    }
+
+    /// The children a woman would have who lived through the fertile ages
+    /// at these `months`' births to women of each age.
+    pub fn children_a_woman<'a>(months: impl Iterator<Item = &'a Mothers>) -> f64 {
+        let mut all = Mothers::default();
+        for m in months {
+            for (age, (w, b)) in m.women.iter().zip(&m.births).enumerate() {
+                all.add(age, *w, *b);
+            }
+        }
+        all.women.iter().zip(&all.births).map(|(w, b)| 12.0 * div_or(*b, *w, 0.0)).sum()
+    }
+}
+
 /// The people who die this month, at their `chance` of it (see
 /// `death_chance`), leave their rows (emptied rows are removed at the end
 /// of the month); returns deaths per place, and adds the people of each age
@@ -406,15 +438,19 @@ pub fn marriage_factor(cover: &[f64], config: &Config) -> Vec<f64> {
 ///
 /// Married women of fertile age whose husband is alive give birth with
 /// `annual_birth_chance` times their age's `fertility_by_age`, lowered by
-/// poor health and scaled by `fertility_mult` per place (from events).
+/// poor health, scaled by `fertility_mult` per place (from events) and, if
+/// couples plan their families, by their `plans` (see `planning`).
 /// Newborns join their mother's household, with her health and a fresh
-/// skill draw.
+/// skill draw. Adds the women of each age and the births expected of them to
+/// `of_age`.
 pub fn births(
     population: &mut Population,
     fertility_mult: &[f64],
+    plans: Option<&Plans>,
     config: &Config,
     rng: &mut Rng,
     n_locations: usize,
+    of_age: &mut Mothers,
 ) -> Vec<f64> {
     let demo = &config.demography;
     let (youngest, oldest) = demo.fertile_ages;
@@ -429,12 +465,20 @@ pub fn births(
     for i in 0..population.len() {
         let age = population.age_years(i) as i64;
         // (tested without branching: see households::marry)
-        if !(population.female[i] & (age >= youngest) & (age <= oldest) & (population.count[i] > 0) & partnered[i]) {
+        if !(population.female[i] & (age >= youngest) & (age <= oldest) & (population.count[i] > 0)) {
+            continue;
+        }
+        if !partnered[i] {
+            of_age.add((age - youngest) as usize, population.count[i] as f64, 0.0);
             continue;
         }
         let band = from_ages.partition_point(|&a| a <= age).max(1) - 1;
         let health_factor = clip((population.health[i] - low) / (high - low), 0.0, 1.0);
-        let chance = band_chance[band] * health_factor * fertility_mult[population.location[i] as usize];
+        let mut chance = band_chance[band] * health_factor * fertility_mult[population.location[i] as usize];
+        if let Some(plans) = plans {
+            chance *= plans.chance(population.household[i] as usize, population.location[i] as usize, age);
+        }
+        of_age.add((age - youngest) as usize, population.count[i] as f64, population.count[i] as f64 * chance);
         let babies = rng.binomial(population.count[i] as u64, chance) as u32;
         if babies > 0 {
             by_village[population.location[i] as usize] += babies as f64;
