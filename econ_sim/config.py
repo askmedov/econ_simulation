@@ -925,6 +925,17 @@ class CraftsConfig:
         ("iron", 2.0, 0.65),
         ("lead", 3.0, 2.0),
     )
+    # What the world beyond sells of the goods made only where a resource is,
+    # at the border towns: rations' worth a unit at the outside grain price in
+    # an ordinary season, plus the carting (TownConfig.outside_transport): sea
+    # salt from the bays of the west, as much as the region asks for.
+    # Merchants bring it in wherever it comes cheaper than the region's own,
+    # and where the region's has run out, so trouble at the springs costs
+    # coins, not salt. A good here must cost more than the world pays for it
+    # (`exports`), or the region would buy back what it sold. (Not pots:
+    # families spend what coins they have spare on comforts, and all of it
+    # went abroad whenever the region's potters fell behind.)
+    imports: tuple[tuple[str, float], ...] = (("salt", 0.3),)
     # Merchants order more of a good from the makers who ask less for it:
     # each maker's share of the orders goes by what it can make, times (the
     # makers' usual price over its own) to this power. At 0 they never mind

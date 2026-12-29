@@ -200,6 +200,10 @@ pub struct MonthRecord {
     /// Coins the region's crafts fetched beyond it, at its border towns
     /// (Rust only: see `CraftsConfig`).
     pub crafts_sold: f64,
+    /// Coins the region paid the world beyond for its salt (Rust only: see `CraftsConfig.imports`).
+    pub crafts_bought: f64,
+    /// Share of the salt sold here that came from the world beyond.
+    pub staples_from_beyond: f64,
     /// Coins lost, worn away or buried since the start.
     pub coins_lost: f64,
     /// People who left their village (for the town, beyond, or another village).
@@ -542,6 +546,8 @@ impl MonthRecord {
         f("wool_sold", Cell::Float(self.wool_sold));
         f("staples_bought", Cell::Float(self.staples_bought));
         f("crafts_sold", Cell::Float(self.crafts_sold));
+        f("crafts_bought", Cell::Float(self.crafts_bought));
+        f("staples_from_beyond", Cell::Float(self.staples_from_beyond));
         f("coins_lost", Cell::Float(self.coins_lost));
         f("emigrants", Cell::Int(self.emigrants));
         f("immigrants", Cell::Int(self.immigrants));

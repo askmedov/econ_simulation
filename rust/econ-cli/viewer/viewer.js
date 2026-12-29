@@ -1286,6 +1286,7 @@
     { group: "Towns, trades and beyond", items: [
       { key: "town_people", label: "People in the towns", fmt: fmtInt },
       { key: "staples_bought", label: "Salt got", unit: "share of need", fmt: (v) => fmtPct(v) },
+      { key: "staples_from_beyond", label: "Salt from beyond", unit: "share of the salt sold", fmt: (v) => fmtPct(v) },
       { key: "jobs_ironworks", label: "Ironworkers", fmt: fmtInt },
       { key: "jobs_smithing", label: "Smiths", fmt: fmtInt },
       { key: "jobs_saltworks", label: "Salt boilers", fmt: fmtInt },

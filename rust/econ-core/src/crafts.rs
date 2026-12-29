@@ -1,7 +1,8 @@
 //! Crafts beyond the village's four (Python's `CraftsConfig`): iron for the
 //! smiths' tools, salt that every family needs, pots fired where there is
 //! clay and glazed with lead, and lead for the potters and the world beyond;
-//! and the region's crafts sold beyond it at the border towns.
+//! and the region's crafts sold beyond it at the border towns, where the
+//! world beyond sells salt in its turn.
 //!
 //! A trade that needs a resource (`BusinessSpec.resource`) works only where
 //! a place has it (`VillageConfig.resources`). What it makes is sold across
@@ -15,7 +16,7 @@
 
 use crate::config::Config;
 use crate::geography::Geography;
-use crate::grid::{div_or, Grid};
+use crate::grid::{clip, div_or, Grid};
 use crate::market::{by_village, Sale};
 
 /// `config` with the crafts added, if they are enabled (and not already in),
@@ -162,6 +163,46 @@ pub struct SupplyLine {
     pub makers: Vec<usize>,
     /// Places in order of their distance from where the good is made.
     pub order: Vec<usize>,
+    /// The whole way's cost from the nearest border town, if the world
+    /// beyond sells the good there.
+    pub beyond: Option<Vec<f64>>,
+}
+
+/// The cheapest way to each place from the nearest of some others.
+struct Ways {
+    cost: Vec<f64>, // of the whole way: 1 at those others, infinite where none leads
+    from: Vec<Option<usize>>,
+    leg: Vec<f64>,
+    order: Vec<usize>, // places by that cost
+}
+
+/// The cheapest ways from all `sources` at once along `legs` (whose costs
+/// multiply) to every place that is `open`.
+fn ways(legs: &[Vec<(usize, f64)>], sources: &[usize], open: impl Fn(usize) -> bool) -> Ways {
+    let n = legs.len();
+    let mut w = Ways { cost: vec![f64::INFINITY; n], from: vec![None; n], leg: vec![0.0; n], order: Vec::new() };
+    let mut heap = std::collections::BinaryHeap::new();
+    for &v in sources {
+        w.cost[v] = 1.0;
+        heap.push(std::cmp::Reverse((Ordered(1.0), v)));
+    }
+    let mut done = vec![false; n];
+    while let Some(std::cmp::Reverse((Ordered(c), v))) = heap.pop() {
+        if done[v] {
+            continue;
+        }
+        done[v] = true;
+        w.order.push(v);
+        for &(u, l) in &legs[v] {
+            if !done[u] && open(u) && c * l < w.cost[u] {
+                w.cost[u] = c * l;
+                w.from[u] = Some(v);
+                w.leg[u] = l;
+                heap.push(std::cmp::Reverse((Ordered(c * l), u)));
+            }
+        }
+    }
+    w
 }
 
 /// The supply line of each product made only where a resource is (None for
@@ -193,34 +234,17 @@ pub fn supply_lines(config: &Config, geo: &Geography, lacking: &[Vec<bool>]) -> 
         for k in 0..r.len() {
             join(r.a[k], r.b[k], r.cost[k]);
         }
-        // From every place that makes it at once (costs multiply along the way).
-        let mut cost = vec![f64::INFINITY; n];
-        let mut from = vec![None; n];
-        let mut leg = vec![0.0; n];
-        let mut heap = std::collections::BinaryHeap::new();
-        for v in (0..n).filter(|&v| !lacking[v][b]) {
-            cost[v] = 1.0;
-            heap.push(std::cmp::Reverse((Ordered(1.0), v)));
-        }
-        let mut order = Vec::with_capacity(n);
-        let mut done = vec![false; n];
-        while let Some(std::cmp::Reverse((Ordered(c), v))) = heap.pop() {
-            if done[v] {
-                continue;
-            }
-            done[v] = true;
-            order.push(v);
-            for &(u, l) in &legs[v] {
-                if !done[u] && lacking[u][b] && c * l < cost[u] {
-                    cost[u] = c * l;
-                    from[u] = Some(v);
-                    leg[u] = l;
-                    heap.push(std::cmp::Reverse((Ordered(c * l), u)));
-                }
-            }
-        }
-        let makers = (0..n).filter(|&v| !lacking[v][b]).collect();
-        lines[p] = Some(SupplyLine { from, leg, way: cost, makers, order });
+        // From every place that makes it at once, through those that don't.
+        let made_in = |v: usize| !lacking[v][b];
+        let makers: Vec<usize> = (0..n).filter(|&v| made_in(v)).collect();
+        let Ways { cost, from, leg, order } = ways(&legs, &makers, |u| !made_in(u));
+        // And from the border towns, if the world beyond sells it.
+        let imported = config.crafts.imports.iter().any(|(name, _)| *name == config.products[p].name);
+        let beyond = imported.then(|| {
+            let borders: Vec<usize> = (0..n).filter(|&v| geo.town[v] && geo.border[v]).collect();
+            ways(&legs, &borders, |_| true).cost
+        });
+        lines[p] = Some(SupplyLine { from, leg, way: cost, makers, order, beyond });
     }
     lines
 }
@@ -256,24 +280,66 @@ pub fn orders_seen<'a>(orders: &'a Grid, config: &Config) -> Option<&'a Grid> {
     (config.crafts.cheaper_makers > 0.0).then_some(orders)
 }
 
+/// What a unit of each product from the world beyond costs at a border town
+/// (see `crafts.imports`; None: it isn't sold there), where grain costs
+/// `outside` in an ordinary season.
+pub fn prices_beyond(outside: f64, config: &Config) -> Vec<Option<f64>> {
+    let landed = |rations: f64| rations * outside * (1.0 + config.town.outside_transport);
+    let sold = |name: &str| config.crafts.imports.iter().find(|(good, _)| good == name);
+    config.products.iter().map(|p| sold(&p.name).map(|&(_, rations)| landed(rations))).collect()
+}
+
 /// In each place lacking a good, its price (before any mark-up: it has
 /// none of its own) is the makers' price, from `previous` prices and the
-/// makers' `stock` and `orders`, times the way. Changes `prices`.
+/// makers' `stock` and `orders`, times the way; or what it costs brought
+/// from the world `beyond`, if that is less. Changes `prices`.
 pub fn price_brought_in(
     prices: &mut Grid,
     previous: &Grid,
     stock: &Grid,
     orders: Option<&Grid>,
     lines: &[Option<SupplyLine>],
+    beyond: &[Option<f64>],
 ) {
     for (p, line) in lines.iter().enumerate() {
         let Some(line) = line else { continue };
         let at_makers = makers_price(previous, stock, orders, line, p);
         for v in 0..prices.rows {
-            if line.from[v].is_some() {
-                prices.set(v, p, at_makers * line.way[v]);
+            let own = line.from[v].map(|_| at_makers * line.way[v]);
+            let foreign = line.landed(v, beyond[p]).filter(|_| !line.is_maker(v));
+            if let Some(price) = own.into_iter().chain(foreign).reduce(f64::min) {
+                prices.set(v, p, price);
             }
         }
+    }
+}
+
+impl SupplyLine {
+    /// Whether place `v` makes the good itself.
+    fn is_maker(&self, v: usize) -> bool {
+        self.from[v].is_none() && self.way[v] == 1.0
+    }
+
+    /// What the good costs at place `v` brought in from the world beyond, at
+    /// this `price` at the border towns (None: it isn't sold there, or no
+    /// road leads here).
+    fn landed(&self, v: usize, price: Option<f64>) -> Option<f64> {
+        let way = self.beyond.as_ref()?[v];
+        way.is_finite().then_some(price? * way)
+    }
+
+    /// The share of each place's orders that merchants bring from the world
+    /// beyond, at this `price` at the border towns, where the region's makers
+    /// ask `at_makers`: all of them once that is cheaper by `ramp`. Where the
+    /// good is made they use their own.
+    pub fn share_beyond(&self, price: Option<f64>, at_makers: f64, ramp: f64) -> Vec<f64> {
+        (0..self.way.len())
+            .map(|v| match self.landed(v, price).filter(|_| !self.is_maker(v)) {
+                Some(_) if self.from[v].is_none() => 1.0, // (none of the region's reaches it)
+                Some(foreign) => clip((at_makers * self.way[v] / foreign - 1.0) / ramp, 0.0, 1.0),
+                None => 0.0,
+            })
+            .collect()
     }
 }
 
@@ -312,6 +378,8 @@ pub struct Regional {
     pub sold_by: Vec<f64>,   // units each maker sold, per place
     pub paid_to: Vec<f64>,   // coins each maker took, per place
     pub merchants: Vec<f64>, // coins to each town's merchants: the carting and their margin
+    pub from_beyond: f64,    // units brought in from the world beyond
+    pub to_beyond: f64,      // coins paid for them there
 }
 
 /// The regional market in a good made only where a resource is: merchants
@@ -324,7 +392,13 @@ pub struct Regional {
 /// the merchants of the buyer's market town. The orders go to the makers
 /// by what each `can` make this month (at least a tenth of the makers'
 /// mean, so an idle maker can start again) and how much merchants `favour`
-/// it, not by their stock: a maker that ran out still has its customers. Takes the payments out of `money`.
+/// it, not by their stock: a maker that ran out still has its customers.
+/// Of what each place asks for, `beyond` (each place's share) comes from the
+/// world beyond instead, bought at `price_beyond` at the border towns, and
+/// never runs short. And what the makers' stock can't fill merchants bring
+/// from there too, for whoever still has the coins for it at what it costs
+/// there: a place needn't wait without salt for its makers' price to climb.
+/// Takes the payments out of `money`.
 #[allow(clippy::too_many_arguments)]
 pub fn regional_market(
     money: &mut [f64],
@@ -336,45 +410,61 @@ pub fn regional_market(
     favour: &[f64],
     line: &SupplyLine,
     at_makers: f64,
+    beyond: &[f64],
+    price_beyond: Option<f64>,
     geo: &Geography,
 ) -> Regional {
     let n = prices.len();
     let asked: Vec<f64> =
         (0..money.len()).map(|i| want[i].min(div_or(money[i], prices[place[i] as usize], 0.0)).max(0.0)).collect();
-    let all_asked: f64 = asked.iter().sum();
+    let all_asked: f64 = (0..asked.len()).map(|i| asked[i] * (1.0 - beyond[place[i] as usize])).sum();
     let held: f64 = line.makers.iter().map(|&u| stock[u].max(0.0)).sum();
     let filled = 1.0f64.min(div_or(held, all_asked, 1.0));
+    // (what a unit costs in each place if it is fetched from beyond)
+    let fetched_at = |v: usize| line.landed(v, price_beyond).filter(|_| filled < 1.0);
     let mut bought = Vec::with_capacity(money.len());
     let mut spent = Vec::with_capacity(money.len());
+    // Per place: units of the makers' and the coins paid for them, and the same from beyond.
+    let (mut own, mut paid_for_own) = (vec![0.0; n], vec![0.0; n]);
+    let (mut foreign, mut paid_for_foreign) = (vec![0.0; n], vec![0.0; n]);
     for i in 0..money.len() {
-        let b = asked[i] * filled;
-        let s = (b * prices[place[i] as usize]).min(money[i]);
-        money[i] -= s;
-        bought.push(b);
-        spent.push(s);
+        let v = place[i] as usize;
+        let from_makers = asked[i] * (1.0 - beyond[v]) * filled;
+        let mut from_beyond = asked[i] * beyond[v];
+        let for_makers = (from_makers * prices[v]).min(money[i]);
+        money[i] -= for_makers;
+        let mut for_beyond = (from_beyond * prices[v]).min(money[i]);
+        money[i] -= for_beyond;
+        if let Some(price) = fetched_at(v) {
+            let more = (asked[i] - from_makers - from_beyond).max(0.0).min(div_or(money[i], price, 0.0));
+            let coins = (more * price).min(money[i]);
+            money[i] -= coins;
+            from_beyond += more;
+            for_beyond += coins;
+        }
+        own[v] += from_makers;
+        paid_for_own[v] += for_makers;
+        foreign[v] += from_beyond;
+        paid_for_foreign[v] += for_beyond;
+        bought.push(from_makers + from_beyond);
+        spent.push(for_makers + for_beyond);
     }
     let sold = by_village(&bought, place, n);
-    let paid = by_village(&spent, place, n);
     // (what each place's buyers asked for; a maker's, its share of all asked)
     let mut demand = by_village(&asked, place, n);
-    // What the makers take, and the merchants' part.
-    let is_maker = |v: usize| line.from[v].is_none() && line.way[v] == 1.0;
-    let mut to_makers = 0.0;
+    // What the makers take, what the world beyond does, and the merchants' part.
+    let (mut to_makers, mut to_beyond) = (0.0, 0.0);
     let mut merchants = vec![0.0; n];
     for v in 0..n {
-        if sold[v] <= 0.0 {
-            continue;
-        }
-        if is_maker(v) {
-            to_makers += paid[v];
-        } else {
-            let theirs = (sold[v] * at_makers).min(paid[v]);
-            to_makers += theirs;
-            let town = if geo.town[v] { v } else { geo.market[v].max(0) as usize };
-            merchants[town] += paid[v] - theirs;
-        }
+        let theirs = if line.is_maker(v) { paid_for_own[v] } else { (own[v] * at_makers).min(paid_for_own[v]) };
+        let abroad = (foreign[v] * price_beyond.unwrap_or(0.0)).min(paid_for_foreign[v]);
+        to_makers += theirs;
+        to_beyond += abroad;
+        let town = if geo.town[v] { v } else { geo.market[v].max(0) as usize };
+        merchants[town] += paid_for_own[v] - theirs + (paid_for_foreign[v] - abroad);
     }
-    let total_sold: f64 = sold.iter().sum();
+    let total_sold: f64 = own.iter().sum();
+    let from_beyond = foreign.iter().sum();
     let orders = orders_to_makers(all_asked, line, can, favour);
     let mut sold_by = vec![0.0; n];
     let mut paid_to = vec![0.0; n];
@@ -385,11 +475,11 @@ pub fn regional_market(
         demand[u] = orders[u];
     }
     for (v, d) in demand.iter_mut().enumerate() {
-        if line.from[v].is_none() && !is_maker(v) {
+        if line.from[v].is_none() && !line.is_maker(v) && beyond[v] == 0.0 {
             *d = 0.0; // (nowhere to bring it from)
         }
     }
-    Regional { sale: Sale { bought, spent, sold, demand }, sold_by, paid_to, merchants }
+    Regional { sale: Sale { bought, spent, sold, demand }, sold_by, paid_to, merchants, from_beyond, to_beyond }
 }
 
 #[cfg(test)]
@@ -471,11 +561,16 @@ mod tests {
     }
 
     fn iron_line(name: &str) -> (Config, Geography, SupplyLine) {
+        line_of("iron", name)
+    }
+
+    /// The supply line of a `good` in one of the regions exported.
+    fn line_of(good: &str, name: &str) -> (Config, Geography, SupplyLine) {
         let path = crate::config::configs_dir().join("regions").join(format!("{name}.json"));
         let c = with_crafts(&Config::from_file(path).unwrap());
         let geo = crate::geography::build(&c).unwrap();
         let lines = supply_lines(&c, &geo, &lacking(&c, &geo));
-        let line = lines[c.product_index("iron")].clone().expect("iron is brought in");
+        let line = lines[c.product_index(good)].clone().expect("it is brought in");
         let from_resources: Vec<bool> = lines.iter().map(Option::is_some).collect();
         assert_eq!(from_resources, from_a_resource(&c), "a line for each good made where a resource is");
         (c, geo, line)
@@ -515,7 +610,8 @@ mod tests {
         }
         let held: f64 = stock.iter().sum();
         let mut money = vec![1e6; n];
-        let r = regional_market(&mut money, &want, &place, &prices, &stock, &can, &vec![1.0; n], &line, 2.0, &geo);
+        let (like, home) = (vec![1.0; n], vec![0.0; n]);
+        let r = regional_market(&mut money, &want, &place, &prices, &stock, &can, &like, &line, 2.0, &home, None, &geo);
         for i in 0..n {
             assert!((r.sale.bought[i] - 10.0 * held / (10.0 * n as f64)).abs() < 1e-9, "the same share for each");
             assert!((1e6 - money[i] - r.sale.spent[i]).abs() < 1e-6);
@@ -528,6 +624,65 @@ mod tests {
             assert!((r.sold_by[u] - stock[u]).abs() < 1e-9, "each by its stock");
         }
         assert!(r.merchants.iter().enumerate().all(|(v, &m)| m == 0.0 || geo.town[v]), "the merchants are in towns");
+    }
+
+    #[test]
+    fn merchants_bring_salt_from_beyond_the_border_only_where_it_comes_cheaper_than_the_regions_own() {
+        let (c, geo, line) = line_of("salt", "region100k");
+        assert_eq!(iron_line("region100k").2.beyond, None, "the world sells no iron");
+        let ways = line.beyond.clone().unwrap();
+        for v in (0..c.villages.len()).filter(|&v| geo.town[v] && geo.border[v]) {
+            assert_eq!(ways[v], 1.0);
+        }
+        let asked = |makers: f64| line.share_beyond(Some(0.5), makers, 0.1);
+        let some = |s: &[f64]| s.iter().filter(|&&x| x > 0.0).count();
+        assert_eq!(some(&asked(0.01)), 0, "nobody carts it in past cheap springs");
+        assert_eq!(some(&line.share_beyond(None, 100.0, 0.1)), 0, "none is sold beyond");
+        let dear = asked(100.0);
+        for (v, &share) in dear.iter().enumerate() {
+            assert_eq!(share, if line.makers.contains(&v) { 0.0 } else { 1.0 }, "those who boil it use their own");
+        }
+        // in between, those near the border turn to the world first
+        let middling = asked(0.5);
+        let (near, far): (Vec<usize>, Vec<usize>) = (0..ways.len())
+            .filter(|v| !line.makers.contains(v))
+            .partition(|&v| 0.5 * line.way[v] >= 0.5 * ways[v] * 1.1);
+        assert!(!near.is_empty() && !far.is_empty());
+        assert!(near.iter().all(|&v| middling[v] > 0.999) && far.iter().all(|&v| middling[v] < 1.0));
+    }
+
+    #[test]
+    fn when_the_springs_run_dry_merchants_fetch_the_rest_from_beyond_for_whoever_has_the_coins() {
+        let (_, geo, line) = line_of("salt", "region100k");
+        let n = geo.town.len();
+        // two families in each place: one with coins to spare, one with few
+        let place: Vec<u32> = (0..n as u32).chain(0..n as u32).collect();
+        let prices: Vec<f64> = line.way.iter().map(|w| 0.1 * w).collect();
+        let want = vec![1.0; 2 * n];
+        let mut money: Vec<f64> = (0..2 * n).map(|i| if i < n { 100.0 } else { 1.2 * prices[i - n] }).collect();
+        let had: f64 = money.iter().sum();
+        let mut stock = vec![0.0; n];
+        for &u in &line.makers {
+            stock[u] = 0.5 * n as f64 / line.makers.len() as f64; // a quarter of what is asked for
+        }
+        let (like, home) = (vec![1.0; n], vec![0.0; n]);
+        let sell = |money: &mut [f64], beyond: Option<f64>| {
+            regional_market(money, &want, &place, &prices, &stock, &stock, &like, &line, 0.1, &home, beyond, &geo)
+        };
+        let alone = sell(&mut money.clone(), None);
+        assert!(alone.sale.bought.iter().all(|b| (b - 0.25).abs() < 1e-9), "a quarter each");
+        let r = sell(&mut money, Some(1.0));
+        assert!(r.sale.bought[..n].iter().all(|b| (b - 1.0).abs() < 1e-9), "all they need");
+        assert!(r.sale.bought[n..].iter().all(|b| (0.25..0.9).contains(b)), "as far as their coins go");
+        // every coin goes to a maker, a merchant or the world beyond, which gets its price
+        let taken = r.paid_to.iter().chain(&r.merchants).sum::<f64>() + r.to_beyond;
+        assert!((had - money.iter().sum::<f64>() - taken).abs() < 1e-9 * taken);
+        assert!((r.to_beyond - r.from_beyond).abs() < 1e-9 * r.to_beyond);
+        assert!((r.sale.sold.iter().sum::<f64>() - r.from_beyond - 0.5 * n as f64).abs() < 1e-6);
+        assert!(r.merchants.iter().all(|&m| m >= -1e-9));
+        // and the makers still have every order, so their price climbs
+        let orders = |r: &Regional| line.makers.iter().map(|&u| r.sale.demand[u]).sum::<f64>();
+        assert!((orders(&r) - orders(&alone)).abs() < 1e-9);
     }
 
     #[test]

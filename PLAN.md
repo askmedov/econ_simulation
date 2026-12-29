@@ -3932,6 +3932,7 @@ so cheap and cure it in the model, and check a century of a whole region.
   among them), and not the salt that merchants' blindness to price made
   dear. The cure in the model would be to let the region buy salt from
   beyond its border, as England did from the Bay; it can only sell there.
+  *(Section 27 lets it buy, and brings the old upper limit back.)*
 - **Off:** `--set town.merchants_bid=false --set crafts.cheaper_makers=0`.
   The two corrections (debts, orders) have no switch. With both settings
   off, five of the seven settings of section 18 give the previous commit's
@@ -4048,3 +4049,80 @@ the region six times the people it began with.
 - **Next, if wanted:** new villages on empty land; salt and other goods
   bought from beyond the region; and planning that spreads from couple to
   couple.
+
+### 27. Salt from beyond the border (built)
+
+"Let regions buy salt from outside": a region sold cloth, iron and lead to
+the world beyond its border towns but could buy only grain there. When its
+own salt boilers died or fled, salt grew dear for a year or two and families
+went without (section 25).
+
+- **What it does** (`crafts.imports`): merchants bring salt in at the border
+  towns for 0.3 rations' worth, which moves with the world's grain price,
+  plus the cost of the voyage and of the road from there.
+  - Each place buys from its own region's boilers or from beyond, whichever
+    comes cheaper, so far as it does.
+  - *What the boilers cannot fill, merchants fetch from beyond* for whoever
+    has the coins. Without this half of the rule families got only 25 to 44%
+    of their salt after a plague even with imports, for merchants stood by
+    until the boilers' price had climbed.
+  - Orders still go to the boilers, so their price rises, more people take
+    up boiling, and the region goes back to its own salt.
+  - The coins leave through the border, as those paid for grain do.
+- **Measured:** `crafts_bought` (coins paid beyond for salt a month) and
+  `staples_from_beyond` (its share of the salt sold); the viewer draws
+  "Salt from beyond".
+- **Off:** the start `own-salt` (or `--set crafts.imports=[]`). The monthly
+  records and places (but for the new columns) and the whole log are then
+  the same byte for byte as the previous commit's on the seven settings of
+  section 18. The Python model has no salt, so parity needs nothing.
+- **Centuries** (100,000 people at the start; the whole century, but for
+  people at the end):
+
+| Start, seed | | Salt, mean | dearest | Salt got, of need | worst month | Months under 70% | From beyond | most in a year | People |
+|---|---|---|---|---|---|---|---|---|---|
+| 1300, 42 | before | 0.31 | 1.55 | 82.5% | 25% | 179 | | | 117,888 |
+| | imports | 0.28 | 0.97 | 84.9% | 44% | 127 | 3.1% | 46% | 119,203 |
+| 1300, 1 | before | 0.27 | 1.09 | 84.6% | 29% | 147 | | | 121,964 |
+| | imports | 0.26 | 0.92 | 86.5% | 39% | 94 | 2.7% | 58% | 118,687 |
+| enlightened, 42 | before | 0.49 | 1.76 | 96.6% | 41% | 31 | | | 375,865 |
+| | imports | 0.49 | 0.90 | 97.1% | 61% | 20 | 1.4% | 28% | 375,527 |
+| enlightened, 1 | before | 0.49 | 1.53 | 96.8% | 40% | 24 | | | 374,553 |
+| | imports | 0.49 | 0.84 | 97.3% | 56% | 15 | 1.2% | 39% | 375,024 |
+
+  - *It is a safety net, not a trade:* 1 to 3% of a century's salt, but a
+    quarter to over half of it in the worst year. It costs 0 to 2 coins per
+    1,000 people a month, against 57 to 81 earned by crafts sold.
+  - Salt no longer doubles in price or more after an epidemic. People, pay
+    and coins end about where they did.
+- **The sanity check has its old limit back.** Section 25 let the most a good
+  may cost rise with pay, because of salt; a good more than twenty times its
+  first price is a fault again, however rich the region. None of 12
+  centuries is flagged (seven `enlightened`, four from 1300, one from
+  1750). Without imports one of six enlightened ones still is (seed 9, for 9
+  months).
+- **Tried and dropped: buying pots too.** Pots are a thing people buy more of
+  the richer they are, so a region growing rich bought them by the cartload
+  and paid with its coins: enlightened centuries ended with 12 to 17 coins a
+  head instead of 36, and pay that bought 4.3 to 6.0 instead of 10.4. Salt is
+  a small, steady need. Letting a region buy whatever is cheaper needs
+  something it can sell more of when it runs short of coins, or prices that
+  fall faster than the model's do.
+- **What it does not cure:** the 15% of its salt the region from 1300 still
+  goes without, and the 3% of the enlightened one, are families with no
+  coins at all in that month.
+- **Chosen, not measured:** the 0.3, set as remembered of medieval salt and
+  grain prices so that the region's own salt is usually the cheaper. The
+  supply beyond is without limit; England's from the Bay failed in wars.
+- **Ten years hardly change** (100,000 people, 6 seeds): 97,044 people at
+  the end against 97,012, 48.5 deaths per 1,000 a year against 48.6, and
+  the same prices and real wage.
+- **Checks:** the Rust tests (253) and the Python tests (312) pass; the
+  full sanity check passes whole under the restored limit (3,054 runs), as
+  does Python's quick one (753); village parity with Python holds; and the
+  stress test flags 3 of 67 scenarios, as before.
+- **Checked by tests:** merchants bring salt from beyond only where it comes
+  cheaper than the region's own; when the springs run dry they fetch the
+  rest for whoever has the coins; and a region whose springs fail lives on
+  salt from beyond, while without it people go short, with every invariant
+  holding.

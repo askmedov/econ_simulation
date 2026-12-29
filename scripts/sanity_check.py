@@ -56,8 +56,7 @@ DISASTERS = {
     "village died out after many years",
 }
 # A village that lasted this many months before it died out was emptied by a
-# run of bad luck, not by a broken rule; and from then on the most a good may
-# cost rises with pay (see `dearer`).
+# run of bad luck, not by a broken rule.
 MANY_YEARS = 120
 # With fewer than this share of the people it started with, a village has no
 # market: nobody makes most goods, or buys them, and their prices mean nothing.
@@ -65,18 +64,6 @@ MARKET = 0.1
 # Below this share of the most people it ever held, a village that grows fast
 # is filling up again: its houses and fields stand empty.
 REFILLING = 0.5
-
-
-def dearer(records: list, month: int) -> float:
-    """How much dearer than at first a good may be by `month` for pay alone:
-    pay over the last year against the first year's, if it has risen. (What
-    takes a day to make costs a day's pay, which over a century of growth
-    comes to many times what it was. A price that falls with pay is another
-    matter: the village is running out of coins.)"""
-    if month <= MANY_YEARS:
-        return 1.0
-    first = sum(r.wage for r in records[:12])
-    return max(1.0, sum(r.wage for r in records[month - 12:month]) / first) if first > 0 else 1.0
 
 
 def problems(sim: Simulation, extreme: bool = False) -> list[tuple[str, int]]:
@@ -127,8 +114,7 @@ def problems(sim: Simulation, extreme: bool = False) -> list[tuple[str, int]]:
         if r.population >= 20 and r.ration < 0.5:
             flag("starvation rations (below 50%)", r.month_number)
         market = r.population >= MARKET * start_pop
-        most = 20 * dearer(records, r.month_number)
-        if market and any(not start_prices[k] / 20 < v < most * start_prices[k] for k, v in r.prices.items()):
+        if market and any(not start_prices[k] / 20 < v < 20 * start_prices[k] for k, v in r.prices.items()):
             flag("a price off by 20x", r.month_number)
         if r.population >= 50 and r.jobs.get("farming", 1) == 0:
             flag("nobody farms", r.month_number)

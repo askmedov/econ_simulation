@@ -425,6 +425,7 @@ pub struct CraftsConfig {
     pub staples: Vec<(String, f64)>,
     pub comforts: Vec<(String, f64)>,
     pub exports: Vec<(String, f64, f64)>,
+    pub imports: Vec<(String, f64)>,
     pub cheaper_makers: f64,
 }
 

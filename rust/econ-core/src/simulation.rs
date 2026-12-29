@@ -91,6 +91,15 @@ struct Beyond {
     most: Vec<f64>,
 }
 
+/// What merchants brought into the region of a good this month: units, the
+/// coins they paid the world beyond for them, and units sold in all.
+#[derive(Clone, Copy, Default)]
+struct BroughtIn {
+    units: f64,
+    coins: f64,
+    of: f64,
+}
+
 /// Where a market's buyers in families get their coins.
 enum FamilyCoins {
     Theirs,           // their own savings
@@ -462,8 +471,11 @@ impl Simulation {
             }
         }
         // where a good can't be made, it costs what it takes to bring it
+        // (from the region's makers, or from the world beyond, whose price
+        // swings with its grain's but not with the region's seasons)
         let orders = crafts::orders_seen(&world.orders, config);
-        crafts::price_brought_in(&mut fair, &world.prices, &world.stock, orders, &world.supply);
+        let prices_beyond = crafts::prices_beyond(world.town.level * world.town.swing.exp(), config);
+        crafts::price_brought_in(&mut fair, &world.prices, &world.stock, orders, &world.supply, &prices_beyond);
         world.prices = fair.zip_map(&world.markup, |f, m| f * m);
 
         // 3. How well the place's stores and coming harvests cover the year
@@ -896,6 +908,7 @@ impl Simulation {
         // border towns, and the most it buys at each: so much for every
         // 1,000 of the region's people, shared among them.
         let mut crafts_sold = 0.0;
+        let mut brought_in = vec![BroughtIn::default(); config.products.len()];
         let borders: Vec<usize> = (0..n).filter(|&v| world.geo.town[v] && world.geo.border[v]).collect();
         let thousands_here = people_here.iter().sum::<f64>() / 1000.0;
         let pays_beyond: Vec<Option<Beyond>> = (0..config.products.len())
@@ -943,6 +956,8 @@ impl Simulation {
                         None,
                         pays_beyond[product].as_ref(),
                         &mut crafts_sold,
+                        prices_beyond[product],
+                        &mut brought_in[product],
                         &possible,
                     );
                 }
@@ -975,6 +990,8 @@ impl Simulation {
                         Some(lord_spend),
                         pays_beyond[product].as_ref(),
                         &mut crafts_sold,
+                        prices_beyond[product],
+                        &mut brought_in[product],
                         &possible,
                     );
                 }
@@ -996,6 +1013,8 @@ impl Simulation {
                         None,
                         pays_beyond[product].as_ref(),
                         &mut crafts_sold,
+                        prices_beyond[product],
+                        &mut brought_in[product],
                         &possible,
                     );
                     staples_bought += got.as_ref().map_or(0.0, |g| g.iter().sum::<f64>());
@@ -1019,11 +1038,18 @@ impl Simulation {
                         None,
                         pays_beyond[product].as_ref(),
                         &mut crafts_sold,
+                        prices_beyond[product],
+                        &mut brought_in[product],
                         &possible,
                     );
                 }
             }
         }
+        let staples_from_beyond = {
+            let staples = (0..brought_in.len()).filter(|&p| config.products[p].use_ == "staple");
+            let (units, of) = staples.fold((0.0, 0.0), |(u, o), p| (u + brought_in[p].units, o + brought_in[p].of));
+            div_or(units, of, 0.0)
+        };
         let bought_food = bought[food].clone().expect("grain market");
         let mut bought_fuel = bought[fuel].clone().unwrap_or_else(|| vec![0.0; n_hh]);
         let coal_bought = world.coal.as_ref().and_then(|c| bought[c.product].clone()).unwrap_or(vec![0.0; n_hh]);
@@ -1837,6 +1863,8 @@ impl Simulation {
             wool_sold: sum(&wool_by_place),
             staples_bought: div_or(staples_bought, staples_needed, 1.0),
             crafts_sold,
+            crafts_bought: brought_in.iter().map(|b| b.coins).sum(),
+            staples_from_beyond,
             coins_lost: world.town.coins_lost,
             emigrants: sum(&moves.left) as i64,
             immigrants: sum(&moves.arrived) as i64,
@@ -2174,6 +2202,8 @@ fn trade(
     lord_spend: Option<Vec<f64>>,
     beyond: Option<&Beyond>,
     sold_beyond: &mut f64,
+    price_beyond: Option<f64>,
+    brought_in: &mut BroughtIn,
     possible: &Grid,
 ) -> Option<Vec<f64>> {
     let n = world.n_locations();
@@ -2243,9 +2273,23 @@ fn trade(
         let held = world.stock.column(product);
         let b = seller.expect("a business makes every good");
         let can = possible.column(b);
+        let from_beyond = line.share_beyond(price_beyond, at_makers, config.map.full_load_margin);
         let r = crafts::regional_market(
-            &mut money, &want, &place, &prices, &held, &can, &favour, &line, at_makers, &world.geo,
+            &mut money,
+            &want,
+            &place,
+            &prices,
+            &held,
+            &can,
+            &favour,
+            &line,
+            at_makers,
+            &from_beyond,
+            price_beyond,
+            &world.geo,
         );
+        world.town.purse += r.to_beyond;
+        *brought_in = BroughtIn { units: r.from_beyond, coins: r.to_beyond, of: r.sale.sold.iter().sum() };
         for v in 0..n {
             let s = world.stock.at(v, product);
             *s = (*s - r.sold_by[v]).max(0.0);

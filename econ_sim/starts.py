@@ -226,6 +226,11 @@ STARTS: tuple[Start, ...] = (
         set=(("lives.enabled", False),),
     ),
     Start(
+        "own-salt",
+        "The world beyond sells the region no salt, only grain",
+        set=(("crafts.imports", ()),),
+    ),
+    Start(
         "large-families",
         "However many of their children live, couples take all who come",
         set=(("planning.enabled", False),),

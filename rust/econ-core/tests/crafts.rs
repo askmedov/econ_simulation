@@ -3,7 +3,9 @@
 //! needs it (the smiths, every family, the potters); and the region's crafts
 //! sold beyond it at the border towns.
 
+use econ_core::checks::broken_invariants;
 use econ_core::config::{configs_dir, standard_region, Config, Standard};
+use econ_core::metrics::MonthRecord;
 use econ_core::Simulation;
 
 fn region(name: &str) -> Config {
@@ -128,6 +130,39 @@ fn the_world_beyond_buys_the_regions_crafts_at_its_border_towns() {
     c.crafts.exports.clear();
     let mut sim = Simulation::new(c).unwrap();
     assert!(sim.run().iter().all(|r| r.crafts_sold == 0.0));
+}
+
+#[test]
+fn a_region_whose_springs_fail_lives_on_salt_from_beyond_and_without_it_goes_short() {
+    // (the last of two years with the pans at a tenth of their usual pace)
+    let last_year = |imports: bool| {
+        let mut c = region("region100k");
+        c.months = 24;
+        if !imports {
+            c.crafts.imports.clear();
+        }
+        let mut sim = Simulation::new(c).unwrap();
+        let b = business(&sim, "saltworks");
+        for v in 0..sim.config.villages.len() {
+            let skill = sim.world.skill.get(v, b);
+            sim.world.skill.set(v, b, 0.1 * skill);
+        }
+        sim.run();
+        assert_eq!(broken_invariants(&sim.world), Vec::<String>::new());
+        let mean = |of: fn(&MonthRecord) -> f64| sim.records[12..].iter().map(of).sum::<f64>() / 12.0;
+        let salt = |r: &MonthRecord| r.prices.iter().find(|(good, _)| good == "salt").unwrap().1;
+        (
+            mean(|r| r.staples_bought),
+            mean(|r| r.staples_from_beyond),
+            mean(|r| r.crafts_bought),
+            sim.records[12..].iter().map(salt).sum::<f64>() / 12.0,
+        )
+    };
+    let (open, closed) = rayon::join(|| last_year(true), || last_year(false));
+    assert!(open.0 > closed.0 + 0.2, "families got {:.2} of their salt, and {:.2} without it", open.0, closed.0);
+    assert!(open.1 > 0.5 && open.2 > 0.0, "most of it from beyond: {open:?}");
+    assert_eq!((closed.1, closed.2), (0.0, 0.0));
+    assert!(open.3 < closed.3, "and it is cheaper: {open:?} against {closed:?}");
 }
 
 #[test]

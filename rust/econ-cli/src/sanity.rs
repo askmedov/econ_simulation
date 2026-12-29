@@ -41,8 +41,7 @@ const DISASTERS: [&str; 4] = [
     "village died out after many years",
 ];
 /// A village that lasted this many months before it died out was emptied by a
-/// run of bad luck, not by a broken rule; and from then on the most a good
-/// may cost rises with pay (see `dearer`).
+/// run of bad luck, not by a broken rule.
 const MANY_YEARS: i64 = 120;
 /// With fewer than this share of the people it started with, a village has no
 /// market: nobody makes most goods, or buys them, and their prices mean nothing.
@@ -117,24 +116,6 @@ fn is_close(a: f64, b: f64) -> bool {
     (a - b).abs() <= (1e-6 * a.abs().max(b.abs())).max(1e-6)
 }
 
-/// How much dearer than at first a good may be by `month` for pay alone: pay
-/// over the last year against the first year's, if it has risen. (What takes
-/// a day to make costs a day's pay, which over a century of growth comes to
-/// many times what it was. A price that falls with pay is another matter: the
-/// village is running out of coins.)
-fn dearer(records: &[MonthRecord], month: i64) -> f64 {
-    if month <= MANY_YEARS {
-        return 1.0;
-    }
-    let pay = |months: &[MonthRecord]| months.iter().map(|r| r.wage).sum::<f64>();
-    let (first, last) = (pay(&records[..12]), pay(&records[month as usize - 12..month as usize]));
-    if first > 0.0 {
-        (last / first).max(1.0)
-    } else {
-        1.0
-    }
-}
-
 /// (problem, month number) for everything implausible in a finished run. In
 /// an `extreme` setting (e.g. no food at all) famine is the right answer, so
 /// only impossible values are flagged.
@@ -198,8 +179,7 @@ pub fn problems(sim: &Simulation, extreme: bool) -> Vec<(String, i64)> {
             flag("starvation rations (below 50%)", m);
         }
         let market = r.population as f64 >= MARKET * start_pop as f64;
-        let most = 20.0 * dearer(records, m);
-        if market && r.prices.iter().zip(&start_prices).any(|((_, v), s)| !(s / 20.0 < *v && *v < most * s)) {
+        if market && r.prices.iter().zip(&start_prices).any(|((_, v), s)| !(s / 20.0 < *v && *v < 20.0 * s)) {
             flag("a price off by 20x", m);
         }
         let farmers = r.jobs.iter().find(|(name, _)| name == "farming").map_or(1, |(_, k)| *k);
@@ -419,11 +399,6 @@ mod tests {
     /// A finished run of one village in which, month by month, so many people
     /// live and iron costs so many times what it did at first.
     fn story(people: &[(i64, f64)]) -> Vec<String> {
-        story_with_pay(people, |_| 1.0)
-    }
-
-    /// The same, with pay in each month so many times what it was at first.
-    fn story_with_pay(people: &[(i64, f64)], pay: impl Fn(usize) -> f64) -> Vec<String> {
         let mut config = econ_core::config::default_config();
         config.months = 1;
         let mut sim = Simulation::new(config).unwrap();
@@ -435,7 +410,6 @@ mod tests {
             .map(|(i, &(people, times))| {
                 let mut r = usual.clone();
                 r.month_number = i as i64 + 1;
-                r.wage *= pay(i);
                 (r.population, r.workers, r.children, r.elderly) = (people, people, 0, 0);
                 (r.births, r.deaths) = (0, 0);
                 r.prices.iter_mut().filter(|(name, _)| name == "iron").for_each(|(_, p)| *p *= times);
@@ -452,17 +426,6 @@ mod tests {
         let months = |people: i64| [vec![(1000, 1.0); 12], vec![(people, 0.04); 24]].concat();
         assert_eq!(story(&months(400)), ["a price off by 20x"]);
         assert!(story(&months(60)).is_empty(), "sixty people of a thousand make no market");
-    }
-
-    #[test]
-    fn after_many_years_a_good_may_cost_more_as_pay_rises_but_not_less_as_it_falls() {
-        let dear_from = |year: usize| [vec![(1000, 1.0); 12 * year], vec![(1000, 30.0); 12]].concat();
-        assert_eq!(story(&dear_from(40)), ["a price off by 20x"]);
-        assert!(story_with_pay(&dear_from(40), |i| if i < 240 { 1.0 } else { 4.0 }).is_empty(), "pay is fourfold");
-        assert_eq!(story_with_pay(&dear_from(8), |i| if i < 12 { 1.0 } else { 4.0 }), ["a price off by 20x"]);
-        let cheap = [vec![(1000, 1.0); 480], vec![(1000, 0.04); 12]].concat();
-        let falls = |i| if i < 400 { 1.0 } else { 0.04 };
-        assert_eq!(story_with_pay(&cheap, falls), ["a price off by 20x"], "the village has run out of coins");
     }
 
     #[test]

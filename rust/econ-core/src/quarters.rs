@@ -246,6 +246,8 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
         wool_sold: sum(|m| m.wool_sold),
         staples_bought: mean(|m| m.staples_bought),
         crafts_sold: sum(|m| m.crafts_sold),
+        crafts_bought: sum(|m| m.crafts_bought),
+        staples_from_beyond: mean(|m| m.staples_from_beyond),
         coins_lost: last.coins_lost, // (since the start)
         emigrants: count(|m| m.emigrants),
         immigrants: count(|m| m.immigrants),

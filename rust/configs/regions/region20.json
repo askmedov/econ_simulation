@@ -1059,6 +1059,12 @@
     2.0
    ]
   ],
+  "imports": [
+   [
+    "salt",
+    0.3
+   ]
+  ],
   "cheaper_makers": 2.0
  },
  "finance": {
