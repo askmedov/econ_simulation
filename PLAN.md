@@ -4212,12 +4212,12 @@ villages.
   who weigh it against a farm hand's pay.
 - **Ten years do not change at all:** nobody founds a village in the first
   ten years of any of six seeds from 1300.
-- **A small region can tip either way.** In the region of 20 villages,
-  whether it comes through one bad dearth with its coins decides its pay for
-  decades, and a village more or less can decide that. The test that coal
-  makes pay buy more (40 years from 1750) is therefore run without new
-  villages. With them it still does on average over six seeds, 1.87 against
-  1.57, but only in three of the six; without them, in all six.
+- **Why the luck is kept apart:** in the first version a new village shifted
+  everyone's luck, and coal seemed to make pay buy more in only three of six
+  seeds of the region of 20 villages (40 years from 1750). That was two runs
+  with different plagues, not coal. With luck of their own for new villages
+  it does so in all six: 1.79 against 1.44 without coal, in the last ten
+  years (1.69 against 1.38 where nobody founds villages).
 - **What it leaves out:** the villages there were at the start do not clear
   their own waste; no new towns or roads appear, only paths; new villages pay
   the state's tax, but their lord has no land, labour days or rent there; and
@@ -4228,10 +4228,9 @@ villages.
   founding slowed as the best was taken are as remembered of medieval
   England, without sources looked up.
 - **Checks:** the Rust tests (266) and the Python tests (312) pass; the full
-  sanity check passes whole (3,054 runs), as does Python's quick one (753).
-  Being run again since new villages have luck of their own: the comparison
-  with the previous commit, village parity, the stress test, ten years from
-  six seeds and the coal figures above.
+  sanity check passes whole (3,054 runs), as does Python's quick one (753);
+  village parity with Python holds; and the stress test flags 3 of 67
+  scenarios, as before.
 - **Checked by tests:** a map has the same sites in every run, each well away
   from the rest; nobody opens a site where there is land to spare; a run is
   the same until its first village is founded; two runs that found different
