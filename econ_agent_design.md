@@ -3,7 +3,7 @@
 Status: **a design, nothing built.** Written December 2026.
 
 - **Decided** marks what the user has settled.
-- **Proposed** marks a recommendation still open to change.
+- The rest is proposed, and open to change.
 - Every number is a starting guess to calibrate, unless it is given as
   today's.
 
@@ -22,6 +22,12 @@ satisfied everyone is next month.
 3. Satisfaction sets **how many** families leave a place and **which**. The
    place's score then only guides where they go.
 4. No divorces for now.
+5. Grown, unmarried children may leave on their own.
+6. Families pay healers a small fee; those on the council's relief pay
+   nothing.
+7. Families judge security, family and standing half against their own past
+   and half against their neighbours.
+8. Rest waits until there is a time budget, which comes with schooling.
 
 ## 2. What the engine does today
 
@@ -45,7 +51,7 @@ satisfied everyone is next month.
 **Its members** differ in age, health, trade and experience, and each counts
 in how satisfied the family is.
 
-**Proposed: grown, unmarried children may leave on their own.** They compare
+**Grown, unmarried children may leave on their own.** They compare
 staying with going. The family then loses a worker and has one mouth less to
 feed, so a crowded holding pushes its young out and a short-handed one keeps
 them.
@@ -244,10 +250,7 @@ so that paired runs still share their luck.
 
 ## 12. Still open
 
-1. May grown children leave on their own? (Proposed: yes.)
-2. Do families pay healers? (Proposed: a small fee, free for those on
-   relief.)
-3. Do families judge themselves half by their neighbours? More weight on
-   neighbours makes envy matter more, and spreads discontent when a few grow
-   rich.
-4. Is it all right to leave rest out until there is a time budget?
+Nothing that stops the first step. The numbers marked as guesses are settled
+by calibration as each step is built. Marriage and children, apprenticeship
+and schooling, and the time budget need a design of their own before their
+turn comes.
