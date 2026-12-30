@@ -256,12 +256,12 @@ validation runs.
   PLAN.md, "Rust engine", section 29; the user's direction): where a town
   would be the nearest market for as many people as a town usually serves,
   sixty families of craftsmen and people with little land may found one
-  beside a village. From 1300 nobody does; in an enlightened century 6 to 8
+  beside a village. From 1300 nobody does; in an enlightened century 4 to 8
   join a region of 100,000's ten. They move trade and people more than they
   make: the old towns end with a tenth fewer people, cloth is some 6%
   cheaper in the villages that change market and their weavers earn as much
   less, and the region as a whole is no richer than chance would make it.
-  Two runs of the same century differ by about 2% in what pay buys from a
+  Two runs of the same century differ by 1 to 2% in what pay buys from a
   change too small to matter: compare four seeds or more. The start
   `no-new-towns` gives the old results, month for month.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,

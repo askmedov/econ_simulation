@@ -4254,3 +4254,127 @@ villages.
 - **Next, if wanted:** old villages clearing their own waste; new market
   towns where new villages cluster; and rents on new land, which paid for
   much of the founding.
+
+### 29. New market towns (built)
+
+"Market towns": a region of 100,000 kept the ten towns it began with, though
+an enlightened century puts almost four times the people around them, and
+sixty new villages between them.
+
+- **Where** (`new_towns.rs`; its settings are `NewTownsConfig`): beside a
+  village at least 8 km from every other town, one site after another
+  wherever a town would be the nearest market for the most land: 14 sites in
+  a region of 100,000. Like those for villages they come from the map alone,
+  under the same names in every run ("Newmarket 1" would serve the most),
+  and are listed after them.
+- **When:** each October, a site may be opened if a town there would be the
+  nearest market for as many country people as a town serves where the land
+  holds its usual number (8,900 here): a chance of 5% a year then, and 10%
+  with twice as many. People on new villages' land count like any others.
+- **Who:** sixty families from the villages it will serve and the towns that
+  served them, the nearer the likelier. They work at a craft or hold less
+  than half the usual share of land, owe nobody, have two grown workers and
+  three months' food or the coins for it, and live no better at home than
+  people do in the market town they know.
+- **What moves:** the families with their coins and stores, the tools, coins
+  and supplies they worked with, and the grain dealers who bought from those
+  villages, with the coins they did it with and some of their grain. Land
+  and animals stay behind. From then on it is a town like the others: no
+  fields, better craftsmen, foul water, dealers, harvest hands for the
+  villages around, and people moving in from the country. The moneylenders
+  stay in the old town and go on lending as before: a new town has none of
+  its own.
+- **A new town adds a way and closes none.** The first version did close
+  some, and made everyone poorer: real wages were 3 to 7% lower in the last
+  ten years in each of four seeds. Three rules had been written for a map
+  that never changes:
+  - a village heard of better ways of working only in its own market area,
+    so a new town cut it off from the places it had learned from;
+  - iron, salt, pots and coal reached a village only through its own market
+    town, so they paid for one more leg;
+  - each town had routes to its six nearest towns, so a new neighbour pushed
+    a farther one off the list, and news and goods took more steps
+    everywhere.
+
+  Now the old towns keep their routes to each other, and a village still
+  hears the news of the town it used to go to and buys what comes from there
+  if that is cheaper (`Geography.went_to`). A test checks it place by place,
+  for news and for each of these goods.
+- **Measured:** `new_towns` (lived in now) and `new_town_people`. The
+  chronicle tells of each founding, how many villages trade there and where
+  most of its people came from. On the page a new town joins the map as a
+  hollow square with its name; a village's panel names the market it goes to
+  in the quarter shown; and two charts count the towns and their people. On
+  a page of a big region, shown by market town, a new town is counted with
+  the one its country went to before.
+- **Off:** the start `no-new-towns` (or `--set new_towns.enabled=false`). The
+  monthly records and places (but for the new columns) and the whole log are
+  then the same byte for byte as the previous commit's on the seven settings
+  of section 18. With it on, a run is the same until its first town is
+  founded. Parity with Python is checked with it off.
+- **How far chance alone goes.** A century is not steady under small
+  changes: with one price setting changed by a millionth, the same four
+  seeds end up with pay that buys 1 to 2% more or less over the last sixty
+  years, and up to 7% in a single decade. So a mean over four seeds shows
+  nothing smaller than about 1 or 2%.
+- **Centuries** (100,000 people at the start, 4 seeds each: 42, 1, 0, 5;
+  means, "last" being the last ten years):
+
+| Start | | People at the end | Real wage | last | Grain | Soil at the end | Deaths per 1,000 | Landless |
+|---|---|---|---|---|---|---|---|---|
+| enlightened | before | 384,799 | 6.01 | 10.7 | 0.87 | 0.66 | 24.6 | 21% |
+| | new towns | 384,069 | 6.00 | 10.7 | 0.87 | 0.66 | 24.6 | 21% |
+
+  - *From 1300 nobody founds a town in any of the four seeds*, and every
+    month is the same as before: the country never fills up enough for one
+    more.
+  - *In an enlightened century 4 to 8 are founded*, the first between year
+    27 and year 35 and two in three of them from year 74 on. At the end 6,000 to
+    12,000 people live in them, 2 to 3% of the region.
+  - *The region as a whole is neither richer nor poorer* than chance would
+    make it: pay buys 0.3% less over the century, and -3.2 to +1.5% in the
+    last ten years, seed by seed.
+  - *What moves is who trades where.* Years 81 to 100 beside the same years
+    without new towns, mean of the four seeds and their range:
+
+| | Old towns | Villages that changed market | Other villages |
+|---|---|---|---|
+| People | -10% (-11 to -8) | -2% (-4 to -1) | 0% (0 to +1) |
+| Price of cloth | +1% (-2 to +3) | -6% (-12 to -1) | 0% (-2 to +3) |
+| A weaver's pay | +1% (-1 to +2) | -7% (-11 to -3) | 0% (-1 to +2) |
+| A farm hand's pay | | +2% (0 to +4) | -1% (-2 to 0) |
+| Cost of living | +2% (-1 to +5) | -2% (-4 to +1) | 0% (-1 to +2) |
+
+    The new towns' people come mostly out of the old ones, whose dealers
+    hold a ninth fewer coins. The villages that change market are
+    5 km from it instead of 8 and lose 21 to 22% of a price to carting
+    instead of 26%. The new town's weavers sell to them more cheaply, so
+    their own weavers earn less.
+- **Ten years do not change at all:** in a region of 100,000 nobody founds a
+  town in the first ten years of any of six seeds from 1300.
+- **Chosen, not measured:** the 8 km, the 5% a year, the sixty families and
+  what each must have. Bracton, about 1250, held a market within 6 2/3 miles
+  (10.7 km) of another unlawful, a third of a day's journey of twenty miles;
+  Michael Reed, writing on Buckinghamshire's markets, finds little evidence
+  of so clear a rule. The region's own
+  towns lie as near as 9 km, and at 10.7 km its map has room for two sites
+  only.
+- **What it leaves out:** a new town has no moneylenders and no fields of its
+  own, nobody gives it up again if it fails (it may still empty), no village
+  grows into a town by itself, and the lord who founds it neither pays for it
+  nor draws its tolls.
+- **Checks:** the Rust tests (273) and the Python tests (312) pass; the full
+  sanity check passes whole (3,054 runs), as does Python's quick one (753);
+  village parity with Python holds; and the stress test flags 3 of 67
+  scenarios, as before.
+- **Checked by tests:** a map has the same sites for towns in every run, each
+  a day's trade from the rest; nobody founds one where the towns there are
+  serve well enough; craftsmen and families with little land found it with
+  what they have and nothing is made or lost; a new town takes away no way to
+  market, no news and no goods; a village founded the same autumn still finds
+  its lenders; a run is the same until its first new town, and every
+  invariant holds each month after; and off, a region keeps the towns it
+  had.
+- **Next, if wanted:** lenders of its own for a new town; old villages
+  clearing their own waste; and rents and tolls, which paid for much of the
+  founding.
