@@ -5,7 +5,7 @@ use crate::conditions::{Answer, Conditions};
 use crate::decide::{weigh, Weighing};
 use crate::life::{Moment, Notes};
 use crate::luck::Ask;
-use crate::person::{Person, Words, COARSE, FINE, NOBODY};
+use crate::person::{Person, Words, APPRENTICED, COARSE, FINE, NOBODY};
 use crate::place::Place;
 use crate::settings::{Settings, OLDEST};
 use crate::totals::Totals;
@@ -74,9 +74,12 @@ pub(crate) fn births(place: &mut Place, conditions: &Conditions, moment: &Moment
             used_security: mother.used_security,
             used_family: mother.used_family,
             used_standing: mother.used_standing,
-            // (it will take up its mother's trade or its father's)
+            // (where it will help; and it will have the best chance of being
+            // apprenticed in it)
             trade: if female { mother.trade } else { father.trade },
             keeps: mother.keeps,
+            used_rest: mother.used_rest,
+            rests: (s.usual_rest * COARSE + 0.5) as u8,
             came: (moment.quarter + 1) as i16,
             female,
             ..Person::default()
@@ -118,6 +121,7 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
         home.grown -= !child as u16;
         home.earned -= p.earned as u32;
         place.workers[p.trade as usize] -= !child as u32;
+        place.apprentices[p.trade as usize] -= (child && p.busy == APPRENTICED) as u32;
     }
 
     // Taken away: the last in the list takes the room of each. (From the

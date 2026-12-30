@@ -11,6 +11,12 @@ pub const HEALING: usize = 3;
 pub const TEACHING: usize = 4;
 pub const TRADE_NAMES: [&str; TRADES] = ["farming", "woodcutting", "crafts", "healing", "teaching"];
 
+/// What somebody is busy with, besides working and resting: nothing, going to
+/// school, or (a child) learning a trade from a master.
+pub const NOTHING: u8 = 0;
+pub const STUDYING: u8 = 1;
+pub const APPRENTICED: u8 = 2;
+
 /// Nobody: no spouse, or a mother or father not known here.
 pub const NOBODY: u32 = 0;
 
@@ -37,13 +43,15 @@ pub struct Person {
     pub father: u32,
     pub spouse: u32,
     pub born: i16,
-    /// When they took up their trade. (A child's: when it will.)
+    /// When they took up their trade. (A child's: when it will, unless it is
+    /// apprenticed.)
     pub since: i16,
     /// Their home, by its number in their place.
     pub home: u16,
-    /// Their trade, or for a child the one it will take up.
+    /// Their trade. For a child the one it is apprenticed in, or else that of
+    /// its mother or father, where it helps.
     pub trade: u8,
-    /// Years taught.
+    /// Quarters taught.
     pub schooling: u8,
     pub female: bool,
     pub reads: bool,
@@ -92,8 +100,12 @@ pub struct Person {
     pub came: i16,
     /// How strong a single person's wish to marry is, as `urge`.
     pub wish: u16,
-    /// Room for what studying will need.
-    pub spare: [u16; 3],
+    pub used_rest: u16,
+    /// The share of their days they rest, in 255ths.
+    pub rests: u8,
+    /// `NOTHING`, `STUDYING` or `APPRENTICED`.
+    pub busy: u8,
+    pub spare: u16,
 }
 
 const _: () = assert!(std::mem::size_of::<Person>() == 64);
@@ -157,9 +169,10 @@ impl<L: Lanes> Words<L> {
     pub fn trade(&self) -> L::Whole {
         L::part::<16>(self.first[5], 0xFF)
     }
+    /// Years taught.
     #[inline(always)]
     pub fn schooling(&self) -> L {
-        L::from_whole(L::part::<24>(self.first[5], 0xFF))
+        L::from_whole(L::part::<24>(self.first[5], 0xFF)) * L::all(0.25)
     }
     #[inline(always)]
     pub fn female(&self) -> L::Whole {
@@ -197,13 +210,14 @@ impl<L: Lanes> Words<L> {
     pub fn health(&self) -> L {
         share_of_65535(L::part::<0>(self.second[0], 0xFFFF))
     }
-    /// Security, family and standing they are used to.
+    /// Security, family, standing and rest they are used to.
     #[inline(always)]
-    pub fn used(&self) -> [L; 3] {
+    pub fn used(&self) -> [L; 4] {
         [
             share_of_65535(L::part::<0>(self.second[1], 0xFFFF)),
             share_of_65535(L::part::<16>(self.second[1], 0xFFFF)),
             share_of_65535(L::part::<0>(self.second[2], 0xFFFF)),
+            share_of_65535(L::part::<16>(self.second[6], 0xFFFF)),
         ]
     }
     #[inline(always)]
@@ -213,6 +227,14 @@ impl<L: Lanes> Words<L> {
     #[inline(always)]
     pub fn wish(&self) -> L {
         L::from_whole(L::part::<0>(self.second[6], 0xFFFF)) * L::all(1.0 / URGE)
+    }
+    #[inline(always)]
+    pub fn rests(&self) -> L {
+        share_of_255(L::part::<0>(self.second[7], 0xFF))
+    }
+    #[inline(always)]
+    pub fn busy(&self) -> L::Whole {
+        L::part::<8>(self.second[7], 0xFF)
     }
     #[inline(always)]
     pub fn family(&self) -> L {
@@ -241,10 +263,11 @@ impl<L: Lanes> Words<L> {
         self.second[0] = L::or(health, L::shift_left::<16>(satisfaction));
     }
     #[inline(always)]
-    pub fn set_used(&mut self, used: [L; 3]) {
-        let [security, family, standing] = used.map(|u| (u * L::all(FINE)).to_whole());
+    pub fn set_used(&mut self, used: [L; 4]) {
+        let [security, family, standing, rest] = used.map(|u| (u * L::all(FINE)).to_whole());
         self.second[1] = L::or(security, L::shift_left::<16>(family));
         self.second[2] = L::or(standing, L::and(self.second[2], 0xFFFF_0000));
+        self.second[6] = L::or(L::and(self.second[6], 0xFFFF), L::shift_left::<16>(rest));
     }
     #[inline(always)]
     pub fn set_urge(&mut self, urge: L) {
@@ -271,6 +294,12 @@ impl<L: Lanes> Words<L> {
             L::and(self.second[4], 0xFFFF),
             L::or(L::shift_left::<16>(mind.to_whole()), L::shift_left::<24>(keeps)),
         );
+    }
+
+    #[inline(always)]
+    pub fn set_rests(&mut self, rests: L) {
+        let rests = (rests * L::all(COARSE)).to_whole();
+        self.second[7] = L::or(L::and(self.second[7], 0xFFFF_FF00), rests);
     }
 
     /// Puts the second half of their records back.
@@ -375,16 +404,21 @@ mod tests {
             earned: 17,
             came: -30,
             wish: 4096,
-            spare: [18; 3],
+            used_rest: 13107,
+            rests: 102,
+            busy: 19,
+            spare: 18,
         };
         let mut words = Words::<f32>::of(&[person]);
         assert_eq!((words.id(), words.spouse(), words.age(10) as i32, words.practice(10)), (1, 4, 310, 30.0));
-        assert_eq!((words.trade(), words.schooling(), words.female(), words.reads()), (6, 7.0, 1, 0));
+        assert_eq!((words.trade(), words.schooling(), words.female(), words.reads()), (6, 1.75, 1, 0));
         let near = |a: &[f32], b: &[f32]| assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5), "{a:?} {b:?}");
         near(&[words.caution(), words.patience(), words.thrift(), words.ambition()], &[0.2, 0.4, 0.6, 0.8]);
         near(&[words.attachment(), words.stayed(10)], &[0.2, 40.0]);
         near(&[words.wish()], &[0.5]);
-        near(&words.used(), &[0.4, 0.6, 0.8]);
+        near(&words.used(), &[0.4, 0.6, 0.8, 0.2]);
+        near(&[words.rests()], &[0.4]);
+        assert_eq!(words.busy(), 19);
         near(&[words.health(), words.urge(), words.family(), words.grief()], &[0.2, 1.0, 0.2, 0.4]);
         assert_eq!((words.children(), words.mind(), words.keeps(), words.earned()), (14.0, 15.0, 16.0, 17.0));
 
@@ -394,7 +428,8 @@ mod tests {
         assert_eq!(copy[0], person);
         // ...and each thing set changes only itself.
         words.set_health_and_satisfaction(1, 2);
-        words.set_used([0.0, 1.0, 0.0]);
+        words.set_used([0.0, 1.0, 0.0, 1.0]);
+        words.set_rests(0.2);
         words.set_urge(2.0);
         words.set_parts([3, 4, 5, 6]);
         words.set_grief(7);
@@ -403,7 +438,7 @@ mod tests {
         let mut expected = Person { health: 1, satisfaction: 2, used_security: 0, used_family: 65535, ..person };
         (expected.used_standing, expected.urge, expected.grief, expected.mind) = (0, 16384, 7, 8);
         (expected.provided, expected.security, expected.family, expected.standing) = (3, 4, 5, 6);
-        expected.keeps = 15;
+        (expected.keeps, expected.used_rest, expected.rests) = (15, 65535, 51);
         assert_eq!(copy[0], expected);
     }
 }

@@ -29,6 +29,8 @@ pub enum Ask {
     /// Which single people one meets, and how much one likes each of them.
     Meet = 96,
     Likes = 100,
+    /// Whether a quarter at school was of any use to somebody grown.
+    Learns = 104,
     /// Setting up a place (many draws, with numbers of their own).
     Founding = 128,
 }

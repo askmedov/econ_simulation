@@ -4,7 +4,7 @@
 use crate::conditions::Conditions;
 use crate::country::Country;
 use crate::founding::Founding;
-use crate::person::{HEALING, TRADES, WOODCUTTING};
+use crate::person::{HEALING, TEACHING, TRADES, WOODCUTTING};
 use crate::place::Place;
 
 #[derive(Clone, Debug)]
@@ -28,6 +28,8 @@ pub struct StandIn {
     /// How many a healer has time for in a quarter. (With the usual fee it
     /// makes a healer's pay.)
     pub patients_a_healer: f32,
+    /// How many pupils a teacher has seats for.
+    pub pupils_a_teacher: f32,
 }
 
 impl Default for StandIn {
@@ -45,6 +47,7 @@ impl Default for StandIn {
             takes_in: 0.03,
             jobs,
             patients_a_healer: 15.0,
+            pupils_a_teacher: 10.0,
         }
     }
 }
@@ -74,8 +77,11 @@ impl StandIn {
             pay: std::array::from_fn(|t| self.usual.pay[t] * if t <= WOODCUTTING { land } else { town_pay }),
             food_price: (self.usual.food_price as f32 * town_food).round() as u32,
             homes: homes.saturating_sub(place.households).min(takes_in),
-            openings: std::array::from_fn(|t| ((self.jobs[t] * grown + 0.5) as u32).saturating_sub(place.workers[t])),
+            openings: std::array::from_fn(|t| {
+                ((self.jobs[t] * grown + 0.5) as u32).saturating_sub(place.workers[t] + place.apprentices[t])
+            }),
             healer_room: (place.workers[HEALING] as f32 * self.patients_a_healer) as u32,
+            school_room: (place.workers[TEACHING] as f32 * self.pupils_a_teacher) as u32,
             ..self.usual.clone()
         }
     }

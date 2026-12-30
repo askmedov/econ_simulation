@@ -1,5 +1,7 @@
 //! Every number of the rules, and the tables worked out from them.
 
+use crate::person::TRADES;
+
 /// Ages have a table entry each year up to this one, which stands for all
 /// beyond it.
 pub const OLDEST: usize = 127;
@@ -53,6 +55,38 @@ pub struct Settings {
     pub learning_quarters: f32,
     /// The share of a sound worker's work that health 0 would leave.
     pub work_when_ill: f32,
+    /// The share of their days people usually rest: pay is for a quarter's
+    /// work with so much rest in it. (Around 1300 Sundays and holy days came to
+    /// a quarter of the year or more.)
+    pub usual_rest: f32,
+    /// From this age children help in their mother's or father's trade; by the
+    /// time they are grown it comes to this share of a practised worker's work.
+    pub helps_from: i32,
+    pub helps: f32,
+
+    // --- School and apprenticeship ---
+    /// Children may go to school from this age, and be apprenticed from this.
+    pub study_from: i32,
+    pub apprentice_from: i32,
+    /// People think of this many quarters' school at a time.
+    pub course: f32,
+    /// The share of their days it takes a grown person.
+    pub study_time: f32,
+    /// Children learn all they are taught. For grown people the share falls to
+    /// the second number by the age of the first.
+    pub learns_less: (f32, f32),
+    /// After so many quarters taught one reads.
+    pub reads_after: u8,
+    /// How much more work of each trade those do who have been taught for
+    /// long.
+    pub schooling_does: [f32; TRADES],
+    /// How much the pay a child will have once grown weighs, against pay now.
+    pub childs_future: f32,
+    /// How likely those who don't read think it that reading would get them
+    /// into a learned trade.
+    pub hope: f32,
+    /// How big a step going to school is, against a change of trade.
+    pub step_study: f32,
     /// A baby eats this share of a grown person's food, more each year until
     /// `full_ration_age`.
     pub baby_ration: f32,
@@ -93,9 +127,12 @@ pub struct Settings {
     /// each quarter: up in about a year, down in about three.
     pub used_up: f32,
     pub used_down: f32,
-    /// How much security, family and standing weigh, before traits; thrift
-    /// adds up to 1 to the first and ambition up to 1 to the last.
-    pub weights: (f32, f32, f32),
+    /// The rest part is rest / (rest + this), of the share of their days they
+    /// rest.
+    pub half_rested: f32,
+    /// How much security, family, standing and rest weigh, before traits;
+    /// thrift adds up to 1 to security and ambition up to 1 to standing.
+    pub weights: [f32; 4],
 
     // --- Children ---
     /// A child's traits lie within this of its parents' average. (Averaging
@@ -128,6 +165,11 @@ pub struct Settings {
     /// most they would keep.
     pub keeps_step: f32,
     pub keeps_most: f32,
+    /// The share of their days a person would rest more or less in one step,
+    /// the least and the most they would, and how big a step it is.
+    pub rest_step: f32,
+    pub rest_within: (f32, f32),
+    pub step_rest: f32,
     /// How big a step moving is, against a change of trade.
     pub step_moving: f32,
     /// What leaving a place costs the most attached once they are rooted there
@@ -218,6 +260,19 @@ impl Default for Settings {
             beginner: 0.6,
             learning_quarters: 6.0,
             work_when_ill: 0.4,
+            usual_rest: 0.3,
+            helps_from: 7,
+            helps: 0.3,
+            study_from: 7,
+            apprentice_from: 12,
+            course: 8.0,
+            study_time: 0.3,
+            learns_less: (40.0, 0.3),
+            reads_after: 8,
+            schooling_does: [0.0, 0.0, 0.1, 0.25, 0.25],
+            childs_future: 1.0,
+            hope: 0.05,
+            step_study: 1.25,
             baby_ration: 0.3,
             full_ration_age: 16.0,
             spoils_one_in: 12,
@@ -237,24 +292,28 @@ impl Default for Settings {
             half_schooled: 4.0,
             used_up: 0.22,
             used_down: 0.08,
-            weights: (0.5, 0.8, 0.4),
+            half_rested: 0.3,
+            weights: [0.5, 0.8, 0.4, 0.3],
             traits_differ: 0.35,
             look_ahead: (2.0, 16.0),
-            threshold: 0.04,
+            threshold: 0.036,
             decisive: 2.4,
             step_saving: 0.1,
             step_healer: 0.2,
             urge_left: 0.7,
             urge_carried: 0.5,
-            chance: 0.005,
-            unknown: 0.02,
+            chance: 0.0045,
+            unknown: 0.018,
             pause: 2,
             keeps_step: 1.0,
             keeps_most: 24.0,
+            rest_step: 0.04,
+            rest_within: (0.05, 0.7),
+            step_rest: 0.1,
             step_moving: 1.5,
-            leaving: 0.03,
+            leaving: 0.027,
             rooted: 40.0,
-            unknown_place: 0.03,
+            unknown_place: 0.027,
             half_unknown: 5.0,
             journey: 8.0,
             journey_most: 120.0,
@@ -263,9 +322,9 @@ impl Default for Settings {
             step_marrying: 1.5,
             circle: 24,
             he_is_older: 4.0,
-            years_apart: 0.006,
-            late: (45.0, 0.004),
-            liking: 0.02,
+            years_apart: 0.0054,
+            late: (45.0, 0.0036),
+            liking: 0.018,
             setting_up: 200,
             start_with: 1.0,
             step_child: 0.1,

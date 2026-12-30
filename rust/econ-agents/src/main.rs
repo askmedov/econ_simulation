@@ -91,7 +91,7 @@ fn main() {
 fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Option<i32>) {
     println!("{} people in {} places", country.people(), country.places.len());
     println!(
-        "{:>4} {:>11} | {:>15} {:>5} {:>5} {:>6} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} | {:>7} {:>8}",
+        "{:>4} {:>11} | {:>15} {:>5} {:>5} {:>6} {:>6} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} {:>5} | {:>7} {:>8}",
         "",
         "",
         "births, deaths",
@@ -99,6 +99,7 @@ fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Op
         "ill",
         "healer",
         "new",
+        "at",
         "moved",
         "hungry",
         "satis-",
@@ -107,11 +108,12 @@ fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Op
         "",
         "",
         "",
+        "",
         "coins",
         "quarters",
     );
     println!(
-        "{:>4} {:>11} | {:>15} {:>5} {:>5} {:>6} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} | {:>7} {:>8}",
+        "{:>4} {:>11} | {:>15} {:>5} {:>5} {:>6} {:>6} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} {:>5} | {:>7} {:>8}",
         "year",
         "people",
         "per 1,000 a yr",
@@ -119,6 +121,7 @@ fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Op
         "%",
         "%",
         "trade%",
+        "school",
         "%",
         "%",
         "faction",
@@ -127,6 +130,7 @@ fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Op
         "security",
         "family",
         "standing",
+        "rest",
         "a head",
         "kept",
     );
@@ -154,6 +158,9 @@ fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Op
     let all = workers.iter().sum::<u64>().max(1) as f64;
     let shares = TRADE_NAMES.iter().zip(workers).map(|(name, n)| format!("{name} {:.1}%", n as f64 * 100.0 / all));
     println!("In the end: {}", shares.collect::<Vec<_>>().join(", "));
+    let grown = || country.places.iter().flat_map(|p| &p.people).filter(|p| p.years(country.quarter) >= 14);
+    let reads = grown().filter(|p| p.reads).count() as f64 * 100.0 / grown().count().max(1) as f64;
+    println!("{reads:.1}% of the grown people read");
     println!("{} quarters in {:.2} s", years * 4, start.elapsed().as_secs_f64());
 }
 
@@ -168,7 +175,7 @@ fn report(year: i32, quarters: &[Totals], country: &Country) {
     let homes = || country.places.iter().flat_map(|p| &p.homes).filter(|h| h.grown > 0);
     let kept = homes().map(|h| h.keeps as f64).sum::<f64>() / homes().count().max(1) as f64;
     println!(
-        "{year:>4} {:>11} | {:>7.1} {:>7.1} {:>5.1} {:>5.1} {:>6.1} {:>6.2} {:>6.2} {:>6.1} | {:>6.3} | {:>8.2} {:>6.2} {:>8.2} {:>6.2} {:>8.2} | {:>7.0} {:>8.1}",
+        "{year:>4} {:>11} | {:>7.1} {:>7.1} {:>5.1} {:>5.1} {:>6.1} {:>6.2} {:>6.1} {:>6.2} {:>6.1} | {:>6.3} | {:>8.2} {:>6.2} {:>8.2} {:>6.2} {:>8.2} {:>5.2} | {:>7.0} {:>8.1}",
         last.people,
         over(|t| t.births) * 1000.0 / people,
         over(|t| t.deaths) * 1000.0 / people,
@@ -176,6 +183,7 @@ fn report(year: i32, quarters: &[Totals], country: &Country) {
         over(|t| t.ill) * share,
         over(|t| t.saw_healer) * share,
         over(|t| t.changed_trade) * 100.0 / quarters.len() as f64 / average(|t| t.grown as f64),
+        over(|t| t.pupils) * share,
         over(|t| t.moved) * share,
         over(|t| t.hungry) * share,
         average(Totals::average_satisfaction),
@@ -184,6 +192,7 @@ fn report(year: i32, quarters: &[Totals], country: &Country) {
         average(Totals::average_security),
         average(Totals::average_family),
         average(Totals::average_standing),
+        average(Totals::average_rest),
         last.coins_held as f64 / last.people.max(1) as f64,
         kept,
     );

@@ -13,9 +13,9 @@ use crate::lanes::{self, Lanes, Wholes};
 use crate::luck::{Ask, Luck};
 use crate::marrying;
 use crate::moving;
-use crate::person::{Person, Words, COARSE, FINE, KEEPS, NOBODY, TRADES};
+use crate::person::{Person, Words, APPRENTICED, COARSE, FINE, KEEPS, NOBODY, NOTHING, STUDYING, TRADES};
 use crate::place::{Home, Place, Usual};
-use crate::satisfaction::{self, by_trade, cost_of_living, esteem, frailty, gets_used, Measure};
+use crate::satisfaction::{self, by_trade, cost_of_living, esteem, frailty, gets_used, schooled, Measure};
 use crate::settings::{Settings, Tables};
 use crate::settle;
 use crate::totals::Totals;
@@ -54,6 +54,12 @@ pub(crate) struct Notes {
     pub asking_healer: Vec<u32>,
     pub asking_trade: Vec<u32>,
     pub asking_move: Vec<u32>,
+    /// Who asks for a seat at school, who stays there and who leaves it, and
+    /// the children who will be grown when the next quarter begins.
+    pub asking_school: Vec<u32>,
+    pub staying_at_school: Vec<u32>,
+    pub leaving_school: Vec<u32>,
+    pub coming_of_age: Vec<u32>,
     /// The homes of those who ask to move.
     pub marked: Vec<bool>,
     pub queue: Vec<(u64, u32)>,
@@ -88,6 +94,8 @@ pub(crate) fn live_a_quarter(
     for_everybody(Step::Decide, eight, place, conditions, moment, notes, &mut answer, totals);
     settle::healer(place, conditions, moment, notes, &mut answer);
     settle::trades(place, conditions, moment, notes, &mut answer);
+    settle::school(place, conditions, moment, notes, &mut answer);
+    settle::come_of_age(place, conditions, moment, notes, &answer);
     for_everybody(Step::LookAround, eight, place, conditions, moment, notes, &mut answer, totals);
     marrying::weddings(place, conditions, moment, notes, &mut answer);
     moving::ask(place, moment, notes, &mut answer);
@@ -179,12 +187,22 @@ pub(crate) fn able<L: Lanes>(health: L, s: &Settings) -> L {
     L::all(s.work_when_ill) + L::all(1.0 - s.work_when_ill) * health
 }
 
+/// How much of a practised worker's work children do who help at home: more
+/// from year to year until they are grown.
+#[inline(always)]
+pub(crate) fn help<L: Lanes>(age: L, s: &Settings) -> L {
+    let years = (s.grown - s.helps_from) as f32;
+    ((age - L::all(4.0 * s.helps_from as f32)) * L::all(0.25 / years)).within(0.0, 1.0) * L::all(s.helps)
+}
+
 /// Everybody works, and brings their pay and their needs home.
 #[inline(always)]
 fn work<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, answer: &mut Answer) {
     let s = moment.settings;
     let all = L::all;
     let pay = by_trade(&conditions.pay);
+    let schooling_does = by_trade(&s.schooling_does);
+    let one = all(1.0);
     for home in &mut place.homes {
         (home.earned, home.need, home.members, home.grown, home.keeps) = (0, 0, 0, 0, 0.0);
     }
@@ -194,8 +212,15 @@ fn work<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, a
         let words = Words::<L>::of(people);
         let age = L::from_whole(words.age(moment.quarter));
         let child = age.below(all(from as f32));
-        let effort = skill(words.practice(moment.quarter), s) * able(words.health(), s);
-        let effort = L::choose(child, all(0.0), effort);
+        // The days of a quarter go to work, to rest and to school; pay is for
+        // the usual share of work.
+        let busy = words.busy();
+        let studies = L::choose(L::same(busy, L::whole(STUDYING as u32)), all(s.study_time), all(0.0));
+        let works = (one - words.rests() - studies).max(all(0.0)) * all(1.0 / (1.0 - s.usual_rest));
+        let knows = one + L::look_up(&schooling_does, words.trade()) * schooled(words.schooling(), s);
+        let effort = skill(words.practice(moment.quarter), s) * works * knows;
+        let helps = L::choose(L::same(busy, L::whole(NOTHING as u32)), help(age, s), all(0.0));
+        let effort = L::choose(child, helps, effort) * able(words.health(), s);
         let ration =
             all(s.baby_ration) + all(1.0 - s.baby_ration) * (age * all(0.25 / s.full_ration_age)).within(0.0, 1.0);
         L::store_whole((effort * all(1000.0)).to_whole(), &mut effort_of);
@@ -212,13 +237,14 @@ fn work<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, a
             home.grown += grown as u16;
             let t = (p.trade as usize).min(TRADES - 1);
             answer.workers[t] += grown as u32;
+            answer.apprentices[t] += (!grown && p.busy == APPRENTICED) as u32;
             answer.work[t] += effort_of[k] as u64;
         }
     }
     for home in &mut place.homes {
         home.keeps = home.keeps * (1.0 / KEEPS) / home.grown.max(1) as f32;
     }
-    place.workers = answer.workers;
+    (place.workers, place.apprentices) = (answer.workers, answer.apprentices);
 }
 
 /// Buys up to `wanted` thousandths at `price` a thousand with at most
@@ -325,39 +351,40 @@ fn keep_houses(
     notes.usual = Usual { a_head: (a_head / grown) as f32, goods: (goods / grown) as f32, ..place.usual };
 }
 
-/// Security, family and standing, each from 0 to 1.
+/// Security, family, standing and rest, each from 0 to 1.
 #[inline(always)]
-fn parts<L: Lanes>(people: &Words<L>, home: &[L; 8], age: L, esteem: L, usual: &Usual, s: &Settings) -> [L; 3] {
+fn parts<L: Lanes>(people: &Words<L>, home: &[L; 8], age: L, esteem: L, usual: &Usual, s: &Settings) -> [L; 4] {
     let all = L::all;
     let [_, _, quarters, a_head, goods, ..] = *home;
     let single = L::same(people.spouse(), L::whole(NOBODY));
     let family = L::choose(single, satisfaction::single(age, s), all(s.married))
         + satisfaction::children_add(people.children(), s)
         - all(s.grief_takes) * people.grief();
-    let learning = satisfaction::learning(people.schooling(), s);
+    let schooled = schooled(people.schooling(), s);
     [
         satisfaction::security(quarters, s).within(0.0, 1.0),
         family.within(0.0, 1.0),
-        satisfaction::standing(a_head, goods, esteem, learning, usual, s).within(0.0, 1.0),
+        satisfaction::standing(a_head, goods, esteem, schooled, usual, s).within(0.0, 1.0),
+        satisfaction::rested(people.rests(), s),
     ]
 }
 
 /// Sums over a place's grown people, several at once.
 struct Sums<L: Lanes> {
     grown: L::Whole,
-    /// Health, satisfaction, and its parts.
-    of: [L::Whole; 6],
+    /// Health, satisfaction, its parts, and the days they rest.
+    of: [L::Whole; 7],
     batches: u32,
 }
 
 impl<L: Lanes> Sums<L> {
     #[inline(always)]
     fn new() -> Sums<L> {
-        Sums { grown: L::whole(0), of: [L::whole(0); 6], batches: 0 }
+        Sums { grown: L::whole(0), of: [L::whole(0); 7], batches: 0 }
     }
 
     #[inline(always)]
-    fn add(&mut self, grown: L::Yes, of: [L::Whole; 6], totals: &mut Totals) {
+    fn add(&mut self, grown: L::Yes, of: [L::Whole; 7], totals: &mut Totals) {
         self.grown = L::plus(self.grown, L::only(grown, L::whole(1)));
         for (sum, x) in self.of.iter_mut().zip(of) {
             *sum = L::plus(*sum, L::only(grown, x));
@@ -379,6 +406,7 @@ impl<L: Lanes> Sums<L> {
             &mut totals.security,
             &mut totals.family,
             &mut totals.standing,
+            &mut totals.rests,
         ];
         for (total, sum) in to.into_iter().zip(self.of) {
             *total += L::sum(sum);
@@ -438,14 +466,15 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
         // what is usual.
         let provided = (fed * (all(1.0 - s.warmth_counts) + all(s.warmth_counts) * warm)).within(0.0, 1.0);
         let looked_up_to = L::look_up(&esteem, words.trade());
-        let [security, family, standing] = parts(&words, &home, L::from_whole(age), looked_up_to, &place.usual, s);
+        let [security, family, standing, rest] =
+            parts(&words, &home, L::from_whole(age), looked_up_to, &place.usual, s);
         let measure = Measure::of(&words, s);
-        let satisfaction = provided * now * measure.rest(security, family, standing, &place.usual);
+        let satisfaction = provided * now * measure.together([security, family, standing, rest], &place.usual);
 
         let health = (now * all(FINE)).to_whole();
         let satisfaction = (satisfaction * all(FINE)).to_whole();
         let coarse = [provided, security, family, standing].map(|x| (x * all(COARSE)).to_whole());
-        let [used_security, used_family, used_standing] = measure.used;
+        let [used_security, used_family, used_standing, used_rest] = measure.used;
         // (rounded down, so that it fades away in the end)
         let grief = (words.grief() * all(s.grief_left) * all(COARSE) - all(0.5)).max(zero).to_whole();
         words.set_health_and_satisfaction(health, satisfaction);
@@ -453,13 +482,15 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
             gets_used(used_security, security, s),
             gets_used(used_family, family, s),
             gets_used(used_standing, standing, s),
+            gets_used(used_rest, rest, s),
         ]);
         words.set_parts(coarse);
         words.set_grief(grief);
+        let rests = (words.rests() * all(COARSE)).to_whole();
         words.put_back(people);
 
         let [provided, security, family, standing] = coarse;
-        sums.add(L::not(child), [health, satisfaction, provided, security, family, standing], &mut mine);
+        sums.add(L::not(child), [health, satisfaction, provided, security, family, standing, rests], &mut mine);
         let here = here(people);
         let first = (batch * L::N) as u32;
         mine.ill += (L::bits(ill) & here).count_ones() as u64;
@@ -474,6 +505,7 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
             security: mine.average_security() as f32,
             family: mine.average_family() as f32,
             standing: mine.average_standing() as f32,
+            rest: mine.average_rest() as f32,
             ..notes.usual
         };
     }
@@ -502,13 +534,13 @@ pub(crate) fn settle_in(place: &mut Place, conditions: &Conditions, moment: &Mom
     let grown = place.people.iter().filter(|p| is_grown(p)).count().max(1) as f32;
     let average =
         |of: usize| place.people.iter().filter(|p| is_grown(p)).map(|p| rows[p.home as usize][of]).sum::<f32>() / grown;
-    let mut usual = Usual { a_head: average(3), goods: average(4), ..Usual::default() };
+    let mut usual = Usual { a_head: average(3), goods: average(4), rest: s.usual_rest, ..Usual::default() };
     for p in &mut place.people {
         let is_grown = is_grown(p);
         let looked_up_to = esteem[p.trade as usize];
         let age = p.age(moment.quarter) as f32;
         let parts = parts(&Words::<f32>::of(&[*p]), &rows[p.home as usize], age, looked_up_to, &usual, s);
-        [p.used_security, p.used_family, p.used_standing] = parts.map(|x| (x * FINE + 0.5) as u16);
+        [p.used_security, p.used_family, p.used_standing, p.used_rest] = parts.map(|x| (x * FINE + 0.5) as u16);
         if is_grown {
             usual.security += parts[0] / grown;
             usual.family += parts[1] / grown;

@@ -52,21 +52,28 @@ pub(crate) fn children_add<L: Lanes>(children: L, s: &Settings) -> L {
 }
 
 /// From wealth a head (what they hold and the goods they own) against the
-/// neighbours', how their trade is looked up to, and learning.
+/// neighbours', how their trade is looked up to, and schooling (`schooled`).
 #[inline(always)]
-pub(crate) fn standing<L: Lanes>(a_head: L, goods: L, trade: L, learning: L, usual: &Usual, s: &Settings) -> L {
+pub(crate) fn standing<L: Lanes>(a_head: L, goods: L, trade: L, schooled: L, usual: &Usual, s: &Settings) -> L {
     let all = L::all;
     let w = &s.standing;
     all(w.held) * a_head / (a_head + all(usual.a_head.max(1.0)))
         + all(w.goods) * goods / (goods + all(usual.goods.max(0.1)))
         + all(w.trade) * trade
-        + learning
+        + all(w.schooling) * schooled
 }
 
-/// The part of standing that comes from years taught.
+/// How much of what schooling can give those have who were taught for so many
+/// years, from 0 to 1.
 #[inline(always)]
-pub(crate) fn learning<L: Lanes>(schooling: L, s: &Settings) -> L {
-    L::all(s.standing.schooling) * schooling / (schooling + L::all(s.half_schooled))
+pub(crate) fn schooled<L: Lanes>(years: L, s: &Settings) -> L {
+    years / (years + L::all(s.half_schooled))
+}
+
+/// From the share of their days they rest.
+#[inline(always)]
+pub(crate) fn rested<L: Lanes>(rests: L, s: &Settings) -> L {
+    rests / (rests + L::all(s.half_rested))
 }
 
 /// How a part feels: a half if it is as usual, more or less by how far it is
@@ -76,30 +83,34 @@ pub(crate) fn judged<L: Lanes>(x: L, used: L, usual: f32) -> L {
     (L::all(0.5) + x - L::all(0.5) * (used + L::all(usual))).within(0.0, 1.0)
 }
 
-/// What several people measure security, family and standing by.
+/// What several people measure security, family, standing and rest by.
 #[derive(Clone, Copy)]
 pub(crate) struct Measure<L> {
-    pub used: [L; 3],
-    weights: [L; 3],
+    pub used: [L; 4],
+    weights: [L; 4],
     /// 1 over all the weights together.
     share: L,
+    half_rested: f32,
 }
 
 impl<L: Lanes> Measure<L> {
     #[inline(always)]
     pub fn of(people: &Words<L>, s: &Settings) -> Measure<L> {
-        let weights =
-            [L::all(s.weights.0) + people.thrift(), L::all(s.weights.1), L::all(s.weights.2) + people.ambition()];
-        Measure { used: people.used(), weights, share: L::all(1.0) / (weights[0] + weights[1] + weights[2]) }
+        let mut weights = s.weights.map(L::all);
+        weights[0] = weights[0] + people.thrift();
+        weights[2] = weights[2] + people.ambition();
+        let all = weights[0] + weights[1] + weights[2] + weights[3];
+        Measure { used: people.used(), weights, share: L::all(1.0) / all, half_rested: s.half_rested }
     }
 
-    /// Security, family and standing together, each judged half against what
+    /// Security, family, standing and rest together, each judged half against what
     /// the person is used to, half against the neighbours.
     #[inline(always)]
-    pub fn rest(&self, security: L, family: L, standing: L, usual: &Usual) -> L {
+    pub fn together(&self, [security, family, standing, rest]: [L; 4], usual: &Usual) -> L {
         (self.weights[0] * judged(security, self.used[0], usual.security)
             + self.weights[1] * judged(family, self.used[1], usual.family)
-            + self.weights[2] * judged(standing, self.used[2], usual.standing))
+            + self.weights[2] * judged(standing, self.used[2], usual.standing)
+            + self.weights[3] * judged(rest, self.used[3], usual.rest / (usual.rest + self.half_rested)))
             * self.share
     }
 }

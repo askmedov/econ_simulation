@@ -15,7 +15,7 @@ use crate::conditions::{Answer, Conditions};
 use crate::decide::{Around, Weighing};
 use crate::life::{Moment, Notes};
 use crate::luck::{Ask, Luck};
-use crate::person::{Person, Words, FARMING, NOBODY, TRADES};
+use crate::person::{Person, Words, FARMING, NOBODY, NOTHING, TRADES};
 use crate::place::{Home, Place, MOST_HOMES};
 use crate::settings::Settings;
 
@@ -433,8 +433,10 @@ pub(crate) fn come_and_go(
         answer.brought += coins;
         for mut p in party.people {
             (p.home, p.mind, p.urge, p.children, p.came) = (number, 0, 0, 0, moment.quarter as i16);
+            // (school and master are left behind)
+            p.busy = NOTHING;
             let trade = p.trade as usize;
-            if trade != FARMING && p.age(moment.quarter - 1) >= moment.settings.grown * 4 {
+            if trade != FARMING && p.age(moment.quarter) >= moment.settings.grown * 4 {
                 match &mut openings[trade] {
                     0 => (p.trade, p.since) = (FARMING as u8, moment.quarter as i16),
                     open => *open -= 1,

@@ -5,7 +5,7 @@ use crate::conditions::Conditions;
 use crate::country::Country;
 use crate::life::{self, Moment};
 use crate::luck::{Ask, Luck};
-use crate::person::{Person, FINE, KEEPS, NOBODY, TRADES};
+use crate::person::{Person, COARSE, FINE, HEALING, KEEPS, NOBODY, TEACHING, TRADES};
 use crate::place::{Home, Place};
 use crate::settings::{Settings, Tables};
 use std::sync::Mutex;
@@ -36,7 +36,9 @@ pub struct Founding {
     pub parents_here: f32,
     /// The shares of people in each trade.
     pub trades: [f32; TRADES],
-    /// The share taught to read.
+    /// The share taught to read, of healers and of the others. (All teachers
+    /// are.)
+    pub healers_taught: f32,
     pub taught: f32,
     /// Homes hold about this many quarters' living in coins and this many
     /// pieces of goods a head, some much more.
@@ -61,7 +63,8 @@ impl Default for Founding {
             gone_by: 26,
             parents_here: 0.5,
             trades: [0.70, 0.08, 0.17, 0.02, 0.03],
-            taught: 0.05,
+            healers_taught: 0.5,
+            taught: 0.03,
             quarters_held: 2.5,
             goods_held: 10.0,
             keep: (2.0, 6.0),
@@ -260,7 +263,12 @@ fn someone(id: u32, years: i32, home: u16, trade: u8, f: &Founding, moment: &Mom
     let s = moment.settings;
     let age = years * 4 + draws.whole(0, 4);
     let grown_for = age - s.grown * 4;
-    let taught = years >= s.grown && draws.chance(f.taught);
+    let taught = match trade as usize {
+        TEACHING => 1.0,
+        HEALING => f.healers_taught,
+        _ => f.taught,
+    };
+    let taught = years >= s.grown && draws.chance(taught);
     let mut person = Person {
         id,
         born: -age as i16,
@@ -269,12 +277,13 @@ fn someone(id: u32, years: i32, home: u16, trade: u8, f: &Founding, moment: &Mom
         home,
         health: (moment.tables.sound_health[years as usize] * (0.85 + 0.15 * draws.share()) * FINE) as u16,
         trade,
-        schooling: if taught { draws.whole(3, 8) as u8 } else { 0 },
+        schooling: if taught { draws.whole(3 * 4, 8 * 4) as u8 } else { 0 },
         female: draws.chance(0.5),
         reads: taught,
         mother: NOBODY,
         father: NOBODY,
         spouse: NOBODY,
+        rests: (s.usual_rest * COARSE + 0.5) as u8,
         ..Person::default()
     };
     person.keeps = ((f.keep.0 + (f.keep.1 - f.keep.0) * draws.share()) * KEEPS) as u8;

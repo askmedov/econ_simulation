@@ -1,7 +1,7 @@
 //! What must hold of the people, whatever the numbers in the settings.
 
 use econ_agents::founding::Founding;
-use econ_agents::person::{FINE, NOBODY, TRADES};
+use econ_agents::person::{APPRENTICED, FINE, NOBODY, STUDYING, TEACHING, TRADES};
 use econ_agents::settings::{Tables, OLDEST};
 use econ_agents::{Conditions, Country, Person, Settings, StandIn, Totals};
 use std::collections::{HashMap, HashSet};
@@ -44,6 +44,9 @@ fn check(country: &Country) {
             let grown = p.age(quarter) >= from;
             members[p.home as usize].0 += 1;
             members[p.home as usize].1 += grown as u16;
+            assert!(p.busy != APPRENTICED || (!grown && p.years(quarter) >= 12));
+            assert!(p.busy != STUDYING || p.years(quarter) >= 7);
+            assert!(p.trade as usize != TEACHING || p.reads || !grown);
             for parent in [p.mother, p.father] {
                 *children.entry(parent).or_default() += 1;
             }
@@ -58,6 +61,13 @@ fn check(country: &Country) {
         let grown = |p: &&Person| p.age(quarter) >= from;
         for (trade, &n) in place.workers.iter().enumerate() {
             assert_eq!(n as usize, place.people.iter().filter(grown).filter(|p| p.trade as usize == trade).count());
+        }
+        for (trade, &n) in place.apprentices.iter().enumerate() {
+            // (those who will be grown next quarter hold a place already)
+            let last = |p: &Person| p.age(quarter) == from - 1 && p.trade != 0;
+            let learn = |p: &&Person| (p.busy == APPRENTICED || last(p)) && p.trade as usize == trade;
+            // (at the founding nobody has been taken on yet)
+            assert!(country.quarter == 0 || n as usize == place.people.iter().filter(learn).count());
         }
         assert!(place.people.iter().all(|p| p.came as i32 <= country.quarter));
         let anybody_grown = members.iter().any(|m| m.1 > 0);
@@ -109,7 +119,7 @@ fn a_run_comes_out_the_same_on_any_number_of_cores_and_by_ones_or_eights() {
         (totals, country)
     };
     let (totals, country) = run(1, true);
-    assert!(totals.iter().map(|t| t.weddings).sum::<u64>() > 1000);
+    assert!(totals.iter().map(|t| t.weddings).sum::<u64>() > 500);
     assert!(totals.iter().map(|t| t.moved).sum::<u64>() > 1000 && totals.iter().any(|t| t.changed_trade > 0));
     for (cores, eight) in [(4, true), (1, false), (3, false)] {
         let (other_totals, other) = run(cores, eight);

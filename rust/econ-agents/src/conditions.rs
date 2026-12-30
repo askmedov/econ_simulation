@@ -19,7 +19,8 @@ pub struct Conditions {
     pub goods_price: u32,
     /// How much illness is about (1 = the usual).
     pub illness: f32,
-    /// How many more each trade has room for this quarter.
+    /// How many more each trade has room for this quarter: grown people and
+    /// apprentices alike.
     pub openings: [u32; TRADES],
     /// How many more homes there are: for new couples, and what they leave for
     /// newcomers, promised as the quarter ends.
@@ -27,13 +28,18 @@ pub struct Conditions {
     /// How many a healer has time to see this quarter, and the fee.
     pub healer_room: u32,
     pub healer_fee: u32,
+    /// How many there are seats for at school, and the fee for a quarter.
+    pub school_room: u32,
+    pub school_fee: u32,
+    /// What a master asks for taking on an apprentice from outside the trade.
+    pub apprentice_fee: u32,
 }
 
 impl Default for Conditions {
     /// An ordinary quarter around 1300: a couple who both work earn about a
     /// third more than a family of four or five needs to live. No trade has
-    /// an opening, no home is to be had and no healer has time: that depends
-    /// on the place (see `StandIn`).
+    /// an opening, no home is to be had and no healer or teacher has time: that
+    /// depends on the place (see `StandIn`).
     fn default() -> Conditions {
         Conditions {
             pay: [190.0, 180.0, 220.0, 300.0, 260.0],
@@ -45,6 +51,9 @@ impl Default for Conditions {
             homes: 0,
             healer_room: 0,
             healer_fee: 20,
+            school_room: 0,
+            school_fee: 20,
+            apprentice_fee: 60,
         }
     }
 }
@@ -52,9 +61,10 @@ impl Default for Conditions {
 /// What a place's people did this quarter.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Answer {
-    /// Grown people in each trade.
+    /// Grown people in each trade, and apprentices.
     pub workers: [u32; TRADES],
-    /// The work they did, in thousandths of a practised worker in full
+    pub apprentices: [u32; TRADES],
+    /// The work they did (and children helping), in thousandths of a practised worker in full
     /// health.
     pub work: [u64; TRADES],
     /// Farthings they were paid.
@@ -68,9 +78,21 @@ pub struct Answer {
     pub food_spent: i64,
     pub firewood_spent: i64,
     pub goods_spent: i64,
-    /// How many wanted into each trade, and how many of them got in.
+    /// How many wanted into each trade, how many grown people got in, how many
+    /// children were apprenticed, and the farthings their masters asked.
     pub wanted_in: [u32; TRADES],
     pub got_in: [u32; TRADES],
+    pub apprenticed: [u32; TRADES],
+    pub premiums: i64,
+    /// How many went to school, how many more wanted to, how many began, and
+    /// the farthings paid in fees.
+    pub pupils: u32,
+    pub wanted_to_study: u32,
+    pub began_to_study: u32,
+    pub school_fees: i64,
+    /// How often a mother or father said no to a child's school or
+    /// apprenticeship, or couldn't pay for it after all.
+    pub parents_refused: u32,
     /// How many asked for a healer, how many were seen, and the farthings
     /// they paid.
     pub asked_healer: u32,
@@ -110,6 +132,8 @@ pub struct Answer {
 impl Answer {
     /// All farthings paid out.
     pub fn spent(&self) -> i64 {
-        self.food_spent + self.firewood_spent + self.goods_spent + self.fees + self.journeys + self.setting_up
+        let living = self.food_spent + self.firewood_spent + self.goods_spent;
+        let learning = self.premiums + self.school_fees;
+        living + learning + self.fees + self.journeys + self.setting_up
     }
 }

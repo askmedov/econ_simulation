@@ -19,6 +19,9 @@ pub struct Totals {
     /// Those who saw a healer, and those who changed trade.
     pub saw_healer: u64,
     pub changed_trade: u64,
+    /// Children apprenticed, and people at school.
+    pub apprenticed: u64,
+    pub pupils: u64,
     /// Those who moved to another place.
     pub moved: u64,
     /// Couples who married.
@@ -37,6 +40,7 @@ pub struct Totals {
     pub(crate) security: u64,
     pub(crate) family: u64,
     pub(crate) standing: u64,
+    pub(crate) rests: u64,
 }
 
 impl Default for Totals {
@@ -50,6 +54,8 @@ impl Default for Totals {
             hungry: 0,
             saw_healer: 0,
             changed_trade: 0,
+            apprenticed: 0,
+            pupils: 0,
             moved: 0,
             weddings: 0,
             earned: 0,
@@ -64,6 +70,7 @@ impl Default for Totals {
             security: 0,
             family: 0,
             standing: 0,
+            rests: 0,
         }
     }
 }
@@ -78,6 +85,8 @@ impl Totals {
         self.weddings += answer.weddings as u64;
         self.saw_healer += answer.saw_healer as u64;
         self.changed_trade += answer.got_in.iter().sum::<u32>() as u64;
+        self.apprenticed += answer.apprenticed.iter().sum::<u32>() as u64;
+        self.pupils += answer.pupils as u64;
         self.spent += answer.spent();
         self.unclaimed_coins += answer.unclaimed_coins;
     }
@@ -93,6 +102,8 @@ impl Totals {
         self.hungry += other.hungry;
         self.saw_healer += other.saw_healer;
         self.changed_trade += other.changed_trade;
+        self.apprenticed += other.apprenticed;
+        self.pupils += other.pupils;
         self.moved += other.moved;
         self.weddings += other.weddings;
         self.earned += other.earned;
@@ -107,6 +118,7 @@ impl Totals {
         self.security += other.security;
         self.family += other.family;
         self.standing += other.standing;
+        self.rests += other.rests;
     }
 
     fn a_grown_person(&self, sum: u64, whole: f32) -> f64 {
@@ -131,5 +143,9 @@ impl Totals {
     }
     pub fn average_standing(&self) -> f64 {
         self.a_grown_person(self.standing, COARSE)
+    }
+    /// The share of their days they rest.
+    pub fn average_rest(&self) -> f64 {
+        self.a_grown_person(self.rests, COARSE)
     }
 }

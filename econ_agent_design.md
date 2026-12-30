@@ -1,8 +1,8 @@
 # People who each decide for themselves: a design
 
-Status: **steps 1 to 4 of 6 built** (section 11): people live, and decide
-on healers, saving, their trade, where to live, whom to marry and whether to
-have children. The code is in
+Status: **steps 1 to 5 of 6 built** (section 11): people live, and decide
+on healers, saving, their trade, where to live, whom to marry, whether to have
+children, school, and how much to rest. The code is in
 `rust/econ-agents`. Written December 2026.
 
 - **Decided** marks what the user has settled.
@@ -38,7 +38,8 @@ weaving is only the sum of what each one chose.
 6. People pay healers a small fee.
 7. People judge security, family and standing half against their own past
    and half against their neighbours.
-8. Rest waits until there is a time budget, which comes with schooling.
+8. Rest waited until there was a time budget. It came with schooling, in
+   step 5.
 9. Married couples share one purse, and both must agree on moving and on
    children.
 10. **Decisions take time, and people differ in how long.** Each person is
@@ -73,7 +74,8 @@ section 9.
 |---|---|---|
 | Age | In quarters | Time |
 | Health | 0 to 1 | Food, warmth, illness, age, healers |
-| Schooling | Years taught, and whether they read | Study |
+| Schooling | Quarters taught, and whether they read | Study |
+| Days | How they divide them between work, rest and school | Their decisions |
 | Trade | Which one, or none | Choice, if there is an opening |
 | Experience | Quarters in the present trade | Work; starts again on changing |
 | Place | Where they live | Moving |
@@ -88,8 +90,8 @@ section 9.
 | Satisfaction | By part | Worked out each quarter, never set |
 
 **Children** under 14 don't decide. Their parents feed them and choose
-whether they study, are apprenticed or help at home. From 14 they decide for
-themselves, and may leave home.
+whether they help at home, go to school (from 7) or are apprenticed (from
+12). From 14 they decide for themselves, and may leave home.
 
 **Couples** are two people with two minds.
 
@@ -109,7 +111,7 @@ themselves, and may leave home.
 | Security | Quarters they could live on what they hold |
 | Family | Married or not, children living, recent deaths |
 | Standing | Wealth (what they hold and the goods they own), trade and schooling against neighbours |
-| Rest | Days not worked (once there is a time budget) |
+| Rest | The share of their days they rest |
 
 Each part runs from 0 to 1. Needs come first, so they multiply the rest:
 
@@ -147,8 +149,10 @@ Each quarter, a person:
 | Choice | What they weigh | Costs | Can be refused because |
 |---|---|---|---|
 | Carry on | Life as it is | Nothing | Never |
-| See a healer | Better health | A fee | No healer, or no time left |
-| Study | Better trades and pay later | A fee, and pay lost now | No teacher, or full |
+| See a healer | Better health | A fee | No healer, or the healer has no time left |
+| Study | Standing, better work and better trades later | A fee, and pay (or a child's help) lost now | No seat left, or a parent says no |
+| Rest more or less | Rest against pay | Pay, or rest | Never |
+| Apprentice a child | A better trade, learned by 14 | A master's fee, and the child's help | No opening, or a parent says no |
 | Change trade | The best one or two trades open here | Experience | More want it than there is room |
 | Move | About three places they have heard of | The journey, kin, experience | No home there |
 | Save more or less | Safety later against comfort now | Comfort, or safety | Nothing spare |
@@ -179,7 +183,7 @@ make the change on their mind, and acts once it passes their **threshold**.
 
 **Decisiveness sets the threshold.** It is drawn when a person is made: near
 the parents' for a child, from the whole range for the first people. A
-typical threshold is 0.04 (in points of satisfaction, 0 to 1), set in step 2
+typical threshold is 0.036 (in points of satisfaction, 0 to 1), set in step 2
 to suit the gains people really see: a trade that pays 40% more is worth
 about 0.02 to them. Four people in five have between half and about double
 that. It is a trait of its own,
@@ -189,16 +193,17 @@ apart from caution: one can fear risk and still decide quickly.
 
 | Step | Size |
 |---|---|
-| Save more or less | 0.1 |
+| Save more or less, rest more or less | 0.1 |
 | See a healer | 0.2 |
-| Change trade, study | 1 |
+| Change trade, apprentice a child | 1 |
+| Study | 1.25 |
 | Move, marry | 1.5 |
 
 Children are different: they come unless a couple hold back, which either of
 the two does if another child would leave them worse off by a tenth of their
 threshold (section 11, step 4).
 
-The two small steps are decided on the spot: if the gain passes the
+The small steps are decided on the spot: if the gain passes the
 threshold this quarter, they do it, whatever else is on their mind. Only the
 big ones build up an urge, one at a time. The wish to marry is an urge of its
 own beside it.
@@ -273,7 +278,7 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 |---|---|
 | Price of food, firewood and goods | How much of each was bought, and the coins spent |
 | Pay in each trade | Who worked in each trade, and how well |
-| Openings in each trade | How many wanted in, and how many got in |
+| Openings in each trade, and what a master asks | How many wanted in, how many got in, and how many were apprenticed |
 | Room with the healer and the teacher, and their fees | How many came, and the fees paid |
 | Homes to be had | Who came and who left |
 | Illness about, danger | Births and deaths |
@@ -448,7 +453,8 @@ change.
 3. **Moving.** Built; results below.
 4. **Marriage and children.** Built; results below. From here on a century
    can be judged.
-5. **Study and apprenticeship,** with the time budget and rest.
+5. **Study and apprenticeship,** with the time budget and rest. Built;
+   results below.
 6. **Changing conditions** by a script, and paired runs with and without
    them.
 7. **Later, and apart from this work:** an economy around the agents.
@@ -583,7 +589,7 @@ more alike with each generation.
   bad harvests).
 - **In quiet times hardly anyone changes trade** (about 0.01% a quarter):
   children take up a parent's trade, so healing and teaching stay full.
-  Apprenticeship (step 5) will change that.
+  (Step 5 changed that.)
 
 ### Step 3: what was built and measured (December 2026)
 
@@ -749,6 +755,90 @@ fewer deaths or more births than are set now.
 - **Savings keep growing** for the whole century (from 280 to 810 farthings a
   head), more slowly each decade. Pay and prices are fixed, so nothing takes
   it back; an economy around them would.
+
+### Step 5: what was built and measured (December 2026)
+
+**A quarter's days** go to work, rest and school. Pay is for a usual
+quarter, with three days in ten of rest (Sundays and holy days). Each
+quarter every grown person weighs resting 4% of their days more or less, as
+they weigh saving. Rest now counts toward satisfaction beside security,
+family and standing, judged in the same way: half against their own past, half
+against their neighbours.
+
+**Children** help at home from 7, more each year, up to three tenths of a
+practised worker's work at 14. That is what a home gives up when a child goes
+to school or to a master.
+
+**School,** from 7 on and at any age after.
+
+- A pupil needs a seat, and pays 20 farthings a quarter. A grown one also
+  gives up three tenths of their days.
+- What they weigh: standing; more work done in crafts (up to a tenth),
+  healing and teaching (up to a quarter); the hope of a learned trade; the
+  fees; and what isn't earned meanwhile.
+- They think of two years at a time, but weigh it again every quarter and stop
+  when it no longer gains them anything, or they can't pay.
+- After two years they read. Only those who read can teach, and healers and
+  teachers are taken on by how long they were taught.
+- Grown people learn more slowly: at 40 less than a third as much.
+
+**Apprenticeship,** from 12 to 14.
+
+- A master takes a child on if his trade has an opening, for 60 farthings, or
+  for nothing if it is his own child. It earns nothing until 14, and then
+  begins with what it has learned.
+- **Nobody is born to a trade any more.** At 14 the other children take up
+  their mother's or father's if there is still room. If not they farm, where
+  there is always work.
+
+**Parents** choose for a child, with its traits (near theirs) deciding how
+soon. A mother or father can say no to the cost, as a couple can to moving.
+
+**Speed** (4 cores of a 2.1 GHz Xeon, taking turns with step 4 on the same
+machine):
+
+| People | Step 4 | Step 5 | A quarter now | Memory |
+|---|---|---|---|---|
+| 500,000 | 99 to 105 ns | 113 to 124 ns | 0.014 to 0.016 s | 0.05 GB |
+| 10 million | 100 to 101 ns | 114 to 115 ns | 0.29 s | 0.9 GB |
+| 30 million | 108 to 110 ns | 114 to 121 ns | 0.86 to 0.90 s | 2.6 GB |
+
+So all of it adds about 14 ns. The target was 100 and the limit is 300.
+
+**What people do** (each is a test):
+
+| Case | Result |
+|---|---|
+| Who goes to school | 3 to 4% of children from 7 to 13, under 1% from 14 to 24, nobody older. Those who go are more ambitious (0.68 against 0.49) and patient (0.80 against 0.48) |
+| Five times the fee | A ninth as many quarters taught |
+| No teachers | Nobody is taught |
+| Parents who object to any cost | A tenth as many quarters taught |
+| Apprentices | Of 100,000 people 140 children in three years: 76 to crafts, 49 to teaching, 14 to healing |
+| Food three times as dear | People rest 26% of their days in place of 33% |
+| Resting three fifths of one's days | Pay falls by two fifths, as it should |
+| Trades over fifty years | Crafts go from 16% of workers to 15%, healing and teaching stay near 2%, woodcutting falls from 7% to 6% |
+| A century alike | People, births, deaths and satisfaction settle as in step 4. Of the grown, 7% read, as many as at the founding |
+
+**Set right on the way:**
+
+- When children no longer followed their parents at all, crafts fell from 17%
+  of workers to 2%: they pay too little more than farming to draw strangers.
+  Hence the parents' trade at 14, where there is room.
+- A child about to come of age wasn't counted in its trade until the next
+  quarter, so its place could be given out twice.
+- With rest counting too, every other gain weighs a tenth less. The threshold
+  and the costs counted in satisfaction were lowered by as much.
+
+**Worth knowing:**
+
+- **Better pay hardly makes people rest more** (34% of their days either way
+  when pay rises by half for 15 years). Around 1350 many are said to have
+  worked less once pay was up. Here more pay also makes a day's work worth
+  more, and the two about cancel out.
+- **Woodcutting shrinks slowly,** since it pays less than farming. With an
+  economy around them its pay would rise until enough took it up.
+- **Apprentices live at home.** Around 1300 they lived with their master, so
+  a move to town as an apprentice isn't there yet.
 
 ## 12. Still open
 

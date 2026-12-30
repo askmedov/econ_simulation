@@ -109,19 +109,22 @@ fn a_trade_takes_no_more_than_it_has_room_for_and_the_rest_may_ask_again() {
             let mut got_in = [0; TRADES];
             for p in &place.people {
                 let Some(was) = before.get(&p.id) else { continue };
-                if p.trade != was.trade {
+                // (children are apprenticed, or come of age: see `learning.rs`)
+                let grown = was.years(country.quarter - 1) >= 14;
+                if p.trade != was.trade && grown {
                     got_in[p.trade as usize] += 1;
                     assert_eq!((p.since as i32, p.mind, p.urge), (country.quarter, 0, 0));
                     assert!(p.reads || p.trade as usize != TEACHING);
-                    assert!(p.years(country.quarter) >= 14);
                     // (not so soon after the last change)
                     assert!(country.quarter - was.since as i32 > 2);
                 }
             }
             assert_eq!(a.got_in, got_in);
             for t in 0..TRADES {
-                assert_eq!(a.got_in[t], a.wanted_in[t].min(c.openings[t]));
-                turned_away += a.wanted_in[t] - a.got_in[t];
+                let let_in = a.got_in[t] + a.apprenticed[t];
+                assert!(let_in <= c.openings[t].min(a.wanted_in[t]));
+                assert!(let_in + a.parents_refused >= c.openings[t].min(a.wanted_in[t]));
+                turned_away += a.wanted_in[t] - let_in;
             }
         }
     }

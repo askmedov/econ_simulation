@@ -37,6 +37,10 @@ pub trait Lanes:
     fn below(self, other: Self) -> Self::Yes;
     fn both(a: Self::Yes, b: Self::Yes) -> Self::Yes;
     fn not(a: Self::Yes) -> Self::Yes;
+    #[inline(always)]
+    fn either(a: Self::Yes, b: Self::Yes) -> Self::Yes {
+        Self::not(Self::both(Self::not(a), Self::not(b)))
+    }
     fn choose(yes: Self::Yes, a: Self, b: Self) -> Self;
     /// One bit for each person, the first lowest.
     fn bits(yes: Self::Yes) -> u32;

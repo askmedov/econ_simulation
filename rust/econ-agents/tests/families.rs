@@ -164,22 +164,24 @@ fn a_couple_needs_a_home_and_the_means_to_set_it_up() {
 
 #[test]
 fn when_food_is_dear_fewer_marry_and_have_children_and_they_make_up_for_it() {
-    let mut country = found_with(60_000, Settings::default());
-    live(&mut country, &StandIn::default(), 32);
-    let usual = live(&mut country, &StandIn::default(), 4);
-    let mut around = StandIn::default();
-    around.usual.food_price *= 3;
-    let dear = live(&mut country, &around, 4);
-    let after = live(&mut country, &StandIn::default(), 4);
-    live(&mut country, &StandIn::default(), 12);
-    let later = live(&mut country, &StandIn::default(), 4);
-    let years = [&usual, &dear, &after, &later];
-    let wed = years.map(|year| a_year(year, |t| t.weddings));
-    let born = years.map(|year| a_year(year, |t| t.births));
-    println!("usual, dear, the year after, four years on: married {wed:.1?}, born {born:.1?}");
-    assert!(wed[1] < 0.5 * wed[0] && born[1] < 0.6 * born[0]);
-    assert!(wed[2] > 1.2 * wed[0], "those who waited marry");
-    assert!((wed[3] / wed[0] - 1.0).abs() < 0.25 && (born[3] / born[0] - 1.0).abs() < 0.15);
+    // (against the same years without it, since the young grow in number)
+    let run = |dear: bool| {
+        let mut country = found_with(60_000, Settings::default());
+        live(&mut country, &StandIn::default(), 36);
+        let mut around = StandIn::default();
+        around.usual.food_price *= if dear { 3 } else { 1 };
+        let year = live(&mut country, &around, 4);
+        let after = live(&mut country, &StandIn::default(), 4);
+        live(&mut country, &StandIn::default(), 16);
+        let later = live(&mut country, &StandIn::default(), 8);
+        [year, after, later].map(|quarters| [a_year(&quarters, |t| t.weddings), a_year(&quarters, |t| t.births)])
+    };
+    let (quiet, dear) = (run(false), run(true));
+    println!("married and born in the dear year, the next, and five years on: {dear:.1?}, in quiet times {quiet:.1?}");
+    let against = |year: usize, of: usize| dear[year][of] / quiet[year][of];
+    assert!(against(0, 0) < 0.5 && against(0, 1) < 0.6);
+    assert!(against(1, 0) > 1.2, "those who waited marry");
+    assert!((against(2, 0) - 1.0).abs() < 0.25 && (against(2, 1) - 1.0).abs() < 0.15);
 }
 
 #[test]

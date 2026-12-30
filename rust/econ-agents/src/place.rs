@@ -39,6 +39,8 @@ pub struct Usual {
     pub security: f32,
     pub family: f32,
     pub standing: f32,
+    /// The share of their days they rest.
+    pub rest: f32,
     /// Farthings held a head, and pieces of goods owned.
     pub a_head: f32,
     pub goods: f32,
@@ -54,6 +56,9 @@ pub struct Place {
     pub told_pay: [f32; TRADES],
     /// Grown people in each trade.
     pub workers: [u32; TRADES],
+    /// Children learning each trade from a master, and those who will take it up
+    /// as the next quarter begins: they hold places in it too.
+    pub apprentices: [u32; TRADES],
     /// Homes with somebody in them (or promised to somebody on their way), and
     /// how many there were at the founding.
     pub households: u32,
