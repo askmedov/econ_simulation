@@ -1,256 +1,286 @@
-# Families that act on how satisfied they are: a design
+# People who each decide for themselves: a design
 
 Status: **a design, nothing built.** Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
-- Every number is a starting guess to calibrate, unless it is given as
-  today's.
+- Every number is a starting guess to calibrate, or a target to measure
+  against. Nothing here has been timed yet.
+
+An earlier version had families decide, inside the existing engine. It is in
+the git history (commit `f6ebd29`).
 
 ## 1. The idea
 
-Families have needs and hopes. When life falls well short of them, a family
-looks for something to do about it: see a healer, change a member's trade,
-move away, and later marry off or apprentice its children. What many
-families choose changes pay, prices, land and villages, and that changes how
-satisfied everyone is next month.
+A small simulation of its own, made of individual people. Each has an age,
+health, schooling, a trade, a place, wealth, a family and a mind. Every
+quarter each grown person looks at their own life, works out how satisfied
+they are, and decides what to do: see a healer, study, change trade, move,
+save or spend, marry, have a child, or carry on.
+
+Nobody decides for a group. How many people leave a village or take up
+weaving is only the sum of what each one chose.
 
 **Decided:**
 
-1. The agent goes into the existing economy of around 1300.
-2. The **family** decides, not each person.
-3. Satisfaction sets **how many** families leave a place and **which**. The
-   place's score then only guides where they go.
-4. No divorces for now.
-5. Grown, unmarried children may leave on their own.
-6. Families pay healers a small fee; those on the council's relief pay
-   nothing.
-7. Families judge security, family and standing half against their own past
+1. It **stands alone**, independent of the existing engine, for now.
+2. **Each person decides for themselves.** No row stands for several people,
+   and no rate is set for a place and then shared out.
+3. Everyone decides **every quarter**, and it must be quick with
+   **hundreds of thousands** of people.
+4. The setting is still an economy of around 1300.
+5. No divorces for now.
+6. People pay healers a small fee.
+7. People judge security, family and standing half against their own past
    and half against their neighbours.
 8. Rest waits until there is a time budget, which comes with schooling.
 
-## 2. What the engine does today
+## 2. What differs from the existing engine
 
-| | Today (Rust engine) | With this design |
+| | Existing engine | This one |
 |---|---|---|
-| Age, health, trade, married or not | Each person's | The same |
-| Coins, land, grain, animals, debts, loans | Each family's | The same |
-| Traits (caution, thrift, nerve, learning, attachment, patience) | Each family's | The same, and they also weigh its choices |
-| Skill | Drawn at birth, never changes | Joined by experience in a trade |
-| Reading | A share of each place's people | The same at first; a child's own later |
-| Satisfaction | None | New, each family's |
-| Changing trade | Trades with too many workers let some go by chance, and they join a short trade by chance | Families choose who goes, and where |
-| Healers | Hired by the council; they see those most at risk, for free | Families choose to go, and pay if they can |
-| Leaving | The place's score sets how many; traits and hunger share it out among families | Each family's own situation sets both |
-| Marrying | By chance, less where a wage can barely feed a family | The family's own means decide (later) |
+| Who decides | Rules for a whole place, or a family | Each grown person |
+| A row of people | Can stand for many (`count`) | Always one person |
+| How many leave | A rate for the place, shared out | The sum of personal choices |
+| Changing trade | Workers let go and placed by chance | A person applies for an opening |
+| Step | A month | A quarter |
+| World around | Lords, credit, councils, towns, crafts | Only what a person needs in order to choose |
+| Answers | What an event does to a region | How people's own choices add up |
 
-## 3. Who the agent is
+It shares no code with the existing engine and changes none of its results.
+If it works well, the two can be joined later through the narrow door in
+section 8.
 
-**The family** holds the wealth, has the traits and makes the choices.
+## 3. One person
 
-**Its members** differ in age, health, trade and experience, and each counts
-in how satisfied the family is.
-
-**Grown, unmarried children may leave on their own.** They compare
-staying with going. The family then loses a worker and has one mouth less to
-feed, so a crowded holding pushes its young out and a short-handed one keeps
-them.
-
-What the agent gains:
-
-| New | Held by | For |
+| | What is held | Changes by |
 |---|---|---|
-| Satisfaction, by part | Family | Seeing what is wrong |
-| What it expects, by part | Family | Judging whether life is good or bad |
-| Months it has been dissatisfied | Family | Not acting on one bad month |
-| Months until its next big decision | Family | Not flipping back and forth |
-| Months in the present trade | Person | The cost of changing trade |
+| Age | In quarters | Time |
+| Health | 0 to 1 | Food, warmth, illness, age, healers |
+| Schooling | Years taught, and whether they read | Study |
+| Trade | Which one, or none | Choice, if there is an opening |
+| Experience | Quarters in the present trade | Work; starts again on changing |
+| Place | Where they live | Moving |
+| Wealth | Coins and a store of food | Pay, spending, gifts, inheritance |
+| Family | Spouse, mother, father, children at home | Marriage, birth, death |
+| Traits | Caution, patience, thrift, attachment, ambition | Drawn at birth, near the parents' |
+| Expectations | What they are used to, by part of satisfaction | Slowly, with experience |
+| Hopes of pay | What they think their trade will pay | What they see |
+| Plan | A course begun, or a pause after a big change | Their decisions |
+| Satisfaction | By part | Worked out each quarter, never set |
+
+**Children** under 14 don't decide. Their parents feed them and choose
+whether they study, are apprenticed or help at home. From 14 they decide for
+themselves, and may leave home.
+
+**Couples** are two people with two minds. Proposed:
+
+- They share one purse, one store of food and one home.
+- What touches both (moving, having a child) needs both. One proposes; the
+  other agrees unless it leaves them clearly worse off.
+- Everything else (trade, study, the healer) each decides alone.
+- Small children go where their parents go.
 
 ## 4. Satisfaction
 
-It is worked out each month from parts, never set directly. Each part runs
-from 0 (as bad as can be) to 1 (nothing lacking).
+| Part | Measured by |
+|---|---|
+| Food and warmth | Share of need met this quarter |
+| Health | Own health |
+| Security | Quarters they could live on what they hold |
+| Family | Married or not, children living, recent deaths |
+| Standing | Wealth, trade and schooling against neighbours |
+| Rest | Days not worked (once there is a time budget) |
 
-| Part | Measured by | Whose |
+Each part runs from 0 to 1. Needs come first, so they multiply the rest:
+
+> satisfaction = food and warmth x health x (weighted average of the other
+> parts)
+
+- Food, warmth and health are judged against need: nobody gets used to
+  starving. The others are judged half against the person's own past, half
+  against people of their place.
+- What people are used to rises faster (about a year) than it falls (about
+  three), so a loss hurts for longer than a gain pleases.
+- Traits tilt the weights: the thrifty care more for security, the ambitious
+  for standing.
+
+## 5. How a person decides
+
+One question answers every choice: **"how satisfied would I be if I did
+this?"** The same small function scores every option, with only what the
+option changes put in: other pay, another place, fewer coins, better health.
+That keeps choices comparable, new ones easy to add, and the whole thing
+fast.
+
+> score = satisfaction expected over the years ahead that I care about
+>         - what it costs me now - the risk, as I feel it
+
+Patience sets how many years count, caution how much risk weighs, attachment
+the cost of leaving.
+
+Each quarter, a person:
+
+1. **Looks** at their own state and at what their place shows: prices, pay,
+   openings, the healer, the school.
+2. **Lists** at most about a dozen options they can really take:
+
+| Choice | What they weigh | Costs | Can be refused because |
+|---|---|---|---|
+| Carry on | Life as it is | Nothing | Never |
+| See a healer | Better health | A fee | No healer, or no time left |
+| Study | Better trades and pay later | A fee, and pay lost now | No teacher, or full |
+| Change trade | The best one or two trades open here | Experience | More want it than there is room |
+| Move | About three places they have heard of | The journey, kin, experience | No home there |
+| Save more or less | Safety later against comfort now | Comfort, or safety | Nothing spare |
+| Marry | One to three people they have met | Setting up a home | The other says no |
+| Have a child | Family against food and coins | Food, time, risk | Spouse unwilling, age, health |
+
+3. **Scores** each option.
+4. **Chooses** by chance, the better the likelier, with carrying on always
+   among them. A small gain is mostly ignored; that is habit.
+
+**One big change at a time** (trade, place, a course of study), then a pause
+of about two quarters. Healer, saving, marriage and children can come beside
+it.
+
+**Nobody knows everything.** People hear of a few places and meet a few
+people, not all of them. That is truer to life, and it keeps each person's
+work small however large the country.
+
+## 6. A quarter
+
+| Step | What happens | How |
 |---|---|---|
-| Food and warmth | Share of the need eaten; share of the firewood needed | Family |
-| Health | Members' health | Each member |
-| Security | Months of grain and coins in store, land held, less debts | Family |
-| Family | Recent deaths; grown members still unmarried | Each member |
-| Standing | Wealth a head | Family |
+| 1. Live | Work, pay, eating, warmth, health, births, deaths | Each person |
+| 2. Post | Each place posts prices, pay, openings, averages of its people | Each place |
+| 3. Decide | Everyone looks, scores and puts in a request | Each person, all at once |
+| 4. Settle | Requests that compete are settled and carried out | Each place |
 
-**Members.** A part that belongs to members is their average, with the
-worst-off counting extra: one very sick child moves a family more than five
-members with colds.
+**Deciding only reads; settling only writes.** In step 3 everybody sees the
+same world as it stood, and nobody changes it, so the order people are taken
+in can't matter. In step 4:
 
-**Needs come first.** Food and warmth, and health, multiply the rest:
+- **Openings, healers and school places** go to those they suit best (most
+  experienced, most ill, longest waiting), and chance breaks ties. The rest
+  stay as they are and may try again next quarter.
+- **Marriage** needs both to say yes.
+- **Moves** are carried out last: people leave one place's list and join
+  another's.
+- **Prices and pay** then move with what was wanted and what there was.
 
-> satisfaction = food and warmth x health x (weighted average of security,
-> family and standing)
+Refusals matter: a trade everybody wants fills up and its pay falls, so the
+next person thinks again.
 
-So no standing in the village makes up for hunger. Traits tilt the weights:
-a thrifty family gives security more.
+## 7. The world around them
 
-**Rest is left out for now.** It belongs in satisfaction, but the engine
-doesn't track the days each person works. It can come with a time budget,
-which schooling needs too.
+Just enough for the choices to mean something:
 
-## 5. What a family expects
+- **Places** (about 100 to 500), each with land, homes, and distances to the
+  others.
+- **Five trades:** farming, woodcutting, crafts, healing, teaching.
+  Farming's yield a head falls as more farm the same land; its harvest comes
+  once a year, so food must last.
+- **Three things to buy:** food, firewood, goods.
+- **Coins** are fixed in number and only change hands. Healers and teachers
+  live on the fees people pay them.
+- **Events** can be put in: a bad harvest, a plague, a slump in crafts.
 
-- **Food, warmth and health** are judged against actual need. Nobody gets
-  used to starving.
-- **Security, family and standing** are judged half against the family's own
-  past few years and half against its neighbours.
-- **Expectations rise faster than they fall**: over about one year up and
-  three years down. A loss hurts for longer than a gain pleases.
+**Two ways to run it.** First with a **fixed world**, where prices, pay and
+openings are given and people only respond, to check that each choice makes
+sense. Then with a **live world**, where their choices move all of these.
 
-A part's **shortfall** is what the family expects less what it has, never
-below zero. Shortfalls, not satisfaction itself, start a decision.
+Left out: lords, taxes, councils, credit, trade with a world beyond, owning
+land. Without a council nobody pays for the poorest, so everyone pays the
+healer's fee for now.
 
-## 6. How a family decides
+## 8. Making it fast
 
-Each month:
+**Target:** 500,000 people, a quarter in **0.1 s on 4 cores**; 100 years in
+about 40 s. Tenfold fewer people should take about a tenth of the time.
 
-1. **Notice.** Is any part well short, and has it been for several months
-   (about three)? If not, carry on.
-2. **List** what could help the part that is furthest short.
-3. **Drop** what it can't do: no coins, no opening, nowhere better to go.
-4. **Compare.** For each, the expected gain less its cost and risk. Patient
-   families accept a longer wait for the gain; cautious ones mind the risk
-   more.
-5. **Choose by chance**, the larger the gain the likelier, with doing
-   nothing always among the choices. Families in the same spot don't all act
-   in the same month.
+**Is that within reach?** In this project's earlier test a small decision
+for each person took 8.5 billionths of a second in Rust on one core
+(`STATUS.md`). The one here is far richer. Allowing half a millionth of a
+second a person, 60 times as much, 500,000 people take 0.25 s on one core
+and about 0.06 s on four, which leaves the rest for settling. The first step
+of the build measures it.
 
-**Big decisions** (a member changes trade, the family moves) come one at a
-time, followed by a pause of about six months. **Small ones** (seeing a
-healer, saving, spending) can come in any month. Saving, lending and holding
-back grain stay as they are now in `minds.rs`.
+How:
 
-**Emergencies skip the wait.** Today's rules for fleeing famine, plague and
-raiders stay as they are. A family that flees doesn't also weigh a move.
+1. **Rust**, in a crate of its own beside the others (`rust/econ-agents`),
+   needing none of them.
+2. **Small people.** All that a decision reads fits in 64 bytes, one gulp of
+   memory for the processor; the rest (parents, history) sits in another 64
+   that is read only when needed. 500,000 people take about 64 MB.
+3. **Neighbours in memory.** People are kept side by side by place, and put
+   back in order about once a year.
+4. **All cores at once.** Deciding only reads, so people can be shared out
+   among cores freely. Settling is shared out by place.
+5. **Work shared once.** What is the same for everybody in a place (pay by
+   trade, averages, the places heard of there) is worked out once for the
+   place, not by each person.
+6. **Short lists.** At most about a dozen options, never all places or all
+   possible spouses.
+7. **Cheap ways out.** Options that can't happen are dropped before scoring:
+   the healthy don't weigh the healer, the married don't weigh marrying.
+8. **No memory asked for** during a quarter; the dead leave room that the
+   newborn take.
 
-## 7. The first version: three decisions
+**On tables.** People still lie one after another in memory, because that is
+what makes it fast. The change is in who decides: each entry is one person,
+and the decision is written for one person ("I, with my coins and my
+fears"), not for a column.
 
-### Moving
+**Luck of their own.** Each person's chance comes from the run's seed, who
+they are, the quarter and the question asked. So a run gives the same result
+on one core or eight, and two runs with and without an event share all their
+luck until the event touches someone.
 
-- A family weighs life here against the best place it could reach: the
-  likely living and safety there, less the journey, the land and kin left
-  behind, and the risk.
-- Land, attachment and small children hold it back. Having no land, and
-  neighbours who have already left, make it likelier to go.
-- Where it goes stays as now: better places, nearer ones, larger ones, the
-  market town, or beyond.
+**The narrow door.** People see the world only through what a place posts,
+and change it only through requests. Anything that can post and settle can
+hold them, the existing engine included, later.
 
-**This reverses an earlier choice, so it needs care.** The first version of
-minds let each family's hunger push it out on top of its place's score.
-In ordinary years 53% more people left (PLAN.md, "Rust engine", section 8).
-The steadier minds fixed that by letting the place alone decide how many go.
-To keep it from coming back:
-
-- The place's score stops driving departures altogether, so that hunger and
-  danger don't count twice. It still guides where people go and who comes
-  from beyond.
-- What else the score holds must live on in the family's own view: a small
-  village's handicap (nobody to marry, no plough team), land to spare, and
-  the lord's take. Otherwise small villages would stop dying out.
-- Departures are calibrated to today's in ordinary years: 2.5% of young
-  single people a year, 0.2% of landless families, and a fifth of that for
-  landholders.
-
-### Changing trade
-
-- **The market sets the openings; families choose who fills them.** Orders
-  decide how many workers each trade wants, as now, and a twentieth of the
-  gap closes each month, as now.
-- Openings go to those who gain most by taking them. A family sends the
-  member who gains most and loses least experience, often a young one.
-- If too few come forward, a trade with too many workers lets its least
-  experienced go, so that food and firewood still get made.
-- A newcomer makes about 60% of what a practised worker does, and catches
-  up over a year and a half.
-- Young people coming of age choose the same way. Today they all join the
-  trade most short of workers.
-
-### Seeing a healer
-
-- A family with a sick member decides whether to go, and pays a small fee.
-- The fee goes to the council, which pays the healers as now, so coins are
-  conserved.
-- Families on the council's relief pay nothing.
-- Healers' time still limits how many are seen, the most at risk first.
-- Villages without a council have no healers, as now. Going to a healer in
-  the market town can come later.
-
-Expected: poor families just above relief put off care, and a council with
-fees can afford more healers.
-
-## 8. How choices feed back
-
-| Choice | What it changes | Which then |
-|---|---|---|
-| Many leave a village | More land for each family that stays | Raises their security, slows the leaving |
-| Many join a trade | More goods, lower prices and pay there | Fewer want to join |
-| Few join a trade | Its goods grow dear | Draws workers |
-| Many see healers | Healers run out of time | Only the most at risk are seen |
-| Neighbours grow rich | Expectations rise | Satisfaction can fall while living improves |
-
-The last is meant: a richer village isn't always a more satisfied one.
-
-## 9. An example: a bad harvest
-
-A family of six has little land and a month of grain left.
-
-1. Food and security fall far short.
-2. It could borrow, sell an animal, send a son into a trade, or move.
-3. It owes too much already, so no one will lend.
-4. Selling the animal feeds it now but hurts the next ploughing. The trade
-   helps only if there are openings. Moving means giving up the land.
-5. A cautious family sells the animal; a bolder one sends the son to weave.
-
-In the first version borrowing and selling animals still follow today's
-rules; only the trade and the move are weighed.
-
-## 10. How we would know it works
+## 9. How we would know it works
 
 | Test | What should happen |
 |---|---|
-| Switched off | Exactly today's results, number for number |
-| Ordinary years | People, deaths, prices and departures within chance of today's |
-| Drought | The landless leave first; landholders sell animals first |
-| Plague | Survivors have more land and better pay, and satisfaction recovers |
-| Wool slump | Weavers change trade over months, not at once |
-| Small villages | Some still dwindle and die out |
-| Forty years | Nothing drifts (the stress test) |
-| Every month | Coins are conserved and people add up |
+| One person, fixed world | The ill and well-off see a healer; the poor put it off; the young study and the old don't; the hungry move |
+| Alone or in a crowd | A person decides the same whatever order people are taken in |
+| Cores | The same result on one core and on four |
+| Coins and people | Conserved every quarter |
+| Ordinary years | People, prices and trades settle and don't drift for 100 years |
+| Variety | People in the same spot with different traits choose differently |
+| Bad harvest | The poor leave first; marriages and births fall, then recover |
+| Plague | Pay rises, survivors marry and move into empty places |
+| Slump in crafts | Craftsmen change trade over some quarters, not at once |
+| Speed | Timed at 100,000, 300,000 and 500,000 people at every step |
 
-**What each decision adds** is measured too: first satisfaction worked out
-but driving nothing, then each of the three decisions switched on alone.
+**The main risk** is herding: everybody sees the same good place and goes at
+once, then all come back. Four things work against it: chance in choosing,
+hearing of only a few places, openings that run out, and the pause after a
+big change. The 100-year run shows whether they are enough.
 
-**Speed.** Minds cost 11% at 100,000 people. Only dissatisfied families
-weigh their choices, and the best place to go is worked out once per place,
-not per family. Aim: no more than another 15%.
+## 10. Order of work, once agreed
 
-**Where it lives.** Settings in `econ_sim/config.py` like every other
-number, the rules in the Rust engine only, with a random stream of its own
-so that paired runs still share their luck.
+1. **People and time:** the person, ageing, births and deaths, satisfaction
+   worked out and nothing decided. Timed at 500,000.
+2. **Deciding in a fixed world:** the scoring, with the healer, saving and
+   changing trade. Timed again.
+3. **Moving.**
+4. **A live world:** choices move prices, pay and openings.
+5. **Marriage and children.**
+6. **Study and apprenticeship,** with the time budget and rest.
+7. **Events,** and paired runs with and without them.
+8. **Later:** owning land, lending, starting a workshop, contacts and
+   rumours, joining the existing engine.
 
-## 11. Order of work, once the design is agreed
+## 11. Still open
 
-1. Satisfaction, measured and shown in the records and the viewer. Changes
-   nothing.
-2. Changing trade, with experience.
-3. Seeing a healer.
-4. Moving, last of the three: it changes long runs the most.
-5. **Later:** marriage and children, then apprenticeship and schooling (with
-   a time budget and each child's own reading), then selling land and
-   animals and borrowing as weighed choices.
-6. **Left out for now:** divorce, crime, protest, contacts, rumours,
-   serfdom.
-
-## 12. Still open
-
-Nothing that stops the first step. The numbers marked as guesses are settled
-by calibration as each step is built. Marriage and children, apprenticeship
-and schooling, and the time budget need a design of their own before their
-turn comes.
+1. **Couples.** Do they share one purse and need both to agree on moving and
+   children (proposed), or is each fully on their own?
+2. **Land.** Farmers of a place share its land equally at first. Owning it
+   matters much around 1300, but adds buying, selling and inheriting.
+   (Proposed: later.)
+3. **Small children's schooling.** Do both parents decide, or the one who
+   gains by it? (Proposed: both, as with moving.)
