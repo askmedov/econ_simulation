@@ -4282,8 +4282,7 @@ sixty new villages between them.
   and animals stay behind. From then on it is a town like the others: no
   fields, better craftsmen, foul water, dealers, harvest hands for the
   villages around, and people moving in from the country. The moneylenders
-  stay in the old town and go on lending as before: a new town has none of
-  its own.
+  stayed in the old town and went on lending as before, until section 30.
 - **A new town adds a way and closes none.** The first version did close
   some, and made everyone poorer: real wages were 3 to 7% lower in the last
   ten years in each of four seeds. Three rules had been written for a map
@@ -4359,10 +4358,10 @@ sixty new villages between them.
   of so clear a rule. The region's own
   towns lie as near as 9 km, and at 10.7 km its map has room for two sites
   only.
-- **What it leaves out:** a new town has no moneylenders and no fields of its
-  own, nobody gives it up again if it fails (it may still empty), no village
-  grows into a town by itself, and the lord who founds it neither pays for it
-  nor draws its tolls.
+- **What it leaves out:** a new town has no fields of its own, nobody gives
+  it up again if it fails (it may still empty), no village grows into a town
+  by itself, and the lord who founds it neither pays for it nor draws its
+  tolls. (It had no moneylenders either; section 30 brings them.)
 - **Checks:** the Rust tests (273) and the Python tests (312) pass; the full
   sanity check passes whole (3,054 runs), as does Python's quick one (753);
   village parity with Python holds; and the stress test flags 3 of 67
@@ -4375,6 +4374,68 @@ sixty new villages between them.
   its lenders; a run is the same until its first new town, and every
   invariant holds each month after; and off, a region keeps the towns it
   had.
-- **Next, if wanted:** lenders of its own for a new town; old villages
-  clearing their own waste; and rents and tolls, which paid for much of the
-  founding.
+- **Next, if wanted:** lenders of its own for a new town (section 30); old
+  villages clearing their own waste; and rents and tolls, which paid for much
+  of the founding.
+
+### 30. Moneylenders in new market towns (built)
+
+*The user's direction: "add moneylenders to new towns, then rents and tolls".
+Branch `claude/rust-new-town-lenders`. Files: `finance.rs` (`Lenders::open`,
+`put_in`), `new_towns.rs`, `world.rs`. Setting: `NewTownsConfig.lenders`.*
+
+- **Who lends in a new town.** Two groups:
+  - *The lenders who served its villages follow them*, as the grain dealers
+    do. What each village owes and the land they took there stay as they are
+    and are now theirs; they bring their purse in step with the people they
+    served, and their capital in step with all they own.
+  - *The richest fifth of the founders* put part of their coins into lending,
+    as the richest townsfolk do at the start of a run
+    (`FinanceConfig.capital_share`).
+- **From then on** they are lenders like any others: they lend a quarter of
+  their purse a month to the town and its villages, their rate follows what is
+  asked of them, and they take land for bad debts.
+- **New villages** borrow from the lenders of their nearest market, new towns
+  included; before, always from an old town's.
+- **Off:** the start `lenders-stay` (or `--set new_towns.lenders=false`). An
+  enlightened century is then the same byte for byte as the previous
+  commit's, and so are the records, places and log on the seven settings of
+  section 18. With it on, a run is the same until its first town is founded.
+- **Where people borrow, it moves a little lending and nothing else.**
+  Crowded land, with five towns founded in the first years (made likelier
+  for this test: `new_towns.opening=1`, `new_towns.serves=0.5`) and a drought
+  after five; the five years from the drought on, mean of seeds 42, 1, 0, 5:
+
+| | Lenders stay | Lenders in the new towns |
+|---|---|---|
+| Coins in lenders' purses | 11,200 | 17,900 (+60%) |
+| Lent, coins a month | 101 | 108 (+7%; -10 to +41% by seed) |
+| Interest a year | 24.9% | 24.8% |
+| Owed by all families | 241,000 | 241,000 |
+| Deaths a month | 525 | 522 |
+
+  Town lenders hold only 3% of what people owe there; the rest is owed to
+  neighbours.
+- **In an enlightened century there is nobody to lend to** by the time most
+  new towns are founded: in the four seeds nobody owes the town lenders
+  anything after years 42 to 74, and a drought in year 76 changes that in
+  none of them. The lenders' purses are three times as full in the last ten
+  years (26,600 coins against 9,100), and the coins lie idle there.
+- **Centuries** (as in section 29, four seeds): people at the end -0.3%, pay
+  buys -0.2% over the century and +1.1% in the last ten years (-0.4 to +2.1%
+  by seed), all within what chance does. The new towns end with 12% more
+  people (+3 to +29%), in 7.0 towns instead of 6.25: the same sign in all
+  four, but we have not found a cause and it may be chance. From 1300 no
+  town is founded, so nothing changes.
+- **What it leaves out:** the lenders' capital does not grow with the people
+  they serve, and lenders with nobody to lend to do not turn to trade, land or
+  building, so their coins only lie there. That was so in the old towns too;
+  more lenders make it show more.
+- **Checks:** the Rust tests (275) and the Python tests (312) pass; the full
+  sanity check passes whole (3,054 runs), as does Python's quick one (753);
+  village parity with Python holds; and the stress test flags 3 of 67
+  scenarios, as before.
+- **Checked by tests:** the lenders who served its villages follow them to a
+  new town, with the debts and the land, and no coin is made or lost; a
+  village founded later borrows from the new town beside it; villages and
+  towns founded in the same autumn all find their lenders.
