@@ -1,0 +1,116 @@
+//! Sums over people, for the report and the checks. Whole numbers only, so
+//! that they come out the same whoever adds them up, in whatever order.
+
+use crate::conditions::Answer;
+use crate::person::{COARSE, FINE};
+use crate::settings::OLDEST;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Totals {
+    /// As the quarter ends.
+    pub people: u64,
+    pub births: u64,
+    pub deaths: u64,
+    pub deaths_by_age: [u64; OLDEST + 1],
+    /// Those who fell ill, and those who got less than nine tenths of the
+    /// food they need.
+    pub ill: u64,
+    pub hungry: u64,
+    /// Farthings and food (thousandths of a grown person's quarter).
+    pub earned: i64,
+    pub spent: i64,
+    pub unclaimed_coins: i64,
+    pub coins_held: i64,
+    pub food_held: u64,
+    /// Grown people as the quarter went, and sums over them.
+    pub grown: u64,
+    pub(crate) health: u64,
+    pub(crate) satisfaction: u64,
+    pub(crate) provided: u64,
+    pub(crate) security: u64,
+    pub(crate) family: u64,
+    pub(crate) standing: u64,
+}
+
+impl Default for Totals {
+    fn default() -> Totals {
+        Totals {
+            people: 0,
+            births: 0,
+            deaths: 0,
+            deaths_by_age: [0; OLDEST + 1],
+            ill: 0,
+            hungry: 0,
+            earned: 0,
+            spent: 0,
+            unclaimed_coins: 0,
+            coins_held: 0,
+            food_held: 0,
+            grown: 0,
+            health: 0,
+            satisfaction: 0,
+            provided: 0,
+            security: 0,
+            family: 0,
+            standing: 0,
+        }
+    }
+}
+
+impl Totals {
+    /// Adds what one place's people did.
+    pub(crate) fn count(&mut self, answer: &Answer) {
+        self.births += answer.births as u64;
+        self.deaths += answer.deaths as u64;
+        self.earned += answer.earned;
+        self.spent += answer.spent();
+        self.unclaimed_coins += answer.unclaimed_coins;
+    }
+
+    pub(crate) fn add(&mut self, other: &Totals) {
+        self.people += other.people;
+        self.births += other.births;
+        self.deaths += other.deaths;
+        for (mine, theirs) in self.deaths_by_age.iter_mut().zip(&other.deaths_by_age) {
+            *mine += theirs;
+        }
+        self.ill += other.ill;
+        self.hungry += other.hungry;
+        self.earned += other.earned;
+        self.spent += other.spent;
+        self.unclaimed_coins += other.unclaimed_coins;
+        self.coins_held += other.coins_held;
+        self.food_held += other.food_held;
+        self.grown += other.grown;
+        self.health += other.health;
+        self.satisfaction += other.satisfaction;
+        self.provided += other.provided;
+        self.security += other.security;
+        self.family += other.family;
+        self.standing += other.standing;
+    }
+
+    fn a_grown_person(&self, sum: u64, whole: f32) -> f64 {
+        sum as f64 / self.grown.max(1) as f64 / whole as f64
+    }
+
+    // Averages over grown people, from 0 to 1.
+    pub fn average_satisfaction(&self) -> f64 {
+        self.a_grown_person(self.satisfaction, FINE)
+    }
+    pub fn average_health(&self) -> f64 {
+        self.a_grown_person(self.health, FINE)
+    }
+    pub fn average_provided(&self) -> f64 {
+        self.a_grown_person(self.provided, COARSE)
+    }
+    pub fn average_security(&self) -> f64 {
+        self.a_grown_person(self.security, COARSE)
+    }
+    pub fn average_family(&self) -> f64 {
+        self.a_grown_person(self.family, COARSE)
+    }
+    pub fn average_standing(&self) -> f64 {
+        self.a_grown_person(self.standing, COARSE)
+    }
+}

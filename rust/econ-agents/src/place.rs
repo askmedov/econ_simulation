@@ -1,0 +1,86 @@
+//! A place: its homes and the people in them.
+
+use crate::person::Person;
+use std::ops::Range;
+
+/// People and homes are given room in lots of this many. A place that has
+/// filled its room asks for another lot, so it can grow without limit.
+pub const LOT: usize = 64;
+
+/// The most homes a place can have: a person keeps the number of theirs in
+/// two bytes. A city is split into wards well below it.
+pub const MOST_HOMES: usize = 1 << 16;
+
+/// A home: a couple or whoever lives together, with one purse and one store.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Home {
+    /// Farthings.
+    pub coins: i64,
+    /// In store, in thousandths of what a grown person eats in a quarter.
+    pub food: u32,
+    // This quarter's, worked out afresh each time:
+    pub earned: u32,
+    /// What its people need, in the same thousandths (of food, and of
+    /// firewood).
+    pub need: u32,
+    pub members: u16,
+    pub grown: u16,
+    /// Shares of the need for food and firewood that were met.
+    pub fed: f32,
+    pub warm: f32,
+    /// Quarters they could live on what they hold.
+    pub quarters: f32,
+    /// What they hold a head, in farthings.
+    pub a_head: f32,
+}
+
+/// What is usual among a place's grown people: the averages of last quarter.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Usual {
+    pub security: f32,
+    pub family: f32,
+    pub standing: f32,
+    /// Farthings held a head.
+    pub a_head: f32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Place {
+    pub people: Vec<Person>,
+    pub homes: Vec<Home>,
+    pub usual: Usual,
+    /// Numbers set aside for the newborn (see `Country::set_ids_aside`).
+    pub(crate) ids: Range<u32>,
+    /// Married women: the most who could give birth in a quarter.
+    pub(crate) wives: u32,
+}
+
+impl Place {
+    pub fn coins(&self) -> i64 {
+        self.homes.iter().map(|h| h.coins).sum()
+    }
+
+    pub fn food(&self) -> u64 {
+        self.homes.iter().map(|h| h.food as u64).sum()
+    }
+
+    pub fn add_person(&mut self, person: Person) {
+        add(&mut self.people, person);
+    }
+
+    /// Adds a home and gives its number.
+    pub fn add_home(&mut self, home: Home) -> u16 {
+        assert!(self.homes.len() < MOST_HOMES, "a place is full: split it into wards");
+        add(&mut self.homes, home);
+        (self.homes.len() - 1) as u16
+    }
+}
+
+/// Adds to a list whose room grows by lots, not by doubling: thousands of
+/// places half empty would waste much of the memory.
+fn add<T>(list: &mut Vec<T>, item: T) {
+    if list.len() == list.capacity() {
+        list.reserve_exact(LOT.max(list.len() / 16));
+    }
+    list.push(item);
+}

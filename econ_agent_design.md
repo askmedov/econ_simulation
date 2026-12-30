@@ -1,11 +1,13 @@
 # People who each decide for themselves: a design
 
-Status: **a design, nothing built.** Written December 2026.
+Status: **step 1 of 6 built** (section 11): people live, but don't decide
+anything yet. The code is in `rust/econ-agents`. Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
-- Every number is a starting guess to calibrate, except the timings in
-  section 9, which were measured in a trial with made-up people.
+- Every number is a starting guess to calibrate, except what was measured:
+  the timings in section 9 (a trial with made-up people) and step 1's
+  results in section 11.
 
 An earlier version had families decide, inside the existing engine. It is in
 the git history (commit `f6ebd29`).
@@ -415,7 +417,7 @@ change.
 ## 11. Order of work, once agreed
 
 0. **The trial** (section 9). Done.
-1. **People and time.** Nobody decides anything yet.
+1. **People and time.** Built; results below. Nobody decides anything yet.
    - The person, the home, and places that can grow (sections 3 and 9).
    - A quarter of life: ageing, earning and eating at the pay and prices
      handed in, health, illness, births to couples, deaths, inheriting.
@@ -437,8 +439,69 @@ change.
 7. **Later, and apart from this work:** an economy around the agents.
    Owning land, lending, workshops, contacts and rumours.
 
+### Step 1: what was built and measured (December 2026)
+
+To run it, and to time it (from `rust/`):
+
+```bash
+cargo run --release -p econ-agents -- run --people 500k --years 20 --dear-food 10
+```
+
+```bash
+cargo run --release -p econ-agents -- time
+```
+
+**Speed** (4 cores of a 2.1 GHz Xeon):
+
+| People | A quarter | One person's quarter, on one core | Memory |
+|---|---|---|---|
+| 500,000 | 0.005 to 0.006 s | 42 to 48 ns | 44 MB |
+| 10 million | 0.11 s | 42 to 43 ns | 0.8 GB |
+| 30 million | 0.30 to 0.31 s | 39 to 41 ns | 2.4 GB |
+
+One person at a time in place of eight takes 78 ns. The target is 100 ns with
+everything in, so about 60 are left for deciding, moving and marrying. In
+the trial scoring alone took much of its 94, so this will need watching.
+
+**Checks**, all passing (`cargo test -p econ-agents`):
+
+| Check | Result |
+|---|---|
+| People, families, homes and coins add up | Every quarter for 20 years; every run also stops if people or coins don't |
+| The same result on 1, 3 or 4 cores, by ones or by eights | To the last bit, in good times and bad |
+| Deaths by age | 99.5% of the table's over all ages; each age group within a tenth |
+| Births | 96% of what wives in good health would have |
+| A long hunger | Health falls below half and satisfaction to almost nothing, over three times as many die, births halve; health is back within six quarters |
+| Used to it | Most of a gain is got used to in 4 quarters, of a loss in 12 |
+| Places | Grow past what they were founded with, and can die out |
+
+**A run of 500,000 for 20 years** with food three times as dear in year 10:
+satisfaction holds at 0.43, falls to 0.37 in the dear year, rises to 0.44 the
+year after and settles again. Only 2% go hungry that year, because homes live
+on their savings, which fall by two fifths. As foreseen, births dwindle (51 to
+9 per 1,000 a year) for want of new marriages.
+
+**Settled while building:**
+
+- **Learning a trade** takes six quarters, from three fifths of a practised
+  worker's output. For now a child takes up its mother's trade or its
+  father's at 14, and stays at home.
+- **Homes** buy the food they lack, then firewood, then a quarter's food to
+  keep, and spend on goods half of what they hold beyond a year's living.
+  This stands in for the choice to save or spend, which comes in step 2.
+- **Inheriting.** What a home holds stays with whoever is left in it. From
+  an emptied home it goes in equal shares to the children living in the
+  place. With none, it goes out of the agents' hands and is reported.
+- **Orphans** go to a grown brother or sister in the place, or else to a home
+  that luck picks, with what their own home held.
+- **Grief** for a spouse or small child is full, for a grown child or by a
+  grown child half, and fades by a fifth a quarter.
+
 ## 12. Still open
 
 1. **Land.** Owning it matters much around 1300, but adds buying, selling and
    inheriting. Until then a farmer is simply paid what is handed in.
    (Proposed: later.)
+2. **What goods are for.** As designed, goods add nothing to satisfaction, so
+   once people choose between saving and spending (step 2) nobody would buy
+   any. (Proposed: goods bought count toward standing, beside what is held.)
