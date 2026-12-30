@@ -7,10 +7,11 @@
 //! and what they asked for is granted as far as there is room (`settle`).
 
 use crate::conditions::{Answer, Conditions};
-use crate::decide;
+use crate::decide::{self, Around, Weighed};
 use crate::kin;
 use crate::lanes::{self, Lanes, Wholes};
 use crate::luck::{Ask, Luck};
+use crate::moving;
 use crate::person::{Person, Words, COARSE, FINE, KEEPS, NOBODY, TRADES};
 use crate::place::{Home, Place, Usual};
 use crate::satisfaction::{self, by_trade, cost_of_living, esteem, frailty, gets_used, Measure};
@@ -51,8 +52,13 @@ pub(crate) struct Notes {
     /// Who asks for a healer, and for the trade on their mind.
     pub asking_healer: Vec<u32>,
     pub asking_trade: Vec<u32>,
+    pub asking_move: Vec<u32>,
+    /// The homes of those who ask to move.
+    pub marked: Vec<bool>,
     pub queue: Vec<(u64, u32)>,
     pub homes: Vec<HomeRow>,
+    /// What everybody in the place weighs alike.
+    pub weighed: Option<Weighed>,
     /// What this quarter's homes hold, on average.
     pub usual: Usual,
     pub kin: kin::Lists,
@@ -62,19 +68,25 @@ pub(crate) struct Notes {
 pub(crate) fn live_a_quarter(
     place: &mut Place,
     conditions: &Conditions,
+    around: &Around,
     moment: &Moment,
     eight: bool,
     notes: &mut Notes,
     totals: &mut Totals,
 ) -> Answer {
     let mut answer = Answer::default();
+    let openings = moving::come_and_go(place, conditions, moment, &mut answer);
+    let conditions = &Conditions { openings, ..conditions.clone() };
     for_everybody(Step::Live, eight, place, conditions, moment, notes, &mut answer, totals);
     kin::births(place, moment, notes, &mut answer);
     kin::deaths(place, moment, notes, &mut answer, totals);
     settle::hear_of_pay(place, conditions, moment.settings);
+    let news = moving::news(place, around, moment);
+    notes.weighed = Some(Weighed::of(place, conditions, around, news, moment.settings));
     for_everybody(Step::Decide, eight, place, conditions, moment, notes, &mut answer, totals);
     settle::healer(place, conditions, moment, notes, &mut answer);
     settle::trades(place, conditions, moment, notes, &mut answer);
+    moving::ask(place, moment, notes, &mut answer);
     totals.count(&answer);
     totals.people += place.people.len() as u64;
     for home in &place.homes {
@@ -286,11 +298,13 @@ fn keep_houses(
 ) {
     notes.homes.clear();
     let (mut grown, mut a_head, mut goods) = (0.0f64, 0.0f64, 0.0f64);
+    place.households = 0;
     for home in &mut place.homes {
         if home.members == 0 {
             notes.homes.push([0.0; 8]);
             continue;
         }
+        place.households += 1;
         let met = keep_house(home, conditions, s, answer);
         let row = reckon(home, &met, conditions);
         notes.homes.push(row);

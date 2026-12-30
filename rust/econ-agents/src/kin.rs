@@ -56,6 +56,7 @@ pub(crate) fn births(place: &mut Place, moment: &Moment, notes: &Notes, answer: 
             // (it will take up its mother's trade or its father's)
             trade: if female { mother.trade } else { father.trade },
             keeps: mother.keeps,
+            came: (moment.quarter + 1) as i16,
             female,
             ..Person::default()
         };
@@ -95,6 +96,7 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
         home.members -= 1;
         home.grown -= !child as u16;
         home.earned -= p.earned as u32;
+        place.workers[p.trade as usize] -= !child as u32;
     }
 
     // Taken away: the last in the list takes the room of each. (From the

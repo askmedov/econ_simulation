@@ -1,5 +1,6 @@
 //! A place: its homes and the people in them.
 
+use crate::moving::{Asking, Party, HEARD};
 use crate::person::{Person, TRADES};
 use std::ops::Range;
 
@@ -53,6 +54,18 @@ pub struct Place {
     pub told_pay: [f32; TRADES],
     /// Grown people in each trade.
     pub workers: [u32; TRADES],
+    /// Homes with somebody in them (or promised to somebody on their way), and
+    /// how many there were at the founding.
+    pub households: u32,
+    pub founded_with: u32,
+    /// Whether it was founded as a town.
+    pub town: bool,
+    /// The places its people have heard of, by number.
+    pub heard: [u32; HEARD],
+    /// Those who asked to move as the last quarter ended, and those who will
+    /// come as the next begins.
+    pub(crate) asking: Asking,
+    pub(crate) expected: Vec<Party>,
     /// Numbers set aside for the newborn (see `Country::set_ids_aside`).
     pub(crate) ids: Range<u32>,
     /// Married women: the most who could give birth in a quarter.

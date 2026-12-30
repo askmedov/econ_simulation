@@ -1,7 +1,8 @@
 # People who each decide for themselves: a design
 
-Status: **steps 1 and 2 of 6 built** (section 11): people live, and decide
-on healers, saving and their trade. The code is in `rust/econ-agents`. Written December 2026.
+Status: **steps 1 to 3 of 6 built** (section 11): people live, and decide
+on healers, saving, their trade and where to live. The code is in
+`rust/econ-agents`. Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
@@ -237,8 +238,9 @@ One place at a time, each core taking a place of its own:
 | 3. Decide | Everyone there looks, scores and puts in a request |
 | 4. Settle | Requests are granted as far as the openings given allow, and carried out |
 
-Then, once, between places: those who move are handed over. The conditions
-for the next quarter come from outside (section 8).
+Then, once, between places: homes are promised to those who asked to move.
+They set out as the next quarter begins. The conditions for the next quarter
+come from outside (section 8).
 
 **Deciding only reads; settling only writes.** While a place's people decide,
 nobody changes anything, so the order they are taken in can't matter. They
@@ -250,7 +252,7 @@ another. In settling:
   experienced, most ill, longest waiting), and chance breaks ties. The rest
   stay as they are and may try again next quarter.
 - **Marriage** needs both to say yes.
-- **Moves** are carried out last, between places. If a place has no home
+- **Moves** are settled last, between places. If a place has no home
   left, the last to be taken stay where they were.
 
 Refusals matter: a trade everybody wants fills up, so the next person thinks
@@ -407,7 +409,7 @@ give the one and take the other can hold them, the existing engine included.
 | Variety | People in the same spot with different traits choose differently |
 | Decisiveness | Given the same chance, the decisive act quarters earlier, and small gains move only them |
 | A village that does well | People come in a wave over several quarters, the decisive first |
-| Food dear for a year | The poor leave first; marriages and births fall, then recover |
+| Food dear for a year | Many more move, the best off least (the poorest can't all pay the journey); marriages and births fall, then recover |
 | Many die, and pay is raised | Survivors marry and move into empty places |
 | Pay in crafts halved | Craftsmen change trade over some quarters, not at once |
 | Speed | Timed at 500,000, 10 and 30 million people at every step; a step that slows a person's quarter past 300 ns is not done |
@@ -436,7 +438,7 @@ change.
      judged over some years, not a century.
 2. **Making up one's mind.** Built; results below. The scoring, the urge and the threshold, with
    the healer, saving and changing trade. Timed again.
-3. **Moving.**
+3. **Moving.** Built; results below.
 4. **Marriage and children.** From here on a century can be judged.
 5. **Study and apprenticeship,** with the time budget and rest.
 6. **Changing conditions** by a script, and paired runs with and without
@@ -574,6 +576,85 @@ more alike with each generation.
 - **In quiet times hardly anyone changes trade** (about 0.01% a quarter):
   children take up a parent's trade, so healing and teaching stay full.
   Apprenticeship (step 5) will change that.
+
+### Step 3: what was built and measured (December 2026)
+
+**Places heard of.** Each place knows eight others: its four nearest
+neighbours, the nearest town, and three far off, one of which changes every
+other quarter with the news (larger places are talked of more). Each quarter
+a person weighs three of the eight, always including the one on their mind.
+
+**What they weigh.** The same rule as for a trade, with pay, prices and
+openings there as they were last quarter, and:
+
+- **The journey:** 8 farthings a head for each step on the map, 120 at most.
+- **Kin and habit:** up to 0.03 of satisfaction for the most attached, in full
+  after ten years in a place.
+- **The unknown:** up to 0.03 for the most cautious, more the farther off.
+- **Their trade:** kept if there is an opening in it, or else they farm.
+- **Who goes:** a couple or a single person, with their small children and
+  their share of the purse, food and goods. Grown children stay behind and
+  keep theirs. So people reckon with what *they* would earn and hold there.
+
+**Couples.** One asks once their mind is made up. The other says no if it
+would lose them more than a quarter of what they need to see to act
+themselves. The one who asked then keeps half the urge.
+
+**Leaving.** Homes are promised as the quarter ends, by luck if too many ask,
+and people set out as the next begins. No big change is weighed for two
+quarters after.
+
+**The stand-in** now makes places differ: land pays up to a fifth more or
+less, towns pay a fifth more in the other trades, and food there is a tenth
+dearer. A place has homes for 1.3 times the households it was founded with,
+and takes in 3% a quarter at most.
+
+**Speed** (4 cores of a 2.1 GHz Xeon; it varies by about a tenth from run to
+run):
+
+| People | A quarter | One person's quarter, on one core | Memory |
+|---|---|---|---|
+| 500,000 | 0.011 to 0.012 s | 88 to 96 ns | 0.05 GB |
+| 10 million | 0.22 to 0.26 s | 88 to 103 ns | 0.9 GB |
+| 30 million | 0.69 to 0.77 s | 92 to 102 ns | 2.7 GB |
+
+The higher figures are from the first two years, when many move. Side by side
+with step 2, moving adds about 15 to 20 ns, of which weighing the places is
+about 12. **So the target of 100 ns is nearly used up,** with marriage and
+study still to come. The limit of 300 is far off.
+
+At first carrying out the moves took longer than weighing them: every place
+was read again, twice, for the few who move, long after it had left the
+core's own memory. That is why people now set out as the next quarter begins,
+when their place is read anyway.
+
+**What people do** (each is a test, `cargo test -p econ-agents`):
+
+| Case | Result |
+|---|---|
+| Pay in one town falls by 60% | Of 1,637 grown people 1, 103, 178, 187, 155… leave each quarter, two thirds within three years. The decisive go first (0.57 on average for the first ones, 0.47 later, 0.44 for those who stay), and the attached stay (0.53 against 0.49) |
+| Pay in one village doubles | To 377 people come 0, 2, 6, 16, 51, 72, 81… a quarter |
+| Better land and worse | In a country of 100,000, villages on good land gain 5,300 in six years, those on poor land lose 4,400 |
+| Every place alike | 0.05% move a quarter, by chance |
+| No homes to be had | Nobody moves |
+| Couples | 78 times in two years one kept the other from moving, against 418 married people who moved; if one always objects, no couple moves |
+| Food three times as dear for a year | Ten times as many move. Of the best-off fifth fewest go; the poorest go no more often than the middle, since they must pay the journey |
+| Left alone | It settles: 0.15% move a quarter after five years, hardly anyone more than twice in six years, and no swinging back and forth |
+| Adding up | Everyone who leaves arrives, with their family and coins, and no place takes in more than it has homes for |
+
+**Set right on the way:** people who died were counted in their trade until
+the next quarter, so their openings came up a quarter late.
+
+**Worth knowing:**
+
+- **Stale news can drive people.** When food turns dear everywhere at once,
+  people first hear of other places as they were, cheap, so the rush comes
+  in the first months, and many arrive to find it as dear there.
+- **In quiet times few move:** about 0.6% a year. Around 1300 many moved to
+  marry or to serve in another home; the first comes with step 4.
+- **Kin elsewhere are out of sight.** Children who live in another place are
+  not counted, mourned or left anything. With none in the place, what the
+  dead leave goes out of the agents' hands as before.
 
 ## 12. Still open
 

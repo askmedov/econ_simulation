@@ -125,6 +125,22 @@ pub struct Settings {
     /// most they would keep.
     pub keeps_step: f32,
     pub keeps_most: f32,
+    /// How big a step moving is, against a change of trade.
+    pub step_moving: f32,
+    /// What leaving a place costs the most attached once they are rooted there
+    /// (after so many quarters), in points of satisfaction.
+    pub leaving: f32,
+    pub rooted: f32,
+    /// What the unknown in a place far off takes off it, for the most
+    /// cautious, and how many steps away it is half as much.
+    pub unknown_place: f32,
+    pub half_unknown: f32,
+    /// Farthings a head for a journey, for each step on the map and at most.
+    pub journey: f32,
+    pub journey_most: f32,
+    /// A wife or husband objects to moving if it would lose them more than
+    /// this share of what they need to see to act themselves.
+    pub objects: f32,
     /// How far, each quarter, what people think a trade pays goes toward what
     /// it does.
     pub hears: f32,
@@ -205,6 +221,14 @@ impl Default for Settings {
             pause: 2,
             keeps_step: 1.0,
             keeps_most: 24.0,
+            step_moving: 1.5,
+            leaving: 0.03,
+            rooted: 40.0,
+            unknown_place: 0.03,
+            half_unknown: 5.0,
+            journey: 8.0,
+            journey_most: 120.0,
+            objects: 0.25,
             hears: 0.4,
             healer_mends: 0.5,
         }

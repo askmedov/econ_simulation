@@ -5,6 +5,8 @@ use crate::settings::OLDEST;
 
 /// Farming, woodcutting, crafts, healing, teaching.
 pub const TRADES: usize = 5;
+pub const FARMING: usize = 0;
+pub const WOODCUTTING: usize = 1;
 pub const HEALING: usize = 3;
 pub const TEACHING: usize = 4;
 pub const TRADE_NAMES: [&str; TRADES] = ["farming", "woodcutting", "crafts", "healing", "teaching"];
@@ -45,7 +47,7 @@ pub struct Person {
     pub schooling: u8,
     pub female: bool,
     pub reads: bool,
-    // Traits, 0 to 1 in 255ths. (Attachment counts once people can move.)
+    // Traits, 0 to 1 in 255ths.
     /// How soon they make up their mind.
     pub decisiveness: u8,
     /// How much risk weighs with them.
@@ -75,17 +77,21 @@ pub struct Person {
     pub standing: u8,
     /// For those who died lately, in 255ths; it fades.
     pub grief: u8,
-    /// Children living.
+    /// Children living in their place.
     pub children: u8,
-    /// The change on their mind: a trade's number plus 1, or 0 for none.
+    /// The change on their mind: 0 for none, 1 and on for a trade, and after
+    /// those for a place, by where it stands among those heard of.
     pub mind: u8,
     /// How many quarters' living they would have their home keep in coins, in
     /// tenths.
     pub keeps: u8,
     /// Farthings they were paid this quarter.
     pub earned: u16,
-    /// Room for what moving and studying will need.
-    pub spare: [u16; 5],
+    /// When they came to their place. (For those born there, when they were
+    /// born.)
+    pub came: i16,
+    /// Room for what marrying and studying will need.
+    pub spare: [u16; 4],
 }
 
 const _: () = assert!(std::mem::size_of::<Person>() == 64);
@@ -140,6 +146,11 @@ impl<L: Lanes> Words<L> {
     pub fn earned(&self) -> L {
         L::from_whole(L::part::<0>(self.second[5], 0xFFFF))
     }
+    /// Quarters they have lived in their place.
+    #[inline(always)]
+    pub fn stayed(&self, quarter: i32) -> L {
+        L::from_whole(L::minus(L::whole(quarter as u32), L::high_signed(self.second[5])))
+    }
     #[inline(always)]
     pub fn trade(&self) -> L::Whole {
         L::part::<16>(self.first[5], 0xFF)
@@ -171,6 +182,10 @@ impl<L: Lanes> Words<L> {
     #[inline(always)]
     pub fn thrift(&self) -> L {
         share_of_255(L::part::<8>(self.first[7], 0xFF))
+    }
+    #[inline(always)]
+    pub fn attachment(&self) -> L {
+        share_of_255(L::part::<16>(self.first[7], 0xFF))
     }
     #[inline(always)]
     pub fn ambition(&self) -> L {
@@ -335,7 +350,7 @@ mod tests {
             caution: 51,
             patience: 102,
             thrift: 153,
-            attachment: 9,
+            attachment: 51,
             ambition: 204,
             health: 13107,
             satisfaction: 10,
@@ -352,13 +367,15 @@ mod tests {
             mind: 15,
             keeps: 160,
             earned: 17,
-            spare: [18; 5],
+            came: -30,
+            spare: [18; 4],
         };
         let mut words = Words::<f32>::of(&[person]);
         assert_eq!((words.id(), words.spouse(), words.age(10) as i32, words.practice(10)), (1, 4, 310, 30.0));
         assert_eq!((words.trade(), words.schooling(), words.female(), words.reads()), (6, 7.0, 1, 0));
         let near = |a: &[f32], b: &[f32]| assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5), "{a:?} {b:?}");
         near(&[words.caution(), words.patience(), words.thrift(), words.ambition()], &[0.2, 0.4, 0.6, 0.8]);
+        near(&[words.attachment(), words.stayed(10)], &[0.2, 40.0]);
         near(&words.used(), &[0.4, 0.6, 0.8]);
         near(&[words.health(), words.urge(), words.family(), words.grief()], &[0.2, 1.0, 0.2, 0.4]);
         assert_eq!((words.children(), words.mind(), words.keeps(), words.earned()), (14.0, 15.0, 16.0, 17.0));

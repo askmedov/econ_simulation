@@ -34,6 +34,12 @@ fn average(of: impl Iterator<Item = f64>) -> f64 {
     sum / f64::max(n, 1.0)
 }
 
+/// The stand-in with every place alike and no homes to be had: here people
+/// only change what they do, not where they live.
+fn still() -> StandIn {
+    StandIn::alike()
+}
+
 /// Craftsmen at the start, and in which quarter each left the craft, once
 /// something has changed.
 fn when_craftsmen_left(country: &mut Country, around: &StandIn, quarters: usize) -> Vec<(Person, Option<usize>)> {
@@ -56,8 +62,8 @@ fn when_craftsmen_left(country: &mut Country, around: &StandIn, quarters: usize)
 #[test]
 fn when_pay_in_crafts_is_halved_craftsmen_leave_over_some_quarters_the_decisive_first() {
     let mut country = found(100_000);
-    live(&mut country, &StandIn::default(), 12);
-    let mut around = StandIn::default();
+    live(&mut country, &still(), 12);
+    let mut around = still();
     around.usual.pay[CRAFTS] /= 2.0;
     let craftsmen = when_craftsmen_left(&mut country, &around, 24);
     let mut left = [0; 24];
@@ -79,20 +85,20 @@ fn when_pay_in_crafts_is_halved_craftsmen_leave_over_some_quarters_the_decisive_
 #[test]
 fn in_ordinary_times_few_change_trade() {
     let mut country = found(100_000);
-    live(&mut country, &StandIn::default(), 20);
-    let quarters = live(&mut country, &StandIn::default(), 20);
+    live(&mut country, &still(), 20);
+    let quarters = live(&mut country, &still(), 20);
     let share = average(quarters.iter().map(|t| t.changed_trade as f64 / t.grown as f64));
     println!("{:.3}% a quarter", share * 100.0);
     assert!(share < 0.01);
     // and nobody can where there are no openings
-    let around = StandIn { jobs: [0.0; TRADES], ..StandIn::default() };
+    let around = StandIn { jobs: [0.0; TRADES], ..still() };
     assert_eq!(live(&mut country, &around, 4).iter().map(|t| t.changed_trade).sum::<u64>(), 0);
 }
 
 #[test]
 fn a_trade_takes_no_more_than_it_has_room_for_and_the_rest_may_ask_again() {
     let mut country = found(50_000);
-    let mut around = StandIn::default();
+    let mut around = still();
     around.usual.pay[CRAFTS] *= 2.0;
     let mut turned_away = 0;
     for _ in 0..12 {
@@ -127,7 +133,7 @@ fn a_small_gain_moves_the_decisive_and_a_great_one_most() {
     // Open doors, and more or less better pay in crafts.
     let after = |raise: f32| {
         let mut country = found(50_000);
-        let mut around = StandIn { jobs: [1.0; TRADES], ..StandIn::default() };
+        let mut around = StandIn { jobs: [1.0; TRADES], ..still() };
         around.usual.pay = [190.0; TRADES];
         around.usual.pay[CRAFTS] *= raise;
         let farmers: HashMap<u32, Person> = by_id(&country)
@@ -159,8 +165,8 @@ fn a_healer_sees_the_ill_and_the_most_ill_first_and_those_who_cannot_pay_go_with
     // they see people, so what differs is what they did.)
     let run = |patients_a_healer: f32, fee: u32| {
         let mut country = found(50_000);
-        live(&mut country, &StandIn::default(), 8);
-        let mut around = StandIn { patients_a_healer, ..StandIn::default() };
+        live(&mut country, &still(), 8);
+        let mut around = StandIn { patients_a_healer, ..still() };
         around.usual.healer_fee = fee;
         let total = live(&mut country, &around, 1).remove(0);
         (by_id(&country), total, country.answers.iter().map(|a| a.fees).sum::<i64>())
@@ -196,7 +202,7 @@ fn a_healer_sees_the_ill_and_the_most_ill_first_and_those_who_cannot_pay_go_with
 fn healers_save_lives() {
     let deaths = |patients_a_healer: f32| {
         let mut country = found(200_000);
-        let quarters = live(&mut country, &StandIn { patients_a_healer, ..StandIn::default() }, 12);
+        let quarters = live(&mut country, &StandIn { patients_a_healer, ..still() }, 12);
         quarters[4..].iter().map(|t| t.deaths).sum::<u64>() as f64
     };
     let (with, without) = (deaths(15.0), deaths(0.0));
@@ -211,9 +217,9 @@ fn the_thrifty_keep_more_and_people_settle_on_what_to_keep() {
         let grown = everybody(country).filter(|p| p.years(country.quarter) >= 20 && (p.thrift > 170) == thrifty);
         average(grown.filter(|p| thrifty || p.thrift < 85).map(|p| p.keeps as f64 / 10.0))
     };
-    live(&mut country, &StandIn::default(), 40);
+    live(&mut country, &still(), 40);
     let (thrifty, free) = (kept(&country, true), kept(&country, false));
-    live(&mut country, &StandIn::default(), 20);
+    live(&mut country, &still(), 20);
     let (later, free_later) = (kept(&country, true), kept(&country, false));
     println!("the thrifty would keep {thrifty:.1}, five years on {later:.1}; the others {free:.1}, {free_later:.1}");
     assert!(thrifty > free + 1.0);

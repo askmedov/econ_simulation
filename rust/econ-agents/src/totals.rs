@@ -19,6 +19,8 @@ pub struct Totals {
     /// Those who saw a healer, and those who changed trade.
     pub saw_healer: u64,
     pub changed_trade: u64,
+    /// Those who moved to another place.
+    pub moved: u64,
     /// Farthings and food (thousandths of a grown person's quarter).
     pub earned: i64,
     pub spent: i64,
@@ -46,6 +48,7 @@ impl Default for Totals {
             hungry: 0,
             saw_healer: 0,
             changed_trade: 0,
+            moved: 0,
             earned: 0,
             spent: 0,
             unclaimed_coins: 0,
@@ -68,6 +71,7 @@ impl Totals {
         self.births += answer.births as u64;
         self.deaths += answer.deaths as u64;
         self.earned += answer.earned;
+        self.moved += answer.came as u64;
         self.saw_healer += answer.saw_healer as u64;
         self.changed_trade += answer.got_in.iter().sum::<u32>() as u64;
         self.spent += answer.spent();
@@ -85,6 +89,7 @@ impl Totals {
         self.hungry += other.hungry;
         self.saw_healer += other.saw_healer;
         self.changed_trade += other.changed_trade;
+        self.moved += other.moved;
         self.earned += other.earned;
         self.spent += other.spent;
         self.unclaimed_coins += other.unclaimed_coins;

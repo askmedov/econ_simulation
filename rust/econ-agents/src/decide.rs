@@ -1,38 +1,34 @@
 //! What each person decides: to see a healer, to save more or less, to change
-//! trade.
+//! trade, to move.
 //!
 //! One question answers every choice: how satisfied would I be over the
 //! years I look ahead to, if I did this? So one rule, `foresee`, scores every
 //! option, with only what the option changes put in.
 //!
 //! Deciding only reads the place and writes nothing but the person's own
-//! mind; who gets what they ask for is for `settle`. So the order people are
-//! taken in can't matter.
+//! mind; who gets what they ask for is for `settle` and `moving`. So the order
+//! people are taken in can't matter.
 
 use crate::conditions::Conditions;
 use crate::lanes::Lanes;
 use crate::life::{able, here, homes_of, note, HomeRow, Moment, Notes};
 use crate::luck::Ask;
-use crate::person::{Words, TEACHING, TRADES};
+use crate::moving::{Map, Offers, View, MOVES};
+use crate::person::{Words, FARMING, NOBODY, TEACHING, TRADES};
 use crate::place::{Home, Place, Usual};
-use crate::satisfaction::{by_trade, cost_of_living, esteem, frailty, learning, security, standing, Measure};
+use crate::satisfaction::{by_trade, cost_of_living, esteem, frailty, learning, security, standing, ByTrade, Measure};
 use crate::settings::Settings;
 
 /// What several people know of their lives, whatever they decide.
-struct Own<'a, L> {
+pub(crate) struct Own<'a, L> {
     s: &'a Settings,
     usual: &'a Usual,
     measure: Measure<L>,
     /// Quarters they look ahead, and 1 over that.
     ahead: L,
     one_ahead: L,
-    /// Farthings a quarter's living costs their home, and 1 over that.
-    living: L,
-    one_living: L,
-    one_member: L,
     /// Pieces of goods owned a head.
     goods: L,
-    one_price: L,
     /// The share of their goods that will have worn out and been replaced.
     renewed: L,
     /// The part of standing that comes from schooling.
@@ -43,8 +39,6 @@ struct Own<'a, L> {
     sound: L,
     one_sound: L,
     death: L,
-    /// Farthings the others at home earn.
-    others: L,
 }
 
 /// What an option changes.
@@ -59,6 +53,14 @@ struct Life<L> {
     /// Farthings the home holds, and quarters' living it would keep.
     held: L,
     keeps: L,
+    /// Farthings the others at home earn, what a quarter's living costs the
+    /// home (and 1 over that), and 1 over the price of goods.
+    others: L,
+    living: L,
+    one_living: L,
+    one_price: L,
+    /// 1 over the members of the home.
+    one_member: L,
 }
 
 impl<L: Lanes> Own<'_, L> {
@@ -74,16 +76,16 @@ impl<L: Lanes> Own<'_, L> {
 
         // They save until they hold what they would keep, and spend the rest
         // on goods.
-        let income = self.others + life.wage * able(health, s);
-        let provided = ((income + life.held * self.one_ahead) * self.one_living).within(0.0, 1.0);
-        let in_the_end = life.held + self.ahead * (income - self.living);
-        let held = in_the_end.min(life.keeps * self.living).max(zero);
+        let income = life.others + life.wage * able(health, s);
+        let provided = ((income + life.held * self.one_ahead) * life.one_living).within(0.0, 1.0);
+        let in_the_end = life.held + self.ahead * (income - life.living);
+        let held = in_the_end.min(life.keeps * life.living).max(zero);
         let spent = ((in_the_end - held) * self.one_ahead).max(zero);
-        let bought = spent * self.one_price * self.one_member * all(s.goods_wear_one_in as f32);
+        let bought = spent * life.one_price * life.one_member * all(s.goods_wear_one_in as f32);
         let goods = self.goods + self.renewed * (bought - self.goods);
 
-        let secure = security(held * self.one_living, s);
-        let stands = standing(held * self.one_member, goods, life.trade, self.learning, self.usual, s);
+        let secure = security(held * life.one_living, s);
+        let stands = standing(held * life.one_member, goods, life.trade, self.learning, self.usual, s);
         provided * health * survives.max(zero) * self.measure.rest(secure, self.family, stands, self.usual)
     }
 }
@@ -117,66 +119,228 @@ fn weigh(home: &Home, conditions: &Conditions) -> HomeRow {
     ]
 }
 
-#[inline(always)]
-pub(crate) fn decide<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, notes: &mut Notes) {
-    let (s, tables, quarter) = (moment.settings, moment.tables, moment.quarter);
-    let all = L::all;
-    let (zero, half, one) = (all(0.0), all(0.5), all(1.0));
-    let told_pay = by_trade(&place.told_pay);
-    let esteem = esteem(&place.told_pay);
-    let fee = conditions.healer_fee as f32;
-    let one_price = 1.0 / conditions.goods_price.max(1) as f32;
-    // A store of food counts for its price.
-    let food_share =
-        conditions.food_price as f32 / (conditions.food_price + conditions.firewood_price).max(1) as f32 * s.food_kept;
-    notes.asking_healer.clear();
-    notes.asking_trade.clear();
-    notes.homes.clear();
-    notes.homes.extend(place.homes.iter().map(|home| weigh(home, conditions)));
+/// Where a place stands among the others.
+pub(crate) struct Around<'a> {
+    /// Its number.
+    pub number: usize,
+    pub map: &'a Map,
+    /// All places as they were last quarter.
+    pub views: &'a [View],
+}
 
-    for (batch, people) in place.people.chunks_mut(L::N).enumerate() {
-        let mut words = Words::<L>::of(people);
-        let home = homes_of::<L>(people, &notes.homes);
-        let [earned, living, one_member, one_grown, held, coins, goods, home_keeps] = home;
-        let ids = words.id();
-        let trades = words.trade();
-        let age = words.age(quarter);
+/// What everybody in a place weighs alike.
+pub(crate) struct Weighed {
+    told_pay: ByTrade,
+    esteem: ByTrade,
+    one_price: f32,
+    /// Farthings a quarter's living costs for each 1 of ration.
+    living: f32,
+    /// A store of food counts for its price: quarters' living it is worth.
+    food_share: f32,
+    pub offers: Offers,
+    /// The place people have only just heard of, where another was talked of
+    /// before, as it would be on somebody's mind.
+    just_heard: Option<u8>,
+}
+
+impl Weighed {
+    pub fn of(place: &Place, conditions: &Conditions, around: &Around, news: Option<usize>, s: &Settings) -> Weighed {
+        let living = (conditions.food_price + conditions.firewood_price).max(1) as f32;
+        Weighed {
+            told_pay: by_trade(&place.told_pay),
+            esteem: esteem(&place.told_pay),
+            one_price: 1.0 / conditions.goods_price.max(1) as f32,
+            living,
+            food_share: conditions.food_price as f32 / living * s.food_kept,
+            offers: Offers::of(place, conditions, around, s),
+            just_heard: news.map(|slot| MOVES + slot as u8),
+        }
+    }
+}
+
+/// Several people weighing their lives.
+pub(crate) struct Weighing<'a, L: Lanes> {
+    own: Own<'a, L>,
+    as_it_is: Life<L>,
+    /// The same, for those who would move together.
+    going: Life<L>,
+    members_going: L,
+    carry_on: L,
+    /// What an urge must pass before they make a big change.
+    pub threshold: L,
+    trade: L::Whole,
+    /// Skill over the time ahead in their own trade, and in a new one.
+    skill: L,
+    new_skill: L,
+    farming_esteem: L,
+    caution: L,
+    /// What leaving their place would cost them.
+    leaving: L,
+    coins: L,
+}
+
+/// A home as those would have it who would move together: a couple or somebody
+/// single, with their small children, and their share of what it holds. Other
+/// grown people stay behind, with what they earn.
+#[inline(always)]
+fn going<L: Lanes>(words: &Words<L>, home: &Life<L>, grown: L, weighed: &Weighed) -> (Life<L>, L) {
+    let all = L::all;
+    let (zero, one) = (all(0.0), all(1.0));
+    let married = L::not(L::same(words.spouse(), L::whole(NOBODY)));
+    let couple = L::choose(married, all(2.0), one);
+    let staying = (grown - couple).max(zero);
+    let some_stay = zero.below(staying);
+    // (The small children in a home are taken to be theirs, unless they have
+    // none and are single: then these are brothers and sisters.)
+    let alone = L::both(L::not(married), words.children().below(one));
+    let members = one / home.one_member;
+    let go = L::choose(alone, one, (members - staying).max(couple));
+    let a_grown_one = all(weighed.living);
+    let living = L::choose(alone, a_grown_one, (home.living - staying * a_grown_one).max(couple * a_grown_one));
+    let partner_earns = L::choose(married, home.others / (grown - one).max(one), zero);
+    let go = L::choose(some_stay, go, members);
+    let one_member = one / go;
+    let living = L::choose(some_stay, living, home.living);
+    let going = Life {
+        others: L::choose(some_stay, partner_earns, home.others),
+        held: home.held * (go * home.one_member).min(one),
+        living,
+        one_living: one / living,
+        one_member,
+        ..*home
+    };
+    (going, go)
+}
+
+impl<'a, L: Lanes> Weighing<'a, L> {
+    #[inline(always)]
+    pub fn of(
+        words: &Words<L>,
+        home: &[L; 8],
+        weighed: &Weighed,
+        usual: &'a Usual,
+        moment: &Moment<'a>,
+    ) -> Weighing<'a, L> {
+        let (s, tables, quarter) = (moment.settings, moment.tables, moment.quarter);
+        let all = L::all;
+        let (zero, one) = (all(0.0), all(1.0));
+        let [earned, living, one_member, one_grown, held, coins, goods, keeps] = *home;
+        let trade = words.trade();
         let years = words.years(quarter);
-        let child = L::from_whole(age).below(all((s.grown * 4) as f32));
-        let grown = L::not(child);
-        let practice = words.practice(quarter);
-        let threshold = L::look_up(&tables.threshold, words.decisiveness());
         let ahead = all(s.look_ahead.0) + all(s.look_ahead.1 - s.look_ahead.0) * words.patience();
         let one_ahead = one / ahead;
         let sound = L::look_up(&tables.sound_health, years);
         let own = Own {
             s,
-            usual: &place.usual,
-            measure: Measure::of(&words, s),
+            usual,
+            measure: Measure::of(words, s),
             ahead,
             one_ahead,
-            living,
-            one_living: one / living,
-            one_member,
             goods,
-            one_price: all(one_price),
             renewed: ahead / (ahead + all(s.goods_wear_one_in as f32)),
             learning: learning(words.schooling(), s),
             family: words.family(),
             sound,
             one_sound: one / sound,
             death: L::look_up(&tables.death, years),
-            others: (earned - words.earned()).max(zero),
         };
-        let wage = L::look_up(&told_pay, trades) * skill_ahead(practice, ahead, one_ahead, s);
+        let child = L::from_whole(words.age(quarter)).below(all((s.grown * 4) as f32));
+        let skill = L::choose(child, zero, skill_ahead(words.practice(quarter), ahead, one_ahead, s));
         let as_it_is = Life {
             gap: (sound - words.health()).max(zero),
-            wage: L::choose(grown, wage, zero),
-            trade: L::look_up(&esteem, trades),
+            wage: L::look_up(&weighed.told_pay, trade) * skill,
+            trade: L::look_up(&weighed.esteem, trade),
             held,
-            keeps: home_keeps + all(food_share),
+            keeps: keeps + all(weighed.food_share),
+            others: (earned - words.earned()).max(zero),
+            living,
+            one_living: one / living,
+            one_price: all(weighed.one_price),
+            one_member,
         };
-        let carry_on = own.foresee(as_it_is);
+        let (going, members_going) = going(words, &as_it_is, one / one_grown, weighed);
+        let rooted = (words.stayed(quarter) * all(1.0 / s.rooted)).within(0.0, 1.0);
+        Weighing {
+            carry_on: own.foresee(as_it_is),
+            own,
+            as_it_is,
+            going,
+            members_going,
+            threshold: L::look_up(&tables.threshold, words.decisiveness()),
+            trade,
+            skill,
+            new_skill: skill_ahead(zero, ahead, one_ahead, s),
+            farming_esteem: all(weighed.esteem[FARMING]),
+            caution: words.caution(),
+            leaving: all(s.leaving) * words.attachment() * rooted,
+            coins,
+        }
+    }
+
+    /// How much more satisfied they would be if their life were like this.
+    #[inline(always)]
+    fn gain(&self, life: Life<L>) -> L {
+        self.own.foresee(life) - self.carry_on
+    }
+
+    /// The same if they moved to the place that stands at `slot` among
+    /// those heard of. (They picture themselves against their neighbours here:
+    /// nobody foresees that among others they would measure themselves by
+    /// those.)
+    #[inline(always)]
+    pub fn gain_of_moving(&self, slot: L::Whole, offers: &Offers) -> L {
+        let (all, was) = (L::all, self.going);
+        let there = L::or(L::shift_left::<3>(slot), self.trade);
+        let pay = L::look_up(&offers.pay, there);
+        let own_trade = all(0.0).below(pay);
+        let life = Life {
+            wage: pay.size() * L::choose(own_trade, self.skill, self.new_skill),
+            trade: L::choose(own_trade, was.trade, self.farming_esteem),
+            held: (was.held - L::look_up(&offers.journey, slot) * self.members_going).max(all(0.0)),
+            others: was.others * L::look_up(&offers.others, slot),
+            living: was.living * L::look_up(&offers.living, slot),
+            one_living: was.one_living * L::look_up(&offers.one_living, slot),
+            one_price: L::look_up(&offers.one_price, slot),
+            ..was
+        };
+        let unknown = all(self.own.s.unknown_place) * self.caution * L::look_up(&offers.unknown, slot);
+        self.gain(life) - self.leaving - unknown
+    }
+
+    /// Whether it has homes to be had, and they can pay the journey.
+    #[inline(always)]
+    fn can_move(&self, slot: L::Whole, offers: &Offers) -> L::Yes {
+        let journey = L::look_up(&offers.journey, slot);
+        L::both(
+            L::all(0.5).below(L::look_up(&offers.can, slot)),
+            L::not((self.coins * self.as_it_is.one_member).below(journey)),
+        )
+    }
+}
+
+#[inline(always)]
+pub(crate) fn decide<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, notes: &mut Notes) {
+    let (s, quarter) = (moment.settings, moment.quarter);
+    let all = L::all;
+    let (zero, half) = (all(0.0), all(0.5));
+    let fee = conditions.healer_fee as f32;
+    let weighed = notes.weighed.as_ref().expect("the place has been looked at");
+    let offers = &weighed.offers;
+    notes.asking_healer.clear();
+    notes.asking_trade.clear();
+    notes.asking_move.clear();
+    notes.homes.clear();
+    notes.homes.extend(place.homes.iter().map(|home| weigh(home, conditions)));
+
+    for (batch, people) in place.people.chunks_mut(L::N).enumerate() {
+        let mut words = Words::<L>::of(people);
+        let home = homes_of::<L>(people, &notes.homes);
+        let weighing = Weighing::of(&words, &home, weighed, &place.usual, moment);
+        let Weighing { as_it_is, threshold, new_skill, .. } = weighing;
+        let [_, _, _, one_grown, _, coins, ..] = home;
+        let ids = words.id();
+        let trades = words.trade();
+        let grown = L::not(L::from_whole(words.age(quarter)).below(all((s.grown * 4) as f32)));
 
         // A healer. (For a child it is weighed in the same way on its behalf:
         // its traits are near its parents'.)
@@ -184,60 +348,91 @@ pub(crate) fn decide<L: Lanes>(place: &mut Place, conditions: &Conditions, momen
         if conditions.healer_room > 0 {
             let seen =
                 Life { gap: as_it_is.gap * all(1.0 - s.healer_mends), held: as_it_is.held - all(fee), ..as_it_is };
-            let gain = own.foresee(seen) - carry_on;
+            let gain = weighing.gain(seen);
             let can_pay = L::not(coins.below(all(fee)));
             asks_healer = L::both(can_pay, (threshold * all(s.step_healer)).below(gain));
         }
 
         // Saving more or less. A purse follows all the grown people of the
         // home, so each can move it only so far.
-        let moves = all(s.keeps_step) * one_grown;
-        let more = own.foresee(Life { keeps: as_it_is.keeps + moves, ..as_it_is }) - carry_on;
-        let less = own.foresee(Life { keeps: as_it_is.keeps - moves, ..as_it_is }) - carry_on;
+        let so_far = all(s.keeps_step) * one_grown;
+        let more = weighing.gain(Life { keeps: as_it_is.keeps + so_far, ..as_it_is });
+        let less = weighing.gain(Life { keeps: as_it_is.keeps - so_far, ..as_it_is });
         let step = L::choose(less.below(more), all(s.keeps_step), all(-s.keeps_step));
         let worth_it = L::both(grown, (threshold * all(s.step_saving)).below(more.max(less)));
         let was = words.keeps();
         let keeps = L::choose(worth_it, (was + step).within(0.0, s.keeps_most), was);
 
         // Another trade: the best of those with an opening, as it looks today.
-        let ready = L::both(grown, L::not(practice.below(all(s.pause as f32))));
+        // (Nobody who has just made a big change thinks of another.)
+        let paused = words.practice(quarter).below(all(s.pause as f32));
+        let settling_in = words.stayed(quarter).below(all(s.pause as f32));
+        let ready = L::both(grown, L::both(L::not(paused), L::not(settling_in)));
         let nothing = all(-1.0);
-        let (mut best, mut best_trade) = (nothing, zero);
-        let new_skill = skill_ahead(zero, ahead, one_ahead, s);
-        let unknown = all(s.unknown) * words.caution();
+        let (mut best, mut change) = (nothing, zero);
+        let unknown = all(s.unknown) * weighing.caution;
         for t in 0..TRADES {
             if conditions.openings[t] == 0 {
                 continue;
             }
-            let there = Life { wage: all(told_pay[t]) * new_skill, trade: all(esteem[t]), ..as_it_is };
+            let there = Life { wage: all(weighed.told_pay[t]) * new_skill, trade: all(weighed.esteem[t]), ..as_it_is };
             let looks = (moment.luck.draws::<L>(ids, Ask::Look, t as u32) - half) * all(2.0 * s.chance);
-            let gain = own.foresee(there) - carry_on - unknown + looks;
+            let gain = weighing.gain(there) - unknown + looks;
             let mut can = L::both(ready, L::not(L::same(trades, L::whole(t as u32))));
             if t == TEACHING {
                 can = L::both(can, L::same(words.reads(), L::whole(1)));
             }
             let better = L::both(can, best.below(gain));
             best = L::choose(better, gain, best);
-            best_trade = L::choose(better, all((t + 1) as f32), best_trade);
+            change = L::choose(better, all((t + 1) as f32), change);
+        }
+
+        // Another place: the one on their mind, and two or three others.
+        let old_mind = words.mind();
+        let old_mind = match weighed.just_heard {
+            // (what was talked of there before is forgotten)
+            Some(place) => L::choose((old_mind - all(place as f32)).size().below(half), zero, old_mind),
+            None => old_mind,
+        };
+        let first_place = all(MOVES as f32);
+        if offers.any {
+            let which = (moment.luck.draws::<L>(ids, Ask::Weigh, 0) * all(4096.0)).to_whole();
+            let on_mind = (old_mind - first_place).max(zero).to_whole();
+            let some = L::part::<6>(which, 7);
+            let has_one = L::not(old_mind.below(first_place));
+            let slots = [
+                L::or(L::only(has_one, on_mind), L::only(L::not(has_one), some)),
+                L::part::<0>(which, 7),
+                L::part::<3>(which, 7),
+            ];
+            for (i, slot) in slots.into_iter().enumerate() {
+                let looks = (moment.luck.draws::<L>(ids, Ask::Weigh, 1 + i as u32) - half) * all(2.0 * s.chance);
+                let gain = weighing.gain_of_moving(slot, offers) + looks;
+                let better = L::both(L::both(ready, weighing.can_move(slot, offers)), best.below(gain));
+                best = L::choose(better, gain, best);
+                change = L::choose(better, L::from_whole(slot) + first_place, change);
+            }
         }
 
         // The urge to make the change on their mind builds up while they see
         // a gain in it, and fades by itself.
-        let old_mind = words.mind();
         let found = nothing.below(best);
-        let another = L::both(found, half.below((best_trade - old_mind).size()));
+        let another = L::both(found, half.below((change - old_mind).size()));
         let left = words.urge() * all(s.urge_left);
         let left = L::choose(another, left * all(s.urge_carried), left);
         let new_urge = L::choose(found, (left + best).within(0.0, 7.9), left);
-        let acts = L::both(L::both(found, zero.below(best)), threshold.below(new_urge));
+        let moves = L::not(change.below(first_place));
+        let step = L::choose(moves, all(s.step_moving), all(1.0));
+        let acts = L::both(L::both(found, zero.below(best)), (threshold * step).below(new_urge));
         words.set_urge(new_urge);
-        words.set_mind_and_keeps(L::choose(found, best_trade, old_mind), keeps);
+        words.set_mind_and_keeps(L::choose(found, change, old_mind), keeps);
         words.put_back(people);
 
         let here = here(people);
         let first = (batch * L::N) as u32;
         note(L::bits(asks_healer) & here, first, &mut notes.asking_healer);
-        note(L::bits(acts) & here, first, &mut notes.asking_trade);
+        note(L::bits(L::both(acts, L::not(moves))) & here, first, &mut notes.asking_trade);
+        note(L::bits(L::both(acts, moves)) & here, first, &mut notes.asking_move);
     }
 }
 

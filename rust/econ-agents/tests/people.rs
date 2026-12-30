@@ -55,6 +55,11 @@ fn check(country: &Country) {
         for p in &place.people {
             assert_eq!(p.children as u32, children.get(&p.id).copied().unwrap_or(0), "children of {p:?}");
         }
+        let grown = |p: &&Person| p.age(quarter) >= from;
+        for (trade, &n) in place.workers.iter().enumerate() {
+            assert_eq!(n as usize, place.people.iter().filter(grown).filter(|p| p.trade as usize == trade).count());
+        }
+        assert!(place.people.iter().all(|p| p.came as i32 <= country.quarter));
         let anybody_grown = members.iter().any(|m| m.1 > 0);
         for (home, (all, grown)) in place.homes.iter().zip(members) {
             assert_eq!((home.members, home.grown), (all, grown));
@@ -104,6 +109,7 @@ fn a_run_comes_out_the_same_on_any_number_of_cores_and_by_ones_or_eights() {
         (totals, country)
     };
     let (totals, country) = run(1, true);
+    assert!(totals.iter().map(|t| t.moved).sum::<u64>() > 1000 && totals.iter().any(|t| t.changed_trade > 0));
     for (cores, eight) in [(4, true), (1, false), (3, false)] {
         let (other_totals, other) = run(cores, eight);
         assert!(totals == other_totals, "totals differ with {cores} cores, eight: {eight}");
@@ -244,10 +250,11 @@ fn a_hungry_quarter_lowers_health_and_satisfaction_and_better_times_mend_them() 
 
 #[test]
 fn what_happens_in_one_place_leaves_the_others_as_they_were() {
+    // (while nobody can move)
     let run = |dear: Option<usize>| {
         let mut country = found(10_000, Settings::default(), 2);
         for _ in 0..4 {
-            let mut conditions = StandIn::default().for_all(&country);
+            let mut conditions = StandIn::alike().for_all(&country);
             if let Some(place) = dear {
                 conditions[place].food_price *= 4;
             }
@@ -265,12 +272,12 @@ fn what_happens_in_one_place_leaves_the_others_as_they_were() {
 
 #[test]
 fn more_pay_than_others_satisfies_and_a_little_less_as_people_get_used_to_it() {
-    // (nobody is born, dies or changes trade, so that the same people are
+    // (nobody is born, dies, moves or changes trade, so that the same people are
     // compared throughout)
     let still = Settings { deaths: vec![(0, 0.0)], births: vec![(0, 0.0)], ..Settings::default() };
     let craftsmen = |raise: f32| {
         let mut country = found(30_000, still.clone(), 4);
-        let mut around = StandIn { jobs: [0.0; TRADES], ..StandIn::default() };
+        let mut around = StandIn { jobs: [0.0; TRADES], ..StandIn::alike() };
         live(&mut country, &around, 40);
         around.usual.pay[2] *= raise;
         let satisfied = |country: &Country| {

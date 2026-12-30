@@ -5,10 +5,10 @@
 //! each place (`Conditions`), and what its people did comes back (`Answer`).
 //! It needs none of the other crates.
 //!
-//! Built so far, steps 1 and 2: people age, work, eat, fall ill, have
+//! Built so far, steps 1 to 3: people age, work, eat, fall ill, have
 //! children, die and are inherited from, and how satisfied each one is is
-//! worked out. Each decides whether to see a healer, how much to save and
-//! whether to change trade.
+//! worked out. Each decides whether to see a healer, how much to save, and
+//! whether to change trade or move to another place.
 
 pub mod conditions;
 pub mod country;
@@ -18,6 +18,7 @@ mod kin;
 mod lanes;
 mod life;
 pub mod luck;
+pub mod moving;
 pub mod person;
 pub mod place;
 mod satisfaction;

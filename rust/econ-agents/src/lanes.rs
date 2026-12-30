@@ -404,6 +404,11 @@ mod eight {
             const { assert!(LEN.is_power_of_two()) };
             // (the mask keeps every number within the table)
             unsafe {
+                if LEN == MOST {
+                    // A table that fits a register needn't be fetched entry by
+                    // entry. (This looks at the last three bits only.)
+                    return Eight(_mm256_permutevar8x32_ps(_mm256_loadu_ps(table.as_ptr()), at));
+                }
                 let at = _mm256_and_si256(at, _mm256_set1_epi32(LEN as i32 - 1));
                 Eight(_mm256_i32gather_ps::<4>(table.as_ptr(), at))
             }

@@ -1,9 +1,11 @@
 //! All the places, and time going on in them.
 
 use crate::conditions::{Answer, Conditions};
+use crate::decide::Around;
 use crate::lanes;
 use crate::life::{self, Moment, Notes};
 use crate::luck::Luck;
+use crate::moving::{self, Map, View};
 use crate::place::Place;
 use crate::settings::{Settings, Tables};
 use crate::totals::Totals;
@@ -29,6 +31,9 @@ pub struct Country {
     /// People, and farthings in all purses, as the last quarter ended.
     people: u64,
     coins: i64,
+    map: Map,
+    /// Every place as it was last quarter.
+    views: Vec<View>,
     /// The next number no person has had.
     next_id: u32,
 }
@@ -38,6 +43,7 @@ impl Country {
     pub(crate) fn new(places: Vec<Place>, settings: Settings, seed: u64, next_id: u32, cores: usize) -> Country {
         let answers = vec![Answer::default(); places.len()];
         let tables = Tables::new(&settings);
+        let places_count = places.len();
         let eight = lanes::can_take_eight();
         let people = places.iter().map(|p| p.people.len() as u64).sum();
         let coins = places.iter().map(Place::coins).sum();
@@ -52,6 +58,8 @@ impl Country {
             seed,
             people,
             coins,
+            map: Map::new(places_count),
+            views: Vec::new(),
             next_id,
         }
     }
@@ -84,27 +92,25 @@ impl Country {
             luck: Luck::new(self.seed, self.quarter),
             quarter: self.quarter,
         };
-        let eight = self.eight;
+        if self.views.is_empty() {
+            // (nobody has heard of any place yet: they learn how each is now)
+            self.views = views(&self.places, conditions);
+            moving::acquaint(&mut self.places, &self.views, &self.map, &moment.luck);
+        }
 
-        let work = self.places.chunks_mut(AT_A_TIME).zip(conditions.chunks(AT_A_TIME));
-        let work = Mutex::new(work.zip(self.answers.chunks_mut(AT_A_TIME)));
-        let totals = Mutex::new(Totals::default());
-        std::thread::scope(|scope| {
-            for _ in 0..self.cores {
-                scope.spawn(|| {
-                    let (mut notes, mut mine) = (Notes::default(), Totals::default());
-                    loop {
-                        let next = work.lock().unwrap().next();
-                        let Some(((places, conditions), answers)) = next else { break };
-                        for ((place, conditions), answer) in places.iter_mut().zip(conditions).zip(answers) {
-                            *answer = life::live_a_quarter(place, conditions, &moment, eight, &mut notes, &mut mine);
-                        }
-                    }
-                    totals.lock().unwrap().add(&mine);
-                });
-            }
-        });
-        let totals = totals.into_inner().unwrap();
+        let (eight, map, seen) = (self.eight, &self.map, &self.views[..]);
+        let totals = share_out(
+            &mut self.places,
+            conditions,
+            &mut self.answers,
+            self.cores,
+            |number, place, conditions, answer, notes, totals| {
+                let around = Around { number, map, views: seen };
+                *answer = life::live_a_quarter(place, conditions, &around, &moment, eight, notes, totals);
+            },
+        );
+        moving::promise_homes(&mut self.places, conditions, &moment);
+        self.views = views(&self.places, conditions);
         assert_eq!(totals.people, self.people + totals.births - totals.deaths, "people add up");
         assert_eq!(
             totals.coins_held,
@@ -130,4 +136,43 @@ impl Country {
             }
         }
     }
+}
+
+/// How places look to people elsewhere.
+fn views(places: &[Place], conditions: &[Conditions]) -> Vec<View> {
+    places.iter().zip(conditions).map(|(place, conditions)| View::of(place, conditions)).collect()
+}
+
+/// Does `work` for every place, shared out among the cores: given the place's
+/// number, what is handed in for it and its answer to fill in.
+fn share_out<F>(
+    places: &mut [Place],
+    conditions: &[Conditions],
+    answers: &mut [Answer],
+    cores: usize,
+    work: F,
+) -> Totals
+where
+    F: Fn(usize, &mut Place, &Conditions, &mut Answer, &mut Notes, &mut Totals) + Sync,
+{
+    let lots = places.chunks_mut(AT_A_TIME).zip(conditions.chunks(AT_A_TIME)).zip(answers.chunks_mut(AT_A_TIME));
+    let lots = Mutex::new(lots.enumerate());
+    let totals = Mutex::new(Totals::default());
+    std::thread::scope(|scope| {
+        for _ in 0..cores {
+            scope.spawn(|| {
+                let (mut notes, mut mine) = (Notes::default(), Totals::default());
+                loop {
+                    let next = lots.lock().unwrap().next();
+                    let Some((lot, ((places, conditions), answers))) = next else { break };
+                    for (i, ((place, conditions), answer)) in places.iter_mut().zip(conditions).zip(answers).enumerate()
+                    {
+                        work(lot * AT_A_TIME + i, place, conditions, answer, &mut notes, &mut mine);
+                    }
+                }
+                totals.lock().unwrap().add(&mine);
+            });
+        }
+    });
+    totals.into_inner().unwrap()
 }

@@ -21,6 +21,9 @@ pub struct Conditions {
     pub illness: f32,
     /// How many more each trade has room for this quarter.
     pub openings: [u32; TRADES],
+    /// How many more homes there are for newcomers, to be promised as the
+    /// quarter ends.
+    pub homes: u32,
     /// How many a healer has time to see this quarter, and the fee.
     pub healer_room: u32,
     pub healer_fee: u32,
@@ -29,8 +32,8 @@ pub struct Conditions {
 impl Default for Conditions {
     /// An ordinary quarter around 1300: a couple who both work earn about a
     /// third more than a family of four or five needs to live. No trade has
-    /// an opening and no healer has time: that depends on the place (see
-    /// `StandIn`).
+    /// an opening, no home is to be had and no healer has time: that depends
+    /// on the place (see `StandIn`).
     fn default() -> Conditions {
         Conditions {
             pay: [190.0, 180.0, 220.0, 300.0, 260.0],
@@ -39,6 +42,7 @@ impl Default for Conditions {
             goods_price: 12,
             illness: 1.0,
             openings: [0; TRADES],
+            homes: 0,
             healer_room: 0,
             healer_fee: 20,
         }
@@ -72,6 +76,18 @@ pub struct Answer {
     pub asked_healer: u32,
     pub saw_healer: u32,
     pub fees: i64,
+    /// How many asked to move away (a couple counts once), and how many more
+    /// would have, had their wife or husband not objected.
+    pub wanted_to_go: u32,
+    pub objected: u32,
+    /// How many went as the quarter began (having asked the quarter before),
+    /// and the farthings they paid for the journey and took along; how many
+    /// came, and the farthings they brought.
+    pub went: u32,
+    pub journeys: i64,
+    pub took_along: i64,
+    pub came: u32,
+    pub brought: i64,
     /// Farthings and food left by people with nobody here to inherit.
     pub unclaimed_coins: i64,
     pub unclaimed_food: u64,
@@ -82,6 +98,6 @@ pub struct Answer {
 impl Answer {
     /// All farthings paid out.
     pub fn spent(&self) -> i64 {
-        self.food_spent + self.firewood_spent + self.goods_spent + self.fees
+        self.food_spent + self.firewood_spent + self.goods_spent + self.fees + self.journeys
     }
 }

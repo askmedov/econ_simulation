@@ -126,6 +126,7 @@ impl Country {
                     let next = work.lock().unwrap().next();
                     let Some((i, place)) = next else { break };
                     *place = found_place(i as u32, sizes[i], firsts[i], founding, conditions, &moment);
+                    place.town = (i + 1) % founding.town_every == 0;
                 });
             }
         });
@@ -238,6 +239,8 @@ fn found_place(
         home.food = (need * 1000.0 * draws.share()) as u32;
     }
     life::settle_in(&mut place, conditions, moment);
+    place.households = place.homes.len() as u32;
+    place.founded_with = place.households;
     place
 }
 
@@ -261,6 +264,7 @@ fn someone(id: u32, years: i32, home: u16, trade: u8, f: &Founding, moment: &Mom
     let mut person = Person {
         id,
         born: -age as i16,
+        came: -age as i16,
         since: if grown_for > 0 { -draws.whole(0, grown_for + 1) } else { -grown_for } as i16,
         home,
         health: (moment.tables.sound_health[years as usize] * (0.85 + 0.15 * draws.share()) * FINE) as u16,

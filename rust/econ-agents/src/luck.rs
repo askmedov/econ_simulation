@@ -20,10 +20,14 @@ pub enum Ask {
     TakenIn = 16,
     /// How a trade looks to somebody that day (a draw for each).
     Look = 24,
+    /// Which places are heard of (three draws for each), and which of them a
+    /// person weighs.
+    Hear = 48,
+    Weigh = 80,
     /// Who goes first among equals.
     Turn = 40,
     /// Setting up a place (many draws, with numbers of their own).
-    Founding = 64,
+    Founding = 128,
 }
 
 /// The luck of one quarter of one run.
