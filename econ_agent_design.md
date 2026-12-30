@@ -4,8 +4,8 @@ Status: **a design, nothing built.** Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
-- Every number is a starting guess to calibrate, or a target to measure
-  against. Nothing here has been timed yet.
+- Every number is a starting guess to calibrate, except the timings in
+  section 9, which were measured in a trial with made-up people.
 
 An earlier version had families decide, inside the existing engine. It is in
 the git history (commit `f6ebd29`).
@@ -276,112 +276,101 @@ healer's fee for now.
 
 Starting from 10 million people and growing to 30 million over a century is
 about 20 million people on average, for 400 quarters: **8 billion
-decisions.**
+decisions.** The time to beat is 300 ns for one person's quarter on one core
+(a century in 10 minutes on 4 cores), and the target 100 ns (3.5 minutes). A
+nanosecond, ns, is a billionth of a second.
 
-| Time for one person's quarter, on one core | 30 million, a quarter, 4 cores | The century, 4 cores |
+### The trial (December 2026)
+
+Throwaway code with made-up people of the real size (64 bytes) and made-up
+rules of about the real weight. Each quarter everybody worked, ate, aged,
+fell ill, gave birth, died, and scored 13 options, each now and in the years
+ahead. About 0.9% changed trade and 0.9% moved a quarter. On 4 cores of a
+2.1 GHz Xeon. Every way of doing it gave the **same results to the last
+bit**, so they did the same work.
+
+**How people lie in memory** (10 million, 4 cores; ns for one person's
+quarter on one core):
+
+| | One person at a time | 16 at once |
 |---|---|---|
-| 500 ns (the first guess, written plainly) | 3.8 s | 17 min |
-| 300 ns (**must**) | 2.3 s | 10 min |
-| 100 ns (**target**) | 0.75 s | 3.5 min |
+| Scattered about, found by pointers | 207 | 108 |
+| **One record a person, side by side** | 140 | **69** |
+| Blocks of 16 people | 141 | 72 |
+| A column for each attribute | 145 | 79 |
 
-(A nanosecond, ns, is a billionth of a second.) At the target, 500,000 people
-take about 0.013 s. These are sums, not timings. For comparison, the existing
-engine takes about 585 ns a person a *month* at ten million (PLAN.md, "Rust
-engine", section 11).
+(Here only those with a reason weighed their options: see below.)
 
-### Where the time goes
+**How the scoring is done** (30 million, everybody weighing everything):
 
-1. **Thinking:** scoring a dozen options. At first this is nearly all of it.
-2. **Fetching people from memory.** The existing engine's lesson: it goes
-   over its people about fifty times a month, and past the processor's own
-   fast memory it spends its time waiting (PLAN.md, "Rust engine", section
-   6). At the target speed, going over 30 million people once a quarter needs
-   about 5 GB a second, which is comfortable. Four times would need 20, and
-   memory would set the pace again.
+| | ns | A quarter | A century, growing from 10 to 30 million |
+|---|---|---|---|
+| One person at a time | 210 | 1.6 s | 7.0 min |
+| 16 at once, left to the compiler | 136 | 1.0 s | 4.5 min |
+| **8 at once, by vector instructions** | **94** | **0.71 s** | **3.1 min** |
+| 16 at once, by vector instructions | 98 | 0.74 s | 3.3 min |
 
-So: think less, think many at a time, and fetch each person once.
+(The century is reckoned from the quarter, not run.)
 
-### The options
+**The rest:**
 
-**A. The language**
-
-| | Speed | Price |
-|---|---|---|
-| Python | 50 to 100 times too slow | |
-| **Rust, compiled** (proposed) | The base | None: the project knows it |
-| **Rust with vector instructions** (proposed for the scoring) | Perhaps 4 to 8 times on the scoring | One harder piece of code |
-| C or C++ | As Rust | Gives up safety with many cores |
-| Assembly by hand | Perhaps 0 to 20% beyond vector Rust, on the piece rewritten | Rewritten at every change of a rule and for every kind of processor; mistakes are hard to find |
-| Graphics card | Perhaps 10 times or more on the scoring | Needs such a machine (this one has none); births, moves and settling suit it badly |
-
-**Assembly isn't where the speed is.** Rust already becomes assembly; what a
-hand adds is mostly the vector instructions, and Rust can use those
-directly. It also does nothing about waiting for memory. It stays possible:
-one function can be written in assembly inside Rust later, if a profile shows
-the compiler doing badly there.
-
-**B. How people lie in memory**
-
-| | Good | Bad |
-|---|---|---|
-| Objects scattered about | Easy to write | A wait for memory at every person: the slowest |
-| One record a person, side by side | All of a person comes at once; simple | Vector instructions fit badly |
-| A column for each attribute | Vector instructions fit | A person is spread over 25 places in memory |
-| **Blocks of 16 people**, each block with its small columns (proposed) | Both: a person comes at once, and 16 can be scored together | More care in writing it |
-
-**C. What is worked out**
-
-| | Saves | Price |
-|---|---|---|
-| Everybody weighs everything every quarter | Nothing | |
-| **Everybody looks; those with a reason weigh everything** (proposed) | Perhaps two thirds of the thinking | None if the reasons are right |
-| Everybody weighs only once a year | Three quarters | Against the design: people must be able to act in any quarter |
-
-A reason is: something is well short, something has just changed (a birth, a
-death, a lost job, a price), a change is already on their mind, or it is
-their turn to look around, about once a year. The others have decided too:
-to carry on.
-
-**D. More machine**
-
-| | |
+| Question | Answer |
 |---|---|
-| **More cores** (built in from the start) | Places are nearly independent, so 32 cores should give most of eight times 4 cores, until memory sets the pace |
-| Several machines | Not needed at this size |
-| One agent for several people | Against the design |
+| 500,000 people? | 0.012 s a quarter |
+| Only those with a reason weigh everything? | 67 ns against 98: a third less |
+| One place at a time, or step by step over everybody? | 98 against 105 ns at 30 million; 69 against 88 at 10 million |
+| More cores? | 4 cores do 3.7 times the work of one |
+| Rules twice as heavy (25 options)? | 163 ns, 8 at once; 383 ns one at a time |
+| Memory at 30 million? | 2.8 GB a run, so a pair fits in this machine's 15 GB |
+| Does it slow as people are born, die and shuffle? | No: 85 ns after 100 years at 500,000 (but see "Room to grow" below) |
 
-### The proposal
+Timings repeat to within about a tenth, so gaps smaller than that, such as
+records against blocks, mean nothing.
+
+**What it can't say.** The rules were made up, and there was little of the
+market in it. The real ones may well be heavier; the trial shows there is
+room for about twice the weight before the 300 ns limit comes near.
+
+### What it settles
 
 1. **Rust**, in a crate of its own (`rust/econ-agents`), needing none of the
    others.
-2. **One place at a time, start to finish.** A village of 500 fits in a
-   core's own fast memory, so all four steps of its quarter run while its
-   people are at hand, and they are fetched once a quarter, not fifty times.
-   A city is split into wards. This matters most at 30 million.
-3. **Blocks of 16 people**, kept by place and by home.
-4. **Small people: 64 bytes for all a quarter needs**, with small whole
-   numbers for what needs no more (traits, schooling, the parts of
-   satisfaction), and dates in place of counters (born in quarter 812, not
-   an age rewritten every quarter). Rarely needed things lie apart. 30
-   million take about 2.5 GB, so a pair of runs fits this 15 GB machine.
-5. **Homes hold the family.** The purse, the food store, the couple and
-   their small children belong to a home, whose people lie side by side. No
-   searching memory for a spouse.
-6. **Look first, weigh if there is a reason** (C above).
-7. **Vector scoring:** 16 people at once where the processor can (as here),
-   8 or 4 elsewhere, with the same results.
-8. **Shared work once a place:** pay by trade, averages, the places heard of.
-9. **Whole numbers for coins and totals**, so that sums come out the same on
-   any number of cores.
-10. **Room set aside at the start** for growth; none asked for during a
-    quarter. (At ten million, asking for memory cost the existing engine
-    minutes.)
+2. **One record of 64 bytes a person, side by side**, by place and by home.
+   It is the simplest way and none was faster. The blocks of 16 proposed
+   before are dropped.
+3. **Everybody weighs everything, every quarter.** It fits the target, so
+   nobody has to be passed over. Letting only those with a reason weigh
+   everything is kept in reserve, for a third more speed.
+4. **Eight people scored at once.** Each rule is written once and used for
+   one person or eight, with the same results: one for finding mistakes,
+   eight for running. Ordinary PCs have these instructions; sixteen at once
+   was no faster.
+5. **No assembly.** Vectors twice as wide gained nothing, so the arithmetic
+   is no longer what holds it back, and arithmetic is all that assembly
+   could speed up. It wasn't tried.
+6. **No graphics card for now** (this machine has none to try).
+7. **One place at a time, start to finish.** A small gain now, larger as
+   steps are added, since each step would go over everybody again.
+
+And, as before:
+
+- **Homes hold the family.** The purse, the food store, the couple and their
+  small children belong to a home. No searching memory for a spouse.
+- **Dates in place of counters** (born in quarter 812), and small whole
+  numbers where they are enough (traits, the parts of satisfaction).
+- **Shared work once a place:** pay by trade, averages, the places heard of.
+- **Whole numbers for coins and totals**, so that sums come out the same on
+  any number of cores.
+
+**Room to grow.** The trial gave each place a fixed room, a quarter more than
+its people. Over a century places filled up and moving stopped. The real one
+must let places grow: each takes room in small lots (of 64 people, say) and
+asks for another when it is full.
 
 **Rules are written for one person, away from the layout.** A rule says "I,
 with my coins and my fears"; how people lie in memory is hidden behind it.
-So the layout can still change without rewriting the rules, and so can the
-scoring, even to a graphics card. That is the protection against having
-chosen wrong today.
+The trial ran one set of rules on four layouts this way, so either can still
+be changed without the other.
 
 **Luck of their own.** Each person's chance comes from the run's seed, who
 they are, the quarter and the question asked. So a run gives the same result
@@ -391,22 +380,6 @@ luck until the event touches someone.
 **The narrow door.** People see the world only through what a place posts,
 and change it only through requests. Anything that can post and settle can
 hold them, the existing engine included, later.
-
-### Choosing by measuring
-
-The gains above are estimates. Before step 1, a small throwaway trial with
-made-up people, the real size of a person and a scoring of about the real
-weight:
-
-| Tried | At | Timed on |
-|---|---|---|
-| Records, columns, blocks of 16 | 500,000, 10 and 30 million | 1 and 4 cores |
-| One person at a time, and by vector | the same | the same |
-| Everybody weighing, and only those with a reason | the same | the same |
-| One place at a time, and step by step over everybody | the same | the same |
-
-The fastest wins, unless a simpler one comes within a quarter of it. Then the
-simpler one does.
 
 ## 10. How we would know it works
 
@@ -434,7 +407,7 @@ change.
 
 ## 11. Order of work, once agreed
 
-0. **The trial** (section 9), which settles the layout. Thrown away after.
+0. **The trial** (section 9). Done.
 1. **People and time:** the person, ageing, births and deaths, satisfaction
    worked out and nothing decided. Timed.
 2. **Deciding in a fixed world:** the scoring, the urge and the threshold,
