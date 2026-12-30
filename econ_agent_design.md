@@ -41,6 +41,9 @@ weaving is only the sum of what each one chose.
     born more or less decisive: the decisive jump at a chance, the hesitant
     need a bigger gain or a few quarters. Chance plays a part.
 11. Herding is allowed: people do rush to the same good place.
+12. **This work covers the agents only.** Prices, pay, openings, harvests and
+    events come from outside. The agents take them as given and answer with
+    what they want.
 
 ## 2. What differs from the existing engine
 
@@ -51,7 +54,7 @@ weaving is only the sum of what each one chose.
 | How many leave | A rate for the place, shared out | The sum of personal choices |
 | Changing trade | Workers let go and placed by chance | A person applies for an opening |
 | Step | A month | A quarter |
-| World around | Lords, credit, councils, towns, crafts | Only what a person needs in order to choose |
+| World around | Lords, credit, councils, towns, crafts | None: conditions are handed in (section 8) |
 | Answers | What an event does to a region | How people's own choices add up |
 
 It shares no code with the existing engine and changes none of its results.
@@ -223,12 +226,12 @@ One place at a time, each core taking a place of its own:
 | Step | What happens |
 |---|---|
 | 1. Live | Its people work, are paid, eat, fall ill, are born and die |
-| 2. Post | The place posts prices, pay, openings and its people's averages |
+| 2. Sum up | The averages of the place's people, for judging against neighbours |
 | 3. Decide | Everyone there looks, scores and puts in a request |
-| 4. Settle | Requests that compete within the place are settled and carried out |
+| 4. Settle | Requests are granted as far as the openings given allow, and carried out |
 
-Then, once, between places: those who move are handed over, and every
-place's new posts become known.
+Then, once, between places: those who move are handed over. The conditions
+for the next quarter come from outside (section 8).
 
 **Deciding only reads; settling only writes.** While a place's people decide,
 nobody changes anything, so the order they are taken in can't matter. They
@@ -242,33 +245,37 @@ another. In settling:
 - **Marriage** needs both to say yes.
 - **Moves** are carried out last, between places. If a place has no home
   left, the last to be taken stay where they were.
-- **Prices and pay** then move with what was wanted and what there was.
 
-Refusals matter: a trade everybody wants fills up and its pay falls, so the
-next person thinks again.
+Refusals matter: a trade everybody wants fills up, so the next person thinks
+again.
 
-## 8. The world around them
+## 8. What is handed in, and what comes back
 
-Just enough for the choices to mean something:
+The agents are a part, not a whole economy. Each quarter, for each place:
 
-- **Places** (villages of about 500, some towns, a city or two: 20,000 at
-  10 million people), each with land, homes, and distances to the
-  others.
+| Handed in | Comes back |
+|---|---|
+| Price of food, firewood and goods | How much of each was bought, and the coins spent |
+| Pay in each trade | Who worked in each trade, and how well |
+| Openings in each trade | How many wanted in, and how many got in |
+| Room with the healer and the teacher, and their fees | How many came, and the fees paid |
+| Homes to be had | Who came and who left |
+| Illness about, danger | Births and deaths |
+
 - **Five trades:** farming, woodcutting, crafts, healing, teaching.
-  Farming's yield a head falls as more farm the same land; its harvest comes
-  once a year, so food must last.
-- **Three things to buy:** food, firewood, goods.
-- **Coins** are fixed in number and only change hands. Healers and teachers
-  live on the fees people pay them.
-- **Events** can be put in: a bad harvest, a plague, a slump in crafts.
+- **Coins** come in as pay and go out as spending. The agents account for
+  every one; where they go next is not their affair.
+- **What happens between people belongs to the agents:** marriage, children,
+  sharing a purse, inheriting, moving house.
+- **What the agents don't work out:** harvests, prices, pay, how many
+  openings there are, events.
 
-**Two ways to run it.** First with a **fixed world**, where prices, pay and
-openings are given and people only respond, to check that each choice makes
-sense. Then with a **live world**, where their choices move all of these.
+**For testing, a stand-in** hands in fixed numbers, or numbers that change by
+a script (pay in crafts halves in year 5). It has no market in it. A real
+economy, the existing engine or a new one, can take its place later.
 
-Left out: lords, taxes, councils, credit, trade with a world beyond, owning
-land. Without a council nobody pays for the poorest, so everyone pays the
-healer's fee for now.
+Without a council nobody pays for the poorest, so everyone pays the healer's
+fee for now.
 
 ## 9. Making it fast
 
@@ -377,25 +384,25 @@ they are, the quarter and the question asked. So a run gives the same result
 on one core or eight, and two runs with and without an event share all their
 luck until the event touches someone.
 
-**The narrow door.** People see the world only through what a place posts,
-and change it only through requests. Anything that can post and settle can
-hold them, the existing engine included, later.
+**The narrow door.** People see the world only through what is handed in, and
+touch it only through what comes back (section 8). So any economy that can
+give the one and take the other can hold them, the existing engine included.
 
 ## 10. How we would know it works
 
 | Test | What should happen |
 |---|---|
-| One person, fixed world | The ill and well-off see a healer; the poor put it off; the young study and the old don't; the hungry move |
+| One person, fixed conditions | The ill and well-off see a healer; the poor put it off; the young study and the old don't; the hungry move |
 | Alone or in a crowd | A person decides the same whatever order people are taken in |
 | Cores | The same result on one core and on four |
-| Coins and people | Conserved every quarter |
-| Ordinary years | People, prices and trades settle and don't drift for 100 years |
+| Coins and people | Every coin that comes in is held or spent; people add up |
+| Steady conditions | People, trades and satisfaction settle and don't drift for 100 years |
 | Variety | People in the same spot with different traits choose differently |
 | Decisiveness | Given the same chance, the decisive act quarters earlier, and small gains move only them |
 | A village that does well | People come in a wave over several quarters, the decisive first |
-| Bad harvest | The poor leave first; marriages and births fall, then recover |
-| Plague | Pay rises, survivors marry and move into empty places |
-| Slump in crafts | Craftsmen change trade over some quarters, not at once |
+| Food dear for a year | The poor leave first; marriages and births fall, then recover |
+| Many die, and pay is raised | Survivors marry and move into empty places |
+| Pay in crafts halved | Craftsmen change trade over some quarters, not at once |
 | Speed | Timed at 500,000, 10 and 30 million people at every step; a step that slows a person's quarter past 300 ns is not done |
 
 **Herding is expected, but should look like life.** A rush should build up and
@@ -408,20 +415,30 @@ change.
 ## 11. Order of work, once agreed
 
 0. **The trial** (section 9). Done.
-1. **People and time:** the person, ageing, births and deaths, satisfaction
-   worked out and nothing decided. Timed.
-2. **Deciding in a fixed world:** the scoring, the urge and the threshold,
-   with the healer, saving and changing trade. Timed again.
+1. **People and time.** Nobody decides anything yet.
+   - The person, the home, and places that can grow (sections 3 and 9).
+   - A quarter of life: ageing, earning and eating at the pay and prices
+     handed in, health, illness, births to couples, deaths, inheriting.
+   - Satisfaction by part, and what people are used to (section 4).
+   - A stand-in with fixed conditions, and a report: people, ages, health,
+     satisfaction, coins.
+   - Checks: people and coins add up, the same results on one core and on
+     four, deaths by age as set, a hungry quarter lowers health and
+     satisfaction. Timed at 500,000, 10 and 30 million.
+   - No new marriages yet, so births fall off as couples age: it can be
+     judged over some years, not a century.
+2. **Making up one's mind:** the scoring, the urge and the threshold, with
+   the healer, saving and changing trade. Timed again.
 3. **Moving.**
-4. **A live world:** choices move prices, pay and openings.
-5. **Marriage and children.**
-6. **Study and apprenticeship,** with the time budget and rest.
-7. **Events,** and paired runs with and without them.
-8. **Later:** owning land, lending, starting a workshop, contacts and
-   rumours, joining the existing engine.
+4. **Marriage and children.** From here on a century can be judged.
+5. **Study and apprenticeship,** with the time budget and rest.
+6. **Changing conditions** by a script, and paired runs with and without
+   them.
+7. **Later, and apart from this work:** an economy around the agents.
+   Owning land, lending, workshops, contacts and rumours.
 
 ## 12. Still open
 
-1. **Land.** Farmers of a place share its land equally at first. Owning it
-   matters much around 1300, but adds buying, selling and inheriting.
+1. **Land.** Owning it matters much around 1300, but adds buying, selling and
+   inheriting. Until then a farmer is simply paid what is handed in.
    (Proposed: later.)
