@@ -4361,7 +4361,7 @@ sixty new villages between them.
 - **What it leaves out:** a new town has no fields of its own, nobody gives
   it up again if it fails (it may still empty), no village grows into a town
   by itself, and the lord who founds it neither pays for it nor draws its
-  tolls. (It had no moneylenders either; section 30 brings them.)
+  tolls. (It had no moneylenders either; sections 30 and 31 bring both.)
 - **Checks:** the Rust tests (273) and the Python tests (312) pass; the full
   sanity check passes whole (3,054 runs), as does Python's quick one (753);
   village parity with Python holds; and the stress test flags 3 of 67
@@ -4439,3 +4439,131 @@ Branch `claude/rust-new-town-lenders`. Files: `finance.rs` (`Lenders::open`,
   new town, with the debts and the land, and no coin is made or lost; a
   village founded later borrows from the new town beside it; villages and
   towns founded in the same autumn all find their lenders.
+
+### 31. Rents and tolls (built)
+
+*The user's direction: "add moneylenders to new towns, then rents and tolls".
+Branch `claude/rust-rents-and-tolls`. Files: `dues.rs`, `settling.rs`,
+`new_towns.rs`, `towns.rs`, `simulation.rs`. Settings: `DuesConfig`.*
+
+Until now the lords who founded villages and towns paid nothing for them and
+took nothing. Now a founding is a venture: coins laid out, for rents and tolls
+later.
+
+- **What a lord lays out:** half a year's customary wage for each family he
+  settles (`outlay_months`), paid to the settlers, who build the houses,
+  roads, mill and market place. The lords of the villages they come from raise
+  it between them from their purses, each in step with what he holds.
+- **Whether he does.** Land sells for 15 years of its rent
+  (`CreditConfig.years_purchase`), so he reckons a place is worth 15 years of
+  its tolls and 10 of its rents, the first five years being free. He founds it
+  if that covers the outlay and the lords around can raise it.
+  - *A village's rent* he reckons on all the land the site has, at what land
+    is worth in the villages around.
+  - *A town's* he reckons on as many townspeople for each villager as the
+    region's towns have, and the toll on the grain its villages send now.
+- **Rents**, each September after the harvest, once the first five years are
+  past:
+  - *A new village* pays a third of what the use of its land is worth a year.
+    That is a tenth of the harvest once the seed is put by, beside the 11% or
+    so that an old village's lord takes from his own fields and his tenants'
+    labour days.
+  - *A new town* pays 0.3 months of the customary wage a family, for the plot
+    its house stands on.
+  - Both are paid in coins. A family keeps what it needs for food and
+    firewood, and those without the coins pay in grain. What they can't pay is
+    let go, and all of it in a famine.
+- **Tolls:** the lord of a new town takes 1% of the price of whatever is
+  carted between it and its villages, from the first day. Dealers pay it on
+  grain and makers on what they sell, so goods go only where they fetch that
+  much more. Trade between towns passes free, as burgesses' did.
+- **What follows from it.** Settlers weigh the rent before they go, a new
+  village draws fewer newcomers once its free years are over, and what the
+  lords take they spend as other lords do, a quarter of their purse a month,
+  mostly in their market town. Rent grain goes to the lord's barn.
+- **The old places pay as they did.** Their lords take their share of the
+  harvest, and what the old towns pay is in the prices and wages a run starts
+  with. So a run is the same, to the last bit, until the first October in
+  which a place is founded, or would have been for nothing.
+- **Measured:** `laid_out`, `new_rents`, `new_rent_grain` and `tolls`. The
+  page has a group of charts for them, and the chronicle says what each place
+  cost.
+- **Off:** the start `no-dues` (or `--set dues.enabled=false`). The records
+  (but for the new columns), the places and the log are then the same byte for
+  byte as the previous commit's on the seven settings of section 18, and so
+  are the records of an enlightened century (seed 42), foundings and all.
+- **Centuries** (100,000 people at the start, seeds 42, 1, 0, 5; means, with
+  the range by seed; "last" is the last ten years):
+
+| Start | | New villages | People there | New towns | People there | Real wage | last | Lords' coins, last |
+|---|---|---|---|---|---|---|---|---|
+| 1300 | founded for nothing | 6.3 | 611 | 0 | 0 | 1.93 | 2.57 | 44,900 |
+| | rents and tolls | 6.0 | 452 | 0 | 0 | 1.94 | 2.58 | 45,300 |
+| enlightened | founded for nothing | 59.3 | 26,943 | 7.0 | 11,418 | 5.99 | 10.8 | 65,500 |
+| | rents and tolls | 59.3 | 24,607 | 6.0 | 11,310 | 6.02 | 10.7 | 75,300 |
+
+  - *The region is neither richer nor poorer* than chance would make it:
+    people at the end -0.2% from 1300 and -0.4% enlightened, and pay buys
+    +0.2% and +0.5% over the century.
+  - *The new villages stay smaller:* 9% fewer people in an enlightened
+    century (5 to 14%), for the rent they pay. From 1300 a quarter fewer, but
+    there are so few that one seed has 10% more.
+  - *Lords grow richer:* 15% more coins in their purses at the end of an
+    enlightened century (13 to 18%).
+  - *Founding pays handsomely.* In an enlightened century lords lay out
+    31,000 coins and get back 28 times as much (26 to 31), more than they
+    have laid out from year 24 to 34 on; in the last ten years rents bring in
+    19,500 coins a year and tolls 5,700. From 1300 the first village comes
+    in year 43 to 86 and costs some 220 coins. By year 100 the lords have
+    back 0.7 to 6.4 times what they laid out. Real lords very likely made
+    less: here a place costs them nothing more once it is founded.
+  - *A town fewer, on average:* 6.0 instead of 7.0 (4 to 7 instead of 5 to
+    8). The outlay may be why (see below), or chance: another version of this
+    step, a hair different, had 6.5.
+- **How much the outlay matters.** One seed (42), the same century with
+  different outlays; new places after 100 years:
+
+| Outlay a family | From 1300: villages | Enlightened: villages | Enlightened: towns |
+|---|---|---|---|
+| nothing (section 30) | 4 | 60 | 8 |
+| half a year's wage | 5 | 60 | 8 |
+| two years' wage | 5 | 60 | 1 |
+
+  Villages are cheap enough to be founded at any of these. Towns are not,
+  and what stops them is the coins, not the worth: told to reckon on a thousand
+  years of rents, the lords still founded one town at two years' wages, in
+  the same year. The lords of the twenty or so
+  villages around can't raise it between them. The outlay is the number to
+  look at first if new towns come out too many or too few.
+- **Chosen, not measured:** the half year's wage, the five free years, the
+  third of the land's worth and the 0.3 months for a town plot. That lords
+  let new plots for a fixed money rent and lived from those, from tolls and
+  from fairs is well attested
+  ([Herefordshire](https://htt.herefordshire.gov.uk/herefordshires-past/the-medieval-period/towns/the-origin-of-towns),
+  [Hemmeon, *Burgage Tenure in Mediaeval England*](https://historyofeconomicthought.mcmaster.ca/hemmeon/BurgageTenureMedievalEngland.pdf),
+  [Ballard, *The English Borough in the Twelfth Century*](https://historyofeconomicthought.mcmaster.ca/ballard/EnglishBorough12c.pdf)),
+  and so is burgesses' freedom from toll elsewhere. Tolls on record were a
+  halfpenny on a cartload of corn and a farthing on a quarter that came by
+  water ([Borough Market Privileges](https://www.british-history.ac.uk/node/43507)),
+  under half a percent of its price. The 1% here also stands for stalls and
+  pitching, and for other goods.
+- **What it leaves out:** the old towns' lords ask no toll, so a new town
+  charges what its old neighbours do not; no lord competes with another by
+  asking less, nor changes his rents once set; he keeps no bailiff, and the
+  mill and the market place need no upkeep; and nobody buys a town's freedom
+  from him.
+- **Checks:** the Rust tests (285) and the Python tests (312) pass; the full
+  sanity check passes whole (3,054 runs), as does Python's quick one (753);
+  village parity with Python holds; and the stress test flags 3 of 67
+  scenarios, as before.
+- **Checked by tests:** the lords around raise what a place costs, each in
+  step with their purse; a place is worth as many years of its dues as land
+  sells for; nobody founds one they can't pay for or that isn't worth it;
+  what is laid out pays the settlers, and no coin is made; a village pays once
+  its first years are past, in coins, then in grain, and not in a famine; a
+  toll is asked at a new town's gate and nowhere else, and comes out of what
+  the seller gets; a run is the same to the last bit while nobody
+  founds a place; and off, lords pay and take nothing.
+- **Next, if wanted:** old villages clearing their own waste; tolls and rents
+  in the old towns too; and lenders and lords who put idle coins into trade,
+  land or building.
