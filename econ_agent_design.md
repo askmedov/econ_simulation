@@ -1,13 +1,13 @@
 # People who each decide for themselves: a design
 
-Status: **step 1 of 6 built** (section 11): people live, but don't decide
-anything yet. The code is in `rust/econ-agents`. Written December 2026.
+Status: **steps 1 and 2 of 6 built** (section 11): people live, and decide
+on healers, saving and their trade. The code is in `rust/econ-agents`. Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
 - Every number is a starting guess to calibrate, except what was measured:
-  the timings in section 9 (a trial with made-up people) and step 1's
-  results in section 11.
+  the timings in section 9 (a trial with made-up people) and the results in
+  section 11.
 
 An earlier version had families decide, inside the existing engine. It is in
 the git history (commit `f6ebd29`).
@@ -46,6 +46,8 @@ weaving is only the sum of what each one chose.
 12. **This work covers the agents only.** Prices, pay, openings, harvests and
     events come from outside. The agents take them as given and answer with
     what they want.
+13. **Goods count toward standing,** beside what a person holds. Otherwise
+    nobody would have a reason to buy any.
 
 ## 2. What differs from the existing engine
 
@@ -73,11 +75,12 @@ section 9.
 | Trade | Which one, or none | Choice, if there is an opening |
 | Experience | Quarters in the present trade | Work; starts again on changing |
 | Place | Where they live | Moving |
-| Wealth | Coins and a store of food | Pay, spending, gifts, inheritance |
+| Wealth | Coins, a store of food, and goods, which wear out | Pay, spending, gifts, inheritance |
 | Family | Spouse, mother, father, children at home | Marriage, birth, death |
 | Traits | Decisiveness, caution, patience, thrift, attachment, ambition | Drawn at birth, near the parents' |
 | Expectations | What they are used to, by part of satisfaction | Slowly, with experience |
-| Hopes of pay | What they think their trade will pay | What they see |
+| Hopes of pay | What they think each trade pays (the same for all in a place: it is common talk) | What they see, over some quarters |
+| Saving | How many quarters' living they would keep; a home keeps the average of its grown people's | Their decisions |
 | On their mind | The change they are thinking of, and how strong the urge is | Each quarter's thinking (section 6) |
 | Plan | A course begun, or a pause after a big change | Their decisions |
 | Satisfaction | By part | Worked out each quarter, never set |
@@ -103,7 +106,7 @@ themselves, and may leave home.
 | Health | Own health |
 | Security | Quarters they could live on what they hold |
 | Family | Married or not, children living, recent deaths |
-| Standing | Wealth, trade and schooling against neighbours |
+| Standing | Wealth (what they hold and the goods they own), trade and schooling against neighbours |
 | Rest | Days not worked (once there is a time budget) |
 
 Each part runs from 0 to 1. Needs come first, so they multiply the rest:
@@ -174,8 +177,10 @@ make the change on their mind, and acts once it passes their **threshold**.
 
 **Decisiveness sets the threshold.** It is drawn when a person is made: near
 the parents' for a child, from the whole range for the first people. A
-typical threshold is 0.25 (in points of satisfaction, 0 to 1). Four people
-in five have between half and about double that. It is a trait of its own,
+typical threshold is 0.04 (in points of satisfaction, 0 to 1), set in step 2
+to suit the gains people really see: a trade that pays 40% more is worth
+about 0.02 to them. Four people in five have between half and about double
+that. It is a trait of its own,
 apart from caution: one can fear risk and still decide quickly.
 
 **Bigger steps need more:**
@@ -193,11 +198,11 @@ big ones build up an urge, one at a time.
 
 **What this gives**, for changing trade and leaving chance aside:
 
-| Gain they see | Decisive (threshold 0.10) | Typical (0.25) | Hesitant (0.40) |
+| Gain they see | Decisive (threshold 0.02) | Typical (0.04) | Hesitant (0.08) |
 |---|---|---|---|
-| Small: 0.05 | Third quarter | Never | Never |
-| Fair: 0.15 | At once | Second quarter | Fifth quarter |
-| Great: 0.50 | At once | At once | At once |
+| Small: 0.008 | Fourth quarter | Never | Never |
+| Fair: 0.03 | At once | Second quarter | Fifth quarter |
+| Great: 0.09 | At once | At once | At once |
 
 - **A small gain never moves most people.** The urge fades by itself, so it
   levels off at about three times the gain. That is habit.
@@ -429,7 +434,7 @@ change.
      satisfaction. Timed at 500,000, 10 and 30 million.
    - No new marriages yet, so births fall off as couples age: it can be
      judged over some years, not a century.
-2. **Making up one's mind:** the scoring, the urge and the threshold, with
+2. **Making up one's mind.** Built; results below. The scoring, the urge and the threshold, with
    the healer, saving and changing trade. Timed again.
 3. **Moving.**
 4. **Marriage and children.** From here on a century can be judged.
@@ -497,11 +502,81 @@ on their savings, which fall by two fifths. As foreseen, births dwindle (51 to
 - **Grief** for a spouse or small child is full, for a grown child or by a
   grown child half, and fades by a fifth a quarter.
 
+### Step 2: what was built and measured (December 2026)
+
+**How each option is scored.** A person looks 2 to 16 quarters ahead, the
+patient furthest. One rule reckons what they would then earn, hold, own and
+how healthy they would be, and how satisfied that would leave them on
+average; each option changes only its own numbers in it. It counts the
+chance of dying, which is why the ill go to a healer, and the quarters as a
+beginner, which is why the impatient seldom change trade.
+
+- **Healer:** makes good half of the health that is missing, for 20
+  farthings (a third of a quarter's food). For a child the same sum is done
+  on its behalf.
+- **Saving:** keep a quarter's living more, or less.
+- **Trade:** all trades with an opening are weighed. Teaching asks that one
+  reads. The unknown in a new trade counts against it, most for the cautious.
+- **Openings** go to those they suit: in healing and teaching the most
+  taught first, then by luck; elsewhere by luck.
+
+**The stand-in** now has work for a fixed share of a place's people in each
+trade, on the land for all, and gives healers time for 15 people each. It
+still has no market.
+
+**Speed** (4 cores of a 2.1 GHz Xeon):
+
+| People | A quarter | One person's quarter, on one core | Memory |
+|---|---|---|---|
+| 500,000 | 0.009 to 0.010 s | 67 to 76 ns | 42 MB |
+| 10 million | 0.17 to 0.18 s | 68 to 72 ns | 0.8 GB |
+| 30 million | 0.51 to 0.53 s | 67 to 70 ns | 2.3 GB |
+
+About 30 ns are left of the 100 for moving, marriage and study. The first
+version took 92. Gathering people's details one by one cost more than the
+scoring, so now eight records are fetched together and turned round, rows
+into columns, and what a home tells its people is prepared once a home. One
+person at a time takes 220 to 260 ns, so taking eight is now worth more than
+three times the speed.
+
+**What people do** (each is a test, `cargo test -p econ-agents`):
+
+| Case | Result |
+|---|---|
+| Pay in crafts is halved | Of 11,600 craftsmen 10 leave in the first quarter and 96 in the second; then most, about 590 a quarter, in the fourth and fifth, dying down over five years. The decisive go first (0.72 on average for the first year, 0.54 for the later ones, 0.42 for those who stay) |
+| A trade pays 40% more, open to all | A tenth of the farmers go within two years, the decisive ones |
+| It pays four times as much | 83% go |
+| It pays the same | Nobody goes |
+| Falling ill | The healer sees people of health 0.68 on average, the others have 0.94; with little room, only the worst (0.58); when the fee is out of most people's reach, a sixth as many |
+| With healers and without | 6% fewer die with them |
+| Saving | The thrifty would keep 9 quarters' living, the least thrifty 7; five years later still so |
+| Openings | Never more get in than there is room for; the rest stay and may ask again |
+
+**Run for 20 years** with food three times as dear in year 10: people live on
+their savings (which fall by a third), go to the healer less, and changes of
+trade rise from almost none to 0.3% a quarter. Within three years all is as
+before.
+
+**Set again:** the chance of dying, now that healers save lives, so that
+deaths still match the table (99.7%). Children's traits may now differ more
+from their parents' (0.35 in place of 0.125), or people would grow more and
+more alike with each generation.
+
+**Worth knowing:**
+
+- **More pay satisfies only a little.** Half as much again for craftsmen
+  lifts their satisfaction by 0.012. Once fed and warm people compare
+  themselves, and what everybody gets lifts nobody. That follows from what
+  was decided (half own past, half neighbours).
+- **People save much:** about two years' living on average. It brings them
+  both security and standing, and nothing threatens it yet (no theft, tax or
+  bad harvests).
+- **In quiet times hardly anyone changes trade** (about 0.01% a quarter):
+  children take up a parent's trade, so healing and teaching stay full.
+  Apprenticeship (step 5) will change that.
+
 ## 12. Still open
 
 1. **Land.** Owning it matters much around 1300, but adds buying, selling and
    inheriting. Until then a farmer is simply paid what is handed in.
    (Proposed: later.)
-2. **What goods are for.** As designed, goods add nothing to satisfaction, so
-   once people choose between saving and spending (step 2) nobody would buy
-   any. (Proposed: goods bought count toward standing, beside what is held.)

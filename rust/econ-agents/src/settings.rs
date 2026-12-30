@@ -61,11 +61,10 @@ pub struct Settings {
     pub spoils_one_in: u32,
     /// Those who can afford it keep this many quarters of food in store.
     pub food_kept: f32,
-    /// Homes keep coins for so many quarters' living, and spend this share of
-    /// what they hold beyond it on goods. (For now: how much to save becomes
-    /// each person's choice in step 2.)
-    pub coins_kept: f32,
+    /// Homes spend this share of what they hold beyond what they would keep on
+    /// goods, and one part in so many of their goods wears out each quarter.
     pub spent_beyond: f32,
+    pub goods_wear_one_in: u32,
 
     // --- Satisfaction ---
     /// Of food and warmth, the share that is warmth.
@@ -84,9 +83,7 @@ pub struct Settings {
     pub grief_takes: f32,
     pub grief_left: f32,
     pub grief_apart: f32,
-    /// What standing is made of: wealth and trade against the neighbours',
-    /// and schooling.
-    pub standing: (f32, f32, f32),
+    pub standing: Standing,
     /// Years taught that count for half of what schooling can.
     pub half_schooled: f32,
     /// What people are used to goes this share of the way to what they have
@@ -98,8 +95,51 @@ pub struct Settings {
     pub weights: (f32, f32, f32),
 
     // --- Children ---
-    /// A child's traits lie within this of its parents' average.
+    /// A child's traits lie within this of its parents' average. (Averaging
+    /// alone would make people more alike with every generation; this much
+    /// chance makes up for it.)
     pub traits_differ: f32,
+
+    // --- Deciding ---
+    /// How many quarters ahead the least and the most patient look.
+    pub look_ahead: (f32, f32),
+    /// What a middling person's urge must pass for a big change, in points of
+    /// satisfaction. The most decisive need `decisive` times less, the most
+    /// hesitant that many times more.
+    pub threshold: f32,
+    pub decisive: f32,
+    /// How big a step the small choices are, against a change of trade.
+    pub step_saving: f32,
+    pub step_healer: f32,
+    /// The share of an urge left after a quarter, and of that when something
+    /// else comes to mind.
+    pub urge_left: f32,
+    pub urge_carried: f32,
+    /// How much better or worse a change can look from one day to the next.
+    pub chance: f32,
+    /// What the unknown in a new trade takes off it, for the most cautious.
+    pub unknown: f32,
+    /// After changing trade nobody thinks of another for so many quarters.
+    pub pause: i32,
+    /// Quarters' living a person would save more or less in one step, and the
+    /// most they would keep.
+    pub keeps_step: f32,
+    pub keeps_most: f32,
+    /// How far, each quarter, what people think a trade pays goes toward what
+    /// it does.
+    pub hears: f32,
+    /// A healer makes good this share of the health that is missing.
+    pub healer_mends: f32,
+}
+
+/// What standing is made of: what they hold and the goods they own, each
+/// against the neighbours', what their trade pays, and schooling.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Standing {
+    pub held: f32,
+    pub goods: f32,
+    pub trade: f32,
+    pub schooling: f32,
 }
 
 impl Default for Settings {
@@ -127,7 +167,7 @@ impl Default for Settings {
             mending: 0.5,
             illness: 0.06,
             illness_takes: 0.35,
-            frailty_base: 0.64,
+            frailty_base: 0.71,
             frailty_slope: 3.0,
             frailty_steep: 20.0,
             beginner: 0.6,
@@ -137,22 +177,36 @@ impl Default for Settings {
             full_ration_age: 16.0,
             spoils_one_in: 12,
             food_kept: 1.0,
-            coins_kept: 4.0,
             spent_beyond: 0.5,
+            goods_wear_one_in: 12,
             warmth_counts: 0.25,
-            half_secure: 4.0,
+            half_secure: 2.0,
             alone: 0.25,
             married: 0.6,
             children_add: 0.4,
             grief_takes: 0.4,
             grief_left: 0.8,
             grief_apart: 0.5,
-            standing: (0.6, 0.25, 0.15),
+            standing: Standing { held: 0.2, goods: 0.4, trade: 0.25, schooling: 0.15 },
             half_schooled: 4.0,
             used_up: 0.22,
             used_down: 0.08,
             weights: (0.5, 0.8, 0.4),
-            traits_differ: 0.125,
+            traits_differ: 0.35,
+            look_ahead: (2.0, 16.0),
+            threshold: 0.04,
+            decisive: 2.4,
+            step_saving: 0.1,
+            step_healer: 0.2,
+            urge_left: 0.7,
+            urge_carried: 0.5,
+            chance: 0.005,
+            unknown: 0.02,
+            pause: 2,
+            keeps_step: 1.0,
+            keeps_most: 24.0,
+            hears: 0.4,
+            healer_mends: 0.5,
         }
     }
 }
@@ -185,6 +239,8 @@ pub struct Tables {
     pub death: ByAge,
     pub birth: ByAge,
     pub sound_health: ByAge,
+    /// What an urge must pass for a big change, by decisiveness in 255ths.
+    pub threshold: [f32; 256],
 }
 
 impl Tables {
@@ -194,6 +250,9 @@ impl Tables {
             death: by_age(&|age| quarterly(from_age(&settings.deaths, age))),
             birth: by_age(&|age| quarterly(from_age(&settings.births, age))),
             sound_health: by_age(&|age| between(&settings.sound_health, age)),
+            threshold: std::array::from_fn(|d| {
+                settings.threshold * settings.decisive.powf(1.0 - 2.0 * d as f32 / 255.0)
+            }),
         }
     }
 }

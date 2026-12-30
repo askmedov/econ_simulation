@@ -2,7 +2,8 @@
 
 use clap::{Args, Parser, Subcommand};
 use econ_agents::founding::Founding;
-use econ_agents::{Conditions, Country, Settings, Totals};
+use econ_agents::person::{TRADES, TRADE_NAMES};
+use econ_agents::{Conditions, Country, Settings, StandIn, Totals};
 use std::time::Instant;
 
 #[derive(Parser)]
@@ -14,7 +15,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run a country under conditions that don't change, and report each year
+    /// Run a country under conditions that hardly change, and report each year
     Run {
         #[command(flatten)]
         how: How,
@@ -28,6 +29,9 @@ enum Command {
         /// Make food three times as dear in this year, to see what it does
         #[arg(long, value_name = "YEAR")]
         dear_food: Option<i32>,
+        /// Halve pay in crafts from this year on
+        #[arg(long, value_name = "YEAR")]
+        poor_crafts: Option<i32>,
     },
     /// Time a quarter at several sizes
     Time {
@@ -77,23 +81,41 @@ fn found(people: usize, seed: u64, how: &How) -> Country {
 
 fn main() {
     match Cli::parse().command {
-        Command::Run { how, people, years, seed, dear_food } => run(found(people, seed, &how), years, dear_food),
+        Command::Run { how, people, years, seed, dear_food, poor_crafts } => {
+            run(found(people, seed, &how), years, dear_food, poor_crafts)
+        }
         Command::Time { how, people, quarters } => time(&people, quarters.max(1), &how),
     }
 }
 
-fn run(mut country: Country, years: i32, dear_food: Option<i32>) {
+fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Option<i32>) {
     println!("{} people in {} places", country.people(), country.places.len());
     println!(
-        "{:>4} {:>11} | {:>7} {:>7} {:>5} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} | {:>7}",
-        "", "", "births", "deaths", "ill", "hungry", "satis-", "food and", "", "", "", "", "coins",
+        "{:>4} {:>11} | {:>15} {:>5} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} | {:>7} {:>8}",
+        "",
+        "",
+        "births, deaths",
+        "ill",
+        "healer",
+        "new",
+        "hungry",
+        "satis-",
+        "food and",
+        "",
+        "",
+        "",
+        "",
+        "coins",
+        "quarters",
     );
     println!(
-        "{:>4} {:>11} | {:>15} {:>5} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} | {:>7}",
+        "{:>4} {:>11} | {:>15} {:>5} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} | {:>7} {:>8}",
         "year",
         "people",
         "per 1,000 a yr",
         "%",
+        "%",
+        "trade%",
         "%",
         "faction",
         "warmth",
@@ -102,33 +124,53 @@ fn run(mut country: Country, years: i32, dear_food: Option<i32>) {
         "family",
         "standing",
         "a head",
+        "kept",
     );
     let start = Instant::now();
     for year in 1..=years {
-        let mut conditions = Conditions::default();
+        let mut around = StandIn::default();
         if dear_food == Some(year) {
-            conditions.food_price *= 3;
+            around.usual.food_price *= 3;
         }
-        let conditions = vec![conditions; country.places.len()];
-        let quarters: Vec<Totals> = (0..4).map(|_| country.live_a_quarter(&conditions)).collect();
-        report(year, &quarters);
+        if poor_crafts.is_some_and(|from| year >= from) {
+            around.usual.pay[2] /= 2.0;
+        }
+        let quarters: Vec<Totals> = (0..4)
+            .map(|_| {
+                let conditions = around.for_all(&country);
+                country.live_a_quarter(&conditions)
+            })
+            .collect();
+        report(year, &quarters, &country);
     }
+    let mut workers = [0u64; TRADES];
+    for place in &country.places {
+        workers.iter_mut().zip(place.workers).for_each(|(all, here)| *all += here as u64);
+    }
+    let all = workers.iter().sum::<u64>().max(1) as f64;
+    let shares = TRADE_NAMES.iter().zip(workers).map(|(name, n)| format!("{name} {:.1}%", n as f64 * 100.0 / all));
+    println!("In the end: {}", shares.collect::<Vec<_>>().join(", "));
     println!("{} quarters in {:.2} s", years * 4, start.elapsed().as_secs_f64());
 }
 
 /// One line for a year: what happened over it, and averages of its quarters.
-fn report(year: i32, quarters: &[Totals]) {
+fn report(year: i32, quarters: &[Totals], country: &Country) {
     let people = quarters.iter().map(|t| t.people).sum::<u64>() as f64 / quarters.len() as f64;
     let over = |of: fn(&Totals) -> u64| quarters.iter().map(of).sum::<u64>() as f64;
     let average = |of: fn(&Totals) -> f64| quarters.iter().map(of).sum::<f64>() / quarters.len() as f64;
     let last = quarters.last().expect("a year has quarters");
     let share = 100.0 / quarters.len() as f64 / people;
+    // What homes mean to keep, in quarters' living.
+    let homes = || country.places.iter().flat_map(|p| &p.homes).filter(|h| h.grown > 0);
+    let kept = homes().map(|h| h.keeps as f64).sum::<f64>() / homes().count().max(1) as f64;
     println!(
-        "{year:>4} {:>11} | {:>7.1} {:>7.1} {:>5.1} {:>6.1} | {:>7.3} | {:>8.2} {:>6.2} {:>8.2} {:>6.2} {:>8.2} | {:>7.0}",
+        "{year:>4} {:>11} | {:>7.1} {:>7.1} {:>5.1} {:>6.1} {:>6.2} {:>6.1} | {:>6.3} | {:>8.2} {:>6.2} {:>8.2} {:>6.2} {:>8.2} | {:>7.0} {:>8.1}",
         last.people,
         over(|t| t.births) * 1000.0 / people,
         over(|t| t.deaths) * 1000.0 / people,
         over(|t| t.ill) * share,
+        over(|t| t.saw_healer) * share,
+        over(|t| t.changed_trade) * 100.0 / quarters.len() as f64 / average(|t| t.grown as f64),
         over(|t| t.hungry) * share,
         average(Totals::average_satisfaction),
         average(Totals::average_provided),
@@ -137,6 +179,7 @@ fn report(year: i32, quarters: &[Totals]) {
         average(Totals::average_family),
         average(Totals::average_standing),
         last.coins_held as f64 / last.people.max(1) as f64,
+        kept,
     );
 }
 
@@ -149,12 +192,15 @@ fn time(sizes: &[usize], quarters: usize, how: &How) {
         let start = Instant::now();
         let mut country = found(people, 1, how);
         let founding = start.elapsed().as_secs_f64();
-        let conditions = vec![Conditions::default(); country.places.len()];
-        for _ in 0..2 {
-            country.live_a_quarter(&conditions);
-        }
+        let around = StandIn::default();
+        let mut quarter = || {
+            let conditions = around.for_all(&country);
+            country.live_a_quarter(&conditions).people
+        };
+        quarter();
+        quarter();
         let start = Instant::now();
-        let lived: u64 = (0..quarters).map(|_| country.live_a_quarter(&conditions).people).sum();
+        let lived: u64 = (0..quarters).map(|_| quarter()).sum();
         let took = start.elapsed().as_secs_f64();
         println!(
             "{people:>11} {:>6} {:>10.4} s {:>21.1} ns {founding:>14.2} s {:>12}",

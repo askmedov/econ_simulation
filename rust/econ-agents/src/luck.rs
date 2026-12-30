@@ -18,6 +18,10 @@ pub enum Ask {
     /// How a child's traits differ from its parents' (six draws).
     Traits,
     TakenIn = 16,
+    /// How a trade looks to somebody that day (a draw for each).
+    Look = 24,
+    /// Who goes first among equals.
+    Turn = 40,
     /// Setting up a place (many draws, with numbers of their own).
     Founding = 64,
 }
@@ -40,17 +44,18 @@ impl Luck {
         mix(self.seed ^ self.quarter.wrapping_mul(0x9E37_79B1) ^ what.wrapping_mul(0x7F4A_7C15))
     }
 
-    /// From 0 up to 1, for several people at once.
+    /// From 0 up to 1, for several people at once; `which` when a question has
+    /// several draws.
     #[inline(always)]
-    pub(crate) fn draws<L: Lanes>(&self, id: L::Whole, ask: Ask) -> L {
+    pub(crate) fn draws<L: Lanes>(&self, id: L::Whole, ask: Ask, which: u32) -> L {
         let (shift, times) = (L::shift_right::<16>, L::times);
-        let x = L::xor(times(id, L::whole(0x9E37_79B1)), L::whole(self.key(ask as u32)));
+        let x = L::xor(times(id, L::whole(0x9E37_79B1)), L::whole(self.key(ask as u32 + which)));
         let x = times(L::xor(x, shift(x)), L::whole(0x85EB_CA6B));
         let x = times(L::xor(x, L::shift_right::<13>(x)), L::whole(0xC2B2_AE35));
         L::from_whole(L::shift_right::<8>(L::xor(x, shift(x)))) * L::all(1.0 / (1 << 24) as f32)
     }
 
-    /// From 0 up to 1, for one person; `which` when a question has several.
+    /// The same, for one person.
     pub fn draw(&self, id: u32, ask: Ask, which: u32) -> f32 {
         let x = mix(id.wrapping_mul(0x9E37_79B1) ^ self.key(ask as u32 + which));
         (x >> 8) as f32 / (1 << 24) as f32
@@ -98,7 +103,7 @@ mod tests {
     fn one_person_draws_the_same_alone_or_among_several() {
         let luck = Luck::new(7, 3);
         for id in 1..1000 {
-            assert_eq!(luck.draws::<f32>(id, Ask::Birth), luck.draw(id, Ask::Birth, 0));
+            assert_eq!(luck.draws::<f32>(id, Ask::Birth, 0), luck.draw(id, Ask::Birth, 0));
         }
     }
 }

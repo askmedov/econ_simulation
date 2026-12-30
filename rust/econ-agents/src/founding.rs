@@ -5,7 +5,7 @@ use crate::conditions::Conditions;
 use crate::country::Country;
 use crate::life::{self, Moment};
 use crate::luck::{Ask, Luck};
-use crate::person::{Person, FINE, NOBODY, TRADES};
+use crate::person::{Person, FINE, KEEPS, NOBODY, TRADES};
 use crate::place::{Home, Place};
 use crate::settings::{Settings, Tables};
 use std::sync::Mutex;
@@ -38,8 +38,12 @@ pub struct Founding {
     pub trades: [f32; TRADES],
     /// The share taught to read.
     pub taught: f32,
-    /// Homes hold about this many quarters' living in coins, some much more.
+    /// Homes hold about this many quarters' living in coins and this many
+    /// pieces of goods a head, some much more.
     pub quarters_held: f32,
+    pub goods_held: f32,
+    /// How many quarters' living people would keep in coins (from, to).
+    pub keep: (f32, f32),
 }
 
 impl Default for Founding {
@@ -59,6 +63,8 @@ impl Default for Founding {
             trades: [0.70, 0.08, 0.17, 0.02, 0.03],
             taught: 0.05,
             quarters_held: 2.5,
+            goods_held: 10.0,
+            keep: (2.0, 6.0),
         }
     }
 }
@@ -228,6 +234,7 @@ fn found_place(
     for (home, need) in place.homes.iter_mut().zip(need) {
         let spread = (draws.share() + draws.share() + draws.share() - 1.5) * 2.0;
         home.coins = (need * living * f.quarters_held * spread.exp()) as i64;
+        home.goods = (need * f.goods_held * spread.exp() * 100.0) as u32;
         home.food = (need * 1000.0 * draws.share()) as u32;
     }
     life::settle_in(&mut place, conditions, moment);
@@ -266,6 +273,7 @@ fn someone(id: u32, years: i32, home: u16, trade: u8, f: &Founding, moment: &Mom
         spouse: NOBODY,
         ..Person::default()
     };
+    person.keeps = ((f.keep.0 + (f.keep.1 - f.keep.0) * draws.share()) * KEEPS) as u8;
     person.set_traits(std::array::from_fn(|_| draws.whole(0, 256) as u8));
     person
 }

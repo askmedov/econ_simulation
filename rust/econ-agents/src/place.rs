@@ -1,6 +1,6 @@
 //! A place: its homes and the people in them.
 
-use crate::person::Person;
+use crate::person::{Person, TRADES};
 use std::ops::Range;
 
 /// People and homes are given room in lots of this many. A place that has
@@ -18,6 +18,8 @@ pub struct Home {
     pub coins: i64,
     /// In store, in thousandths of what a grown person eats in a quarter.
     pub food: u32,
+    /// Goods they own, in hundredths of a piece.
+    pub goods: u32,
     // This quarter's, worked out afresh each time:
     pub earned: u32,
     /// What its people need, in the same thousandths (of food, and of
@@ -25,13 +27,9 @@ pub struct Home {
     pub need: u32,
     pub members: u16,
     pub grown: u16,
-    /// Shares of the need for food and firewood that were met.
-    pub fed: f32,
-    pub warm: f32,
-    /// Quarters they could live on what they hold.
-    pub quarters: f32,
-    /// What they hold a head, in farthings.
-    pub a_head: f32,
+    /// Quarters' living they mean to keep in coins: the average of what its
+    /// grown people would keep.
+    pub keeps: f32,
 }
 
 /// What is usual among a place's grown people: the averages of last quarter.
@@ -40,8 +38,9 @@ pub struct Usual {
     pub security: f32,
     pub family: f32,
     pub standing: f32,
-    /// Farthings held a head.
+    /// Farthings held a head, and pieces of goods owned.
     pub a_head: f32,
+    pub goods: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -49,6 +48,11 @@ pub struct Place {
     pub people: Vec<Person>,
     pub homes: Vec<Home>,
     pub usual: Usual,
+    /// What people here think each trade pays. It takes them a while to
+    /// believe that pay has changed.
+    pub told_pay: [f32; TRADES],
+    /// Grown people in each trade.
+    pub workers: [u32; TRADES],
     /// Numbers set aside for the newborn (see `Country::set_ids_aside`).
     pub(crate) ids: Range<u32>,
     /// Married women: the most who could give birth in a quarter.

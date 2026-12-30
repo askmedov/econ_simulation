@@ -5,12 +5,14 @@
 //! each place (`Conditions`), and what its people did comes back (`Answer`).
 //! It needs none of the other crates.
 //!
-//! Built so far, step 1: people age, work, eat, fall ill, have children, die
-//! and are inherited from, and how satisfied each one is is worked out.
-//! Nobody decides anything yet.
+//! Built so far, steps 1 and 2: people age, work, eat, fall ill, have
+//! children, die and are inherited from, and how satisfied each one is is
+//! worked out. Each decides whether to see a healer, how much to save and
+//! whether to change trade.
 
 pub mod conditions;
 pub mod country;
+mod decide;
 pub mod founding;
 mod kin;
 mod lanes;
@@ -18,7 +20,10 @@ mod life;
 pub mod luck;
 pub mod person;
 pub mod place;
+mod satisfaction;
 pub mod settings;
+mod settle;
+pub mod stand_in;
 pub mod totals;
 
 pub use conditions::{Answer, Conditions};
@@ -26,4 +31,5 @@ pub use country::Country;
 pub use person::Person;
 pub use place::{Home, Place};
 pub use settings::Settings;
+pub use stand_in::StandIn;
 pub use totals::Totals;

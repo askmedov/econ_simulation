@@ -6,7 +6,7 @@ use crate::life::{Moment, Notes};
 use crate::luck::Ask;
 use crate::person::{Person, COARSE, FINE, NOBODY};
 use crate::place::Place;
-use crate::settings::OLDEST;
+use crate::settings::{Settings, OLDEST};
 use crate::totals::Totals;
 
 /// Lists used while seeing to a place's dead.
@@ -55,20 +55,23 @@ pub(crate) fn births(place: &mut Place, moment: &Moment, notes: &Notes, answer: 
             used_standing: mother.used_standing,
             // (it will take up its mother's trade or its father's)
             trade: if female { mother.trade } else { father.trade },
+            keeps: mother.keeps,
             female,
             ..Person::default()
         };
-        let (hers, his) = (mother.traits(), father.traits());
-        child.set_traits(std::array::from_fn(|t| {
-            let differs = (moment.luck.draw(id, Ask::Traits, t as u32) * 2.0 - 1.0) * s.traits_differ;
-            let middle = (hers[t] as f32 + his[t] as f32) / 2.0;
-            (middle + differs * COARSE + 0.5).clamp(0.0, COARSE) as u8
-        }));
+        let draw = |t: usize| moment.luck.draw(id, Ask::Traits, t as u32);
+        child.set_traits(std::array::from_fn(|t| trait_of(mother.traits()[t], father.traits()[t], draw(t), s)));
         let home = &mut place.homes[mother.home as usize];
         home.members += 1;
         place.add_person(child);
     }
     answer.births = notes.mothers.len() as u32;
+}
+
+/// A child's trait: near the middle of its parents', by luck.
+fn trait_of(hers: u8, his: u8, draw: f32, s: &Settings) -> u8 {
+    let middle = (hers as f32 + his as f32) / 2.0;
+    (middle + (draw * 2.0 - 1.0) * s.traits_differ * COARSE + 0.5).clamp(0.0, COARSE) as u8
 }
 
 /// Those who died this quarter are mourned, inherited from and taken away,
@@ -91,6 +94,7 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
         let home = &mut place.homes[p.home as usize];
         home.members -= 1;
         home.grown -= !child as u16;
+        home.earned -= p.earned as u32;
     }
 
     // Taken away: the last in the list takes the room of each. (From the
@@ -153,12 +157,13 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
     }
 }
 
-/// An emptied home's coins and food go to the children of its dead who live
+/// An emptied home's coins, food and goods go to the children of its dead who live
 /// in the place, each an equal share. With none, they are nobody's here: they
 /// go out of the agents' hands (to a lord, around 1300).
 fn pass_on(place: &mut Place, home: u16, heirs: &[(u16, u16)], answer: &mut Answer) {
     let left = &mut place.homes[home as usize];
     let (coins, food) = (std::mem::take(&mut left.coins), std::mem::take(&mut left.food));
+    let goods = std::mem::take(&mut left.goods);
     let to: Vec<u16> = heirs.iter().filter(|(of, _)| *of == home).map(|&(_, to)| to).collect();
     if to.is_empty() {
         answer.unclaimed_coins += coins;
@@ -170,10 +175,12 @@ fn pass_on(place: &mut Place, home: u16, heirs: &[(u16, u16)], answer: &mut Answ
         let heir = &mut place.homes[heir as usize];
         heir.coins += coins / n as i64;
         heir.food += food / n as u32;
+        heir.goods += goods / n as u32;
     }
     let first = &mut place.homes[first as usize];
     first.coins += coins % n as i64;
     first.food += food % n as u32;
+    first.goods += goods % n as u32;
 }
 
 /// Children left without a grown person at home go to a grown brother or
@@ -203,4 +210,30 @@ fn take_in(place: &mut Place, home: u16, moment: &Moment) {
     to.members += left.members;
     to.coins += left.coins;
     to.food += left.food;
+    to.goods += left.goods;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::luck::Luck;
+
+    #[test]
+    fn people_stay_as_different_from_each_other_over_the_generations() {
+        let s = Settings::default();
+        let n = 20_000u32;
+        let mut of: Vec<u8> = (0..n).map(|i| (i % 256) as u8).collect();
+        let spread = |of: &[u8]| {
+            let mean = of.iter().map(|&t| t as f64).sum::<f64>() / n as f64;
+            (of.iter().map(|&t| (t as f64 - mean).powi(2)).sum::<f64>() / n as f64).sqrt() / 255.0
+        };
+        let first = spread(&of);
+        for generation in 0..8 {
+            let luck = Luck::new(1, generation);
+            let parent = |i, which| of[(luck.draw(i, Ask::Founding, which) * n as f32) as usize];
+            of = (0..n).map(|i| trait_of(parent(i, 0), parent(i, 1), luck.draw(i, Ask::Traits, 0), &s)).collect();
+        }
+        println!("spread {first:.3} at first, {:.3} after eight generations", spread(&of));
+        assert!(spread(&of) > 0.85 * first);
+    }
 }
