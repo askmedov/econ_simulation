@@ -11,6 +11,7 @@ use crate::decide::{self, Around, Weighed};
 use crate::kin;
 use crate::lanes::{self, Lanes, Wholes};
 use crate::luck::{Ask, Luck};
+use crate::marrying;
 use crate::moving;
 use crate::person::{Person, Words, COARSE, FINE, KEEPS, NOBODY, TRADES};
 use crate::place::{Home, Place, Usual};
@@ -62,6 +63,7 @@ pub(crate) struct Notes {
     /// What this quarter's homes hold, on average.
     pub usual: Usual,
     pub kin: kin::Lists,
+    pub singles: marrying::Lists,
 }
 
 /// Lives the quarter in `place`, eight people at a time if `eight`.
@@ -78,14 +80,16 @@ pub(crate) fn live_a_quarter(
     let openings = moving::come_and_go(place, conditions, moment, &mut answer);
     let conditions = &Conditions { openings, ..conditions.clone() };
     for_everybody(Step::Live, eight, place, conditions, moment, notes, &mut answer, totals);
-    kin::births(place, moment, notes, &mut answer);
-    kin::deaths(place, moment, notes, &mut answer, totals);
     settle::hear_of_pay(place, conditions, moment.settings);
     let news = moving::news(place, around, moment);
     notes.weighed = Some(Weighed::of(place, conditions, around, news, moment.settings));
+    kin::births(place, conditions, moment, notes, &mut answer);
+    kin::deaths(place, moment, notes, &mut answer, totals);
     for_everybody(Step::Decide, eight, place, conditions, moment, notes, &mut answer, totals);
     settle::healer(place, conditions, moment, notes, &mut answer);
     settle::trades(place, conditions, moment, notes, &mut answer);
+    for_everybody(Step::LookAround, eight, place, conditions, moment, notes, &mut answer, totals);
+    marrying::weddings(place, conditions, moment, notes, &mut answer);
     moving::ask(place, moment, notes, &mut answer);
     totals.count(&answer);
     totals.people += place.people.len() as u64;
@@ -96,11 +100,13 @@ pub(crate) fn live_a_quarter(
     answer
 }
 
-/// The two parts of a quarter in which everybody is gone over.
+/// The parts of a quarter in which everybody (or everybody single) is gone
+/// over.
 #[derive(Clone, Copy)]
 enum Step {
     Live,
     Decide,
+    LookAround,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -156,6 +162,7 @@ fn go_over<L: Lanes>(
             live::<L>(place, conditions, moment, notes, totals);
         }
         Step::Decide => decide::decide::<L>(place, conditions, moment, notes),
+        Step::LookAround => marrying::look_around::<L>(place, moment, notes),
     }
 }
 
@@ -320,14 +327,12 @@ fn keep_houses(
 
 /// Security, family and standing, each from 0 to 1.
 #[inline(always)]
-fn parts<L: Lanes>(people: &Words<L>, home: &[L; 8], child: L::Yes, esteem: L, usual: &Usual, s: &Settings) -> [L; 3] {
+fn parts<L: Lanes>(people: &Words<L>, home: &[L; 8], age: L, esteem: L, usual: &Usual, s: &Settings) -> [L; 3] {
     let all = L::all;
     let [_, _, quarters, a_head, goods, ..] = *home;
-    let children = people.children();
-    // (children have their parents)
-    let single = L::both(L::same(people.spouse(), L::whole(NOBODY)), L::not(child));
-    let family = L::choose(single, all(s.alone), all(s.married))
-        + all(s.children_add) * children / (children + all(2.0))
+    let single = L::same(people.spouse(), L::whole(NOBODY));
+    let family = L::choose(single, satisfaction::single(age, s), all(s.married))
+        + satisfaction::children_add(people.children(), s)
         - all(s.grief_takes) * people.grief();
     let learning = satisfaction::learning(people.schooling(), s);
     [
@@ -433,7 +438,7 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
         // what is usual.
         let provided = (fed * (all(1.0 - s.warmth_counts) + all(s.warmth_counts) * warm)).within(0.0, 1.0);
         let looked_up_to = L::look_up(&esteem, words.trade());
-        let [security, family, standing] = parts(&words, &home, child, looked_up_to, &place.usual, s);
+        let [security, family, standing] = parts(&words, &home, L::from_whole(age), looked_up_to, &place.usual, s);
         let measure = Measure::of(&words, s);
         let satisfaction = provided * now * measure.rest(security, family, standing, &place.usual);
 
@@ -501,7 +506,8 @@ pub(crate) fn settle_in(place: &mut Place, conditions: &Conditions, moment: &Mom
     for p in &mut place.people {
         let is_grown = is_grown(p);
         let looked_up_to = esteem[p.trade as usize];
-        let parts = parts(&Words::<f32>::of(&[*p]), &rows[p.home as usize], !is_grown, looked_up_to, &usual, s);
+        let age = p.age(moment.quarter) as f32;
+        let parts = parts(&Words::<f32>::of(&[*p]), &rows[p.home as usize], age, looked_up_to, &usual, s);
         [p.used_security, p.used_family, p.used_standing] = parts.map(|x| (x * FINE + 0.5) as u16);
         if is_grown {
             usual.security += parts[0] / grown;

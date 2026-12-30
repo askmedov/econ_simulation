@@ -21,8 +21,8 @@ pub struct Conditions {
     pub illness: f32,
     /// How many more each trade has room for this quarter.
     pub openings: [u32; TRADES],
-    /// How many more homes there are for newcomers, to be promised as the
-    /// quarter ends.
+    /// How many more homes there are: for new couples, and what they leave for
+    /// newcomers, promised as the quarter ends.
     pub homes: u32,
     /// How many a healer has time to see this quarter, and the fee.
     pub healer_room: u32,
@@ -91,6 +91,18 @@ pub struct Answer {
     /// Farthings and food left by people with nobody here to inherit.
     pub unclaimed_coins: i64,
     pub unclaimed_food: u64,
+    /// Couples who married; how many proposals were turned down, and how many
+    /// were agreed on by people with no home to go to, or not the means to set
+    /// one up.
+    pub weddings: u32,
+    pub turned_down: u32,
+    pub no_home_to_marry: u32,
+    /// Homes set up by new couples, and the farthings it cost.
+    pub new_homes: u32,
+    pub setting_up: i64,
+    /// How often a couple held back from having a child when one might have
+    /// come (it doesn't always work).
+    pub held_back: u32,
     pub births: u32,
     pub deaths: u32,
 }
@@ -98,6 +110,6 @@ pub struct Answer {
 impl Answer {
     /// All farthings paid out.
     pub fn spent(&self) -> i64 {
-        self.food_spent + self.firewood_spent + self.goods_spent + self.fees + self.journeys
+        self.food_spent + self.firewood_spent + self.goods_spent + self.fees + self.journeys + self.setting_up
     }
 }

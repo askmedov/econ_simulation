@@ -1,7 +1,8 @@
 # People who each decide for themselves: a design
 
-Status: **steps 1 to 3 of 6 built** (section 11): people live, and decide
-on healers, saving, their trade and where to live. The code is in
+Status: **steps 1 to 4 of 6 built** (section 11): people live, and decide
+on healers, saving, their trade, where to live, whom to marry and whether to
+have children. The code is in
 `rust/econ-agents`. Written December 2026.
 
 - **Decided** marks what the user has settled.
@@ -151,8 +152,8 @@ Each quarter, a person:
 | Change trade | The best one or two trades open here | Experience | More want it than there is room |
 | Move | About three places they have heard of | The journey, kin, experience | No home there |
 | Save more or less | Safety later against comfort now | Comfort, or safety | Nothing spare |
-| Marry | One to three people they have met | Setting up a home | The other says no |
-| Have a child | Family against food and coins | Food, time, risk | Spouse unwilling, age, health |
+| Marry | Three people they have met | Setting up a home | The other says no, no home, too little saved |
+| Have a child | Family against food and coins | Food | Spouse unwilling, age, health |
 
 3. **Scores** each option.
 4. **Thinks it over.** The best option, with a little chance in how each
@@ -191,11 +192,16 @@ apart from caution: one can fear risk and still decide quickly.
 | Save more or less | 0.1 |
 | See a healer | 0.2 |
 | Change trade, study | 1 |
-| Move, marry, have a child | 1.5 |
+| Move, marry | 1.5 |
+
+Children are different: they come unless a couple hold back, which either of
+the two does if another child would leave them worse off by a tenth of their
+threshold (section 11, step 4).
 
 The two small steps are decided on the spot: if the gain passes the
 threshold this quarter, they do it, whatever else is on their mind. Only the
-big ones build up an urge, one at a time.
+big ones build up an urge, one at a time. The wish to marry is an urge of its
+own beside it.
 
 **What this gives**, for changing trade and leaving chance aside:
 
@@ -251,7 +257,8 @@ another. In settling:
 - **Openings, healers and school places** go to those they suit best (most
   experienced, most ill, longest waiting), and chance breaks ties. The rest
   stay as they are and may try again next quarter.
-- **Marriage** needs both to say yes.
+- **Marriage** needs both to say yes, and a home. Homes go to new couples
+  first, and what they leave to newcomers.
 - **Moves** are settled last, between places. If a place has no home
   left, the last to be taken stay where they were.
 
@@ -439,7 +446,8 @@ change.
 2. **Making up one's mind.** Built; results below. The scoring, the urge and the threshold, with
    the healer, saving and changing trade. Timed again.
 3. **Moving.** Built; results below.
-4. **Marriage and children.** From here on a century can be judged.
+4. **Marriage and children.** Built; results below. From here on a century
+   can be judged.
 5. **Study and apprenticeship,** with the time budget and rest.
 6. **Changing conditions** by a script, and paired runs with and without
    them.
@@ -651,10 +659,96 @@ the next quarter, so their openings came up a quarter late.
   people first hear of other places as they were, cheap, so the rush comes
   in the first months, and many arrive to find it as dear there.
 - **In quiet times few move:** about 0.6% a year. Around 1300 many moved to
-  marry or to serve in another home; the first comes with step 4.
+  marry or to serve in another home. People still look for a wife or husband
+  in their own place only.
 - **Kin elsewhere are out of sight.** Children who live in another place are
   not counted, mourned or left anything. With none in the place, what the
   dead leave goes out of the agents' hands as before.
+
+### Step 4: what was built and measured (December 2026)
+
+**Meeting.** Each quarter every single person from 15 on looks at three
+others of the other sex in their place, out of the 24 nearest to the age that
+suits them. Parents and children, and brothers and sisters, can't marry.
+
+**What they weigh.** The same rule as for everything else, with two purses,
+two earners, both their small children, and:
+
+- **A family of one's own.** Missing one comes with the years: not at all
+  until 17, in full from 34. Before that the young have the home they were
+  born to.
+- **The child to come,** which will have to be fed, unless she is past 45.
+- **Age:** four years between them, he the older, suits best. Each year more
+  or less takes off 0.006, and so does looking again late in life (0.004 a
+  year past 45).
+- **Liking:** up to 0.02 either way, by chance.
+
+**Asking.** The wish to marry grows and fades as other urges do, and is kept
+apart from them. Past the threshold they ask the one they like best. The
+other says yes only if they gain by it too and their own wish is strong
+enough. If turned down, half the wish is left.
+
+**A home.** Whoever has a home of their own takes the other in. Or else they
+need one of the homes to be had, 200 farthings to set it up and a quarter's
+living to begin with. Each brings their small children and their share of
+the home they leave.
+
+**Children** come by the chances for her age and health, unless the couple
+hold back. Each of the two weighs another child, and it is enough if one of
+them doesn't want it. Holding back works three times in four.
+
+**Speed** (4 cores of a 2.1 GHz Xeon, taking turns with step 3 on the same
+machine; both vary by about a tenth):
+
+| People | Step 3 | Step 4 | A quarter now | Memory |
+|---|---|---|---|---|
+| 500,000 | 91 to 124 ns | 110 to 114 ns | 0.014 s | 0.05 GB |
+| 10 million | 93 to 95 ns | 105 to 115 ns | 0.26 to 0.29 s | 0.9 GB |
+| 30 million | 98 ns | 111 to 116 ns | 0.83 to 0.87 s | 2.7 GB |
+
+(One person's quarter on one core. A first run, just after building, gave 127
+ns at both 500,000 and 30 million.)
+
+So marrying and children add about 15 ns, and **the target of 100 ns is passed
+by a little; the limit is 300.** Most of it is the single looking around (9
+ns for each person in the country, though only a fifth to a quarter are single
+and grown), the rest the weddings and the weighing of children.
+
+**What people do** (each is a test):
+
+| Case | Result |
+|---|---|
+| Left alone, with room for homes | First marriages at 21 for her and 24 for him (half earlier, half later), he 3 years older; 4% of those aged 15 to 19 are married, 93% of those aged 35 to 44 |
+| If women never want to | No weddings, though 575 men ask in the last quarter |
+| No homes to be had | A third fewer marry: only where one has a home already |
+| Food three times as dear for a year | Weddings fall from 9.8 to 2.8 per 1,000 people a year and births from 43 to 14. The year after, 16.5 marry: those who waited. Four years on all is about as before |
+| A great dying (one in six), then pay up by half | Weddings half as many again as in quiet times for two years, and births up from 42 to 49 per 1,000 |
+| **A century alike** | 100,000 people become about 110,000 in 40 years and stay there. Births and deaths settle at 37 to 41 per 1,000 a year, satisfaction at 0.44, moving by less than 0.01 between the last two thirds, and trades keep their shares |
+| Adding up | Coins, people, homes and families, over every quarter; the same on any number of cores |
+
+**Why the century levels off:** places run out of homes, which the stand-in
+limits to 1.3 times those at the founding. Couples then wait, marry later and
+have fewer children. With four times the homes, people grow by about 0.4% a
+year. A threefold growth in a century takes 1.1% a year, so it would need
+fewer deaths or more births than are set now.
+
+**Set right on the way:**
+
+- At first more people married when food was dear, since that got them out of a
+  crowded, hungry home. They now reckon with the child to come, and need
+  something saved to begin with.
+- Then girls married at 15, for the child. The wish for children now comes
+  with the years, like the wish to marry.
+
+**Worth knowing:**
+
+- **Nearly everybody marries,** men a little more than women. Priests, monks,
+  nuns and servants who couldn't marry are not there yet.
+- **They look in their own place only.** In a small village few suit, so
+  close neighbours marrying across places would matter there.
+- **Savings keep growing** for the whole century (from 280 to 810 farthings a
+  head), more slowly each decade. Pay and prices are fixed, so nothing takes
+  it back; an economy around them would.
 
 ## 12. Still open
 

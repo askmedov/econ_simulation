@@ -1,10 +1,11 @@
 //! Births and deaths carried out, and what they mean to those who are left:
 //! grief, widowhood, inheriting, orphans taken in.
 
-use crate::conditions::Answer;
+use crate::conditions::{Answer, Conditions};
+use crate::decide::{weigh, Weighing};
 use crate::life::{Moment, Notes};
 use crate::luck::Ask;
-use crate::person::{Person, COARSE, FINE, NOBODY};
+use crate::person::{Person, Words, COARSE, FINE, NOBODY};
 use crate::place::Place;
 use crate::settings::{Settings, OLDEST};
 use crate::totals::Totals;
@@ -26,15 +27,35 @@ struct Dead {
     child: bool,
 }
 
-/// The children born this quarter.
-pub(crate) fn births(place: &mut Place, moment: &Moment, notes: &Notes, answer: &mut Answer) {
+/// The children born this quarter, to those `live` found might have one.
+///
+/// Children come unless the couple hold back. Each of the two weighs another
+/// child, and holds back if it would leave them worse off by enough to act
+/// on; it takes only one, and works most of the time.
+pub(crate) fn births(place: &mut Place, conditions: &Conditions, moment: &Moment, notes: &Notes, answer: &mut Answer) {
     let s = moment.settings;
+    let weighed = notes.weighed.as_ref().expect("the place has been looked at");
     for &number in &notes.mothers {
+        let mother = place.people[number as usize];
+        let father = place.people.iter().position(|p| p.id == mother.spouse);
+        let home = weigh(&place.homes[mother.home as usize], conditions);
+        let holds_back = |p: &Person| {
+            let words = Words::<f32>::of(std::slice::from_ref(p));
+            let weighing = Weighing::of(&words, &home, weighed, &place.usual, moment);
+            weighing.gain_of_a_child(&words) < -weighing.threshold * s.step_child
+        };
+        if holds_back(&mother) || father.is_some_and(|father| holds_back(&place.people[father])) {
+            answer.held_back += 1;
+            if moment.luck.draw(mother.id, Ask::Birth, 1) < s.holding_back_works {
+                continue;
+            }
+        }
         let id = place.ids.next().expect("enough numbers were set aside for the newborn");
         let mother = &mut place.people[number as usize];
         mother.children = mother.children.saturating_add(1);
         let mother = *mother;
-        let father = place.people.iter_mut().find(|p| p.id == mother.spouse).map(|p| {
+        let father = father.map(|father| {
+            let p = &mut place.people[father];
             p.children = p.children.saturating_add(1);
             *p
         });
@@ -65,8 +86,8 @@ pub(crate) fn births(place: &mut Place, moment: &Moment, notes: &Notes, answer: 
         let home = &mut place.homes[mother.home as usize];
         home.members += 1;
         place.add_person(child);
+        answer.births += 1;
     }
-    answer.births = notes.mothers.len() as u32;
 }
 
 /// A child's trait: near the middle of its parents', by luck.

@@ -90,8 +90,10 @@ pub struct Person {
     /// When they came to their place. (For those born there, when they were
     /// born.)
     pub came: i16,
-    /// Room for what marrying and studying will need.
-    pub spare: [u16; 4],
+    /// How strong a single person's wish to marry is, as `urge`.
+    pub wish: u16,
+    /// Room for what studying will need.
+    pub spare: [u16; 3],
 }
 
 const _: () = assert!(std::mem::size_of::<Person>() == 64);
@@ -207,6 +209,10 @@ impl<L: Lanes> Words<L> {
     #[inline(always)]
     pub fn urge(&self) -> L {
         L::from_whole(L::part::<16>(self.second[2], 0xFFFF)) * L::all(1.0 / URGE)
+    }
+    #[inline(always)]
+    pub fn wish(&self) -> L {
+        L::from_whole(L::part::<0>(self.second[6], 0xFFFF)) * L::all(1.0 / URGE)
     }
     #[inline(always)]
     pub fn family(&self) -> L {
@@ -368,7 +374,8 @@ mod tests {
             keeps: 160,
             earned: 17,
             came: -30,
-            spare: [18; 4],
+            wish: 4096,
+            spare: [18; 3],
         };
         let mut words = Words::<f32>::of(&[person]);
         assert_eq!((words.id(), words.spouse(), words.age(10) as i32, words.practice(10)), (1, 4, 310, 30.0));
@@ -376,6 +383,7 @@ mod tests {
         let near = |a: &[f32], b: &[f32]| assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5), "{a:?} {b:?}");
         near(&[words.caution(), words.patience(), words.thrift(), words.ambition()], &[0.2, 0.4, 0.6, 0.8]);
         near(&[words.attachment(), words.stayed(10)], &[0.2, 40.0]);
+        near(&[words.wish()], &[0.5]);
         near(&words.used(), &[0.4, 0.6, 0.8]);
         near(&[words.health(), words.urge(), words.family(), words.grief()], &[0.2, 1.0, 0.2, 0.4]);
         assert_eq!((words.children(), words.mind(), words.keeps(), words.earned()), (14.0, 15.0, 16.0, 17.0));

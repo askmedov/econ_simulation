@@ -1,5 +1,6 @@
 //! What each person decides: to see a healer, to save more or less, to change
-//! trade, to move.
+//! trade, to move, to marry, to have a child. (Who meets whom is in
+//! `marrying`, and births are in `kin`.)
 //!
 //! One question answers every choice: how satisfied would I be over the
 //! years I look ahead to, if I did this? So one rule, `foresee`, scores every
@@ -10,13 +11,17 @@
 //! people are taken in can't matter.
 
 use crate::conditions::Conditions;
-use crate::lanes::Lanes;
+use crate::lanes::{Lanes, MOST};
 use crate::life::{able, here, homes_of, note, HomeRow, Moment, Notes};
 use crate::luck::Ask;
+use crate::marrying::Single;
 use crate::moving::{Map, Offers, View, MOVES};
-use crate::person::{Words, FARMING, NOBODY, TEACHING, TRADES};
+use crate::person::{Person, Words, FARMING, NOBODY, TEACHING, TRADES};
 use crate::place::{Home, Place, Usual};
-use crate::satisfaction::{by_trade, cost_of_living, esteem, frailty, learning, security, standing, ByTrade, Measure};
+use crate::satisfaction::{
+    by_trade, children_add, cost_of_living, esteem, frailty, learning, security, standing, wants_family, ByTrade,
+    Measure,
+};
 use crate::settings::Settings;
 
 /// What several people know of their lives, whatever they decide.
@@ -33,7 +38,6 @@ pub(crate) struct Own<'a, L> {
     renewed: L,
     /// The part of standing that comes from schooling.
     learning: L,
-    family: L,
     /// Health of a sound person their age (and 1 over it), and the table's
     /// chance of dying in a quarter.
     sound: L,
@@ -61,6 +65,7 @@ struct Life<L> {
     one_price: L,
     /// 1 over the members of the home.
     one_member: L,
+    family: L,
 }
 
 impl<L: Lanes> Own<'_, L> {
@@ -86,7 +91,7 @@ impl<L: Lanes> Own<'_, L> {
 
         let secure = security(held * life.one_living, s);
         let stands = standing(held * life.one_member, goods, life.trade, self.learning, self.usual, s);
-        provided * health * survives.max(zero) * self.measure.rest(secure, self.family, stands, self.usual)
+        provided * health * survives.max(zero) * self.measure.rest(secure, life.family, stands, self.usual)
     }
 }
 
@@ -105,7 +110,7 @@ fn skill_ahead<L: Lanes>(practice: L, ahead: L, one_ahead: L, s: &Settings) -> L
 /// it, 1 over its members and over its grown people, what it holds (coins and
 /// the worth of its food) and the coins alone, the goods it owns a head and
 /// the quarters' living it keeps.
-fn weigh(home: &Home, conditions: &Conditions) -> HomeRow {
+pub(crate) fn weigh(home: &Home, conditions: &Conditions) -> HomeRow {
     let one_member = 1.0 / home.members.max(1) as f32;
     [
         home.earned as f32,
@@ -177,6 +182,13 @@ pub(crate) struct Weighing<'a, L: Lanes> {
     /// What leaving their place would cost them.
     leaving: L,
     coins: L,
+    /// In quarters.
+    age: L,
+    quarter: L,
+    female: L::Yes,
+    living_of_one: f32,
+    /// The age, in quarters, from which no woman has children.
+    past_children: f32,
 }
 
 /// A home as those would have it who would move together: a couple or somebody
@@ -239,12 +251,12 @@ impl<'a, L: Lanes> Weighing<'a, L> {
             goods,
             renewed: ahead / (ahead + all(s.goods_wear_one_in as f32)),
             learning: learning(words.schooling(), s),
-            family: words.family(),
             sound,
             one_sound: one / sound,
             death: L::look_up(&tables.death, years),
         };
-        let child = L::from_whole(words.age(quarter)).below(all((s.grown * 4) as f32));
+        let age = L::from_whole(words.age(quarter));
+        let child = age.below(all((s.grown * 4) as f32));
         let skill = L::choose(child, zero, skill_ahead(words.practice(quarter), ahead, one_ahead, s));
         let as_it_is = Life {
             gap: (sound - words.health()).max(zero),
@@ -257,6 +269,7 @@ impl<'a, L: Lanes> Weighing<'a, L> {
             one_living: one / living,
             one_price: all(weighed.one_price),
             one_member,
+            family: words.family(),
         };
         let (going, members_going) = going(words, &as_it_is, one / one_grown, weighed);
         let rooted = (words.stayed(quarter) * all(1.0 / s.rooted)).within(0.0, 1.0);
@@ -274,6 +287,11 @@ impl<'a, L: Lanes> Weighing<'a, L> {
             caution: words.caution(),
             leaving: all(s.leaving) * words.attachment() * rooted,
             coins,
+            age,
+            quarter: all(quarter as f32),
+            female: L::same(words.female(), L::whole(1)),
+            living_of_one: weighed.living,
+            past_children: moment.tables.past_children,
         }
     }
 
@@ -307,6 +325,76 @@ impl<'a, L: Lanes> Weighing<'a, L> {
         self.gain(life) - self.leaving - unknown
     }
 
+    /// The same if they married `other`: two purses, two earners, and their
+    /// small children.
+    #[inline(always)]
+    pub fn gain_of_marrying(&self, other: &Match<L>) -> L {
+        let (all, was, s) = (L::all, self.going, self.own.s);
+        // A child is to be expected, unless she is past it.
+        let zero = all(0.0);
+        let hers = L::choose(self.female, self.age, other.age(self.quarter));
+        let child = L::choose(hers.below(all(self.past_children)), all(1.0), zero);
+        let living = was.living + other.living + child * self.living_of_a_child();
+        let life = Life {
+            held: (was.held + other.held - all(s.setting_up as f32)).max(zero),
+            others: other.earned,
+            living,
+            one_living: all(1.0) / living,
+            one_member: all(1.0) / (self.members_going + other.members + child),
+            family: was.family
+                + wants_family(self.age, s) * (all(s.married - s.alone) + child * children_add(all(1.0), s)),
+            ..was
+        };
+        // (a year older than suits them is as bad as a year younger)
+        let older = self.age - other.age(self.quarter);
+        let apart = (older - L::choose(self.female, all(-4.0 * s.he_is_older), all(4.0 * s.he_is_older))).size();
+        let late = (self.age - all(4.0 * s.late.0)).max(zero);
+        self.gain(life) - apart * all(0.25 * s.years_apart) - late * all(0.25 * s.late.1)
+    }
+
+    /// What a newborn's living costs a quarter. It eats more as it grows: this
+    /// much on average over the time they look ahead.
+    #[inline(always)]
+    fn living_of_a_child(&self) -> L {
+        let (all, s) = (L::all, self.own.s);
+        let grows = all((1.0 - s.baby_ration) * 0.125 / s.full_ration_age);
+        let ration = all(s.baby_ration) + grows * self.own.ahead.min(all(4.0 * s.full_ration_age));
+        ration * all(self.living_of_one)
+    }
+
+    /// The same if a child were born to them.
+    #[inline(always)]
+    pub fn gain_of_a_child(&self, words: &Words<L>) -> L {
+        let (all, was, s) = (L::all, self.as_it_is, self.own.s);
+        let living = was.living + self.living_of_a_child();
+        let children = words.children();
+        let life = Life {
+            living,
+            one_living: all(1.0) / living,
+            one_member: was.one_member / (all(1.0) + was.one_member),
+            family: was.family + children_add(children + all(1.0), s) - children_add(children, s),
+            ..was
+        };
+        self.gain(life)
+    }
+
+    /// Notes those who are single, and what they would bring to a marriage.
+    #[inline(always)]
+    fn note_singles(&self, mut bits: u32, first: u32, people: &[Person], list: &mut Vec<Single>) {
+        let (mut held, mut living, mut members) = ([0; MOST], [0; MOST], [0; MOST]);
+        L::store_whole(self.going.held.to_whole(), &mut held);
+        L::store_whole(self.going.living.to_whole(), &mut living);
+        L::store_whole(self.members_going.to_whole(), &mut members);
+        while bits != 0 {
+            let k = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            let p = &people[k];
+            let (held, living, members) = (held[k] as f32, living[k] as f32, members[k] as f32);
+            let row = [p.born as f32, p.earned as f32, held, living, members, 0.0, 0.0, 0.0];
+            list.push(Single { number: first + k as u32, born: p.born, female: p.female, row });
+        }
+    }
+
     /// Whether it has homes to be had, and they can pay the journey.
     #[inline(always)]
     fn can_move(&self, slot: L::Whole, offers: &Offers) -> L::Yes {
@@ -315,6 +403,28 @@ impl<'a, L: Lanes> Weighing<'a, L> {
             L::all(0.5).below(L::look_up(&offers.can, slot)),
             L::not((self.coins * self.as_it_is.one_member).below(journey)),
         )
+    }
+}
+
+/// What people know of somebody they might marry.
+pub(crate) struct Match<L> {
+    born: L,
+    earned: L,
+    /// What they would bring, with their small children: farthings held, what
+    /// a quarter's living costs, and how many they are.
+    held: L,
+    living: L,
+    members: L,
+}
+
+impl<L: Lanes> Match<L> {
+    #[inline(always)]
+    pub fn of([born, earned, held, living, members, ..]: [L; 8]) -> Match<L> {
+        Match { born, earned, held, living, members }
+    }
+
+    fn age(&self, quarter: L) -> L {
+        quarter - self.born
     }
 }
 
@@ -329,6 +439,7 @@ pub(crate) fn decide<L: Lanes>(place: &mut Place, conditions: &Conditions, momen
     notes.asking_healer.clear();
     notes.asking_trade.clear();
     notes.asking_move.clear();
+    notes.singles.singles.clear();
     notes.homes.clear();
     notes.homes.extend(place.homes.iter().map(|home| weigh(home, conditions)));
 
@@ -426,10 +537,17 @@ pub(crate) fn decide<L: Lanes>(place: &mut Place, conditions: &Conditions, momen
         let acts = L::both(L::both(found, zero.below(best)), (threshold * step).below(new_urge));
         words.set_urge(new_urge);
         words.set_mind_and_keeps(L::choose(found, change, old_mind), keeps);
+        let spouse = words.spouse();
         words.put_back(people);
 
         let here = here(people);
         let first = (batch * L::N) as u32;
+        let old_enough = L::not(weighing.age.below(all((s.marries_from * 4) as f32)));
+        let single = L::both(L::same(spouse, L::whole(NOBODY)), old_enough);
+        let single = L::bits(single) & here;
+        if single != 0 {
+            weighing.note_singles(single, first, people, &mut notes.singles.singles);
+        }
         note(L::bits(asks_healer) & here, first, &mut notes.asking_healer);
         note(L::bits(L::both(acts, L::not(moves))) & here, first, &mut notes.asking_trade);
         note(L::bits(L::both(acts, moves)) & here, first, &mut notes.asking_move);

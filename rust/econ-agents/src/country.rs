@@ -109,7 +109,7 @@ impl Country {
                 *answer = life::live_a_quarter(place, conditions, &around, &moment, eight, notes, totals);
             },
         );
-        moving::promise_homes(&mut self.places, conditions, &moment);
+        moving::promise_homes(&mut self.places, conditions, &self.answers, &moment);
         self.views = views(&self.places, conditions);
         assert_eq!(totals.people, self.people + totals.births - totals.deaths, "people add up");
         assert_eq!(

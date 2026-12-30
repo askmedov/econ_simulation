@@ -26,6 +26,9 @@ pub enum Ask {
     Weigh = 80,
     /// Who goes first among equals.
     Turn = 40,
+    /// Which single people one meets, and how much one likes each of them.
+    Meet = 96,
+    Likes = 100,
     /// Setting up a place (many draws, with numbers of their own).
     Founding = 128,
 }

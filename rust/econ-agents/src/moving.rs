@@ -228,6 +228,8 @@ pub(crate) fn ask(place: &mut Place, moment: &Moment, notes: &mut Notes, answer:
     // (Whoever asked before and got no home asks again, if still minded to.)
     asking.requests.clear();
     asking.members.clear();
+    // (Those who have just married have other things on their mind.)
+    notes.asking_move.retain(|&number| people[number as usize].mind >= MOVES);
     let Some(weighed) = notes.weighed.as_ref().filter(|_| !notes.asking_move.is_empty()) else { return };
     let marked = &mut notes.marked;
     marked.clear();
@@ -348,7 +350,7 @@ pub(crate) const MOVES: u8 = TRADES as u8 + 1;
 /// Homes are promised, place by place, to whoever luck puts first. Those who
 /// get none stay where they are, and may ask again. Those who do are expected
 /// where they are going.
-pub(crate) fn promise_homes(places: &mut [Place], conditions: &[Conditions], moment: &Moment) {
+pub(crate) fn promise_homes(places: &mut [Place], conditions: &[Conditions], answers: &[Answer], moment: &Moment) {
     let mut queue: Vec<(u32, u32, u32, u32)> = Vec::new();
     for (from, place) in places.iter().enumerate() {
         queue.extend(place.asking.requests.iter().enumerate().map(|(i, r)| {
@@ -363,7 +365,8 @@ pub(crate) fn promise_homes(places: &mut [Place], conditions: &[Conditions], mom
             place = to;
             // (a home may be made for each, so there must be numbers for them)
             let numbers = MOST_HOMES - places[to as usize].homes.len();
-            room = (conditions[to as usize].homes as usize).min(numbers);
+            let homes = conditions[to as usize].homes - answers[to as usize].new_homes;
+            room = (homes as usize).min(numbers);
         }
         if room > 0 {
             room -= 1;

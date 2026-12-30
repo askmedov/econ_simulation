@@ -73,10 +73,13 @@ pub struct Settings {
     /// live on what they hold.
     pub half_secure: f32,
     /// The family part: for those alone, for the married (and for children),
-    /// and what children add (half of it for two).
+    /// and what children add (half of it for two). Being single begins to
+    /// matter from the first age of `alone_from`, and does in full from the
+    /// second.
     pub alone: f32,
     pub married: f32,
     pub children_add: f32,
+    pub alone_from: (f32, f32),
     /// What fresh grief takes from the family part; the share of grief left
     /// after a quarter; how much of it the death of a grown child, brother's
     /// home or parent brings, against a spouse's or a small child's.
@@ -141,6 +144,32 @@ pub struct Settings {
     /// A wife or husband objects to moving if it would lose them more than
     /// this share of what they need to see to act themselves.
     pub objects: f32,
+    // --- Marrying and having children ---
+    /// Nobody marries before this age (in years).
+    pub marries_from: i32,
+    /// How big a step marrying is, against a change of trade.
+    pub step_marrying: f32,
+    /// How many of the single, nearest to the age they look for, one may meet.
+    pub circle: usize,
+    /// A husband older than his wife by this many years suits both best; each
+    /// year more or less takes this much off.
+    pub he_is_older: f32,
+    pub years_apart: f32,
+    /// Few look for somebody new late in life: each year of their own age
+    /// past the first takes the second off.
+    pub late: (f32, f32),
+    /// How much better or worse than the next one may like somebody.
+    pub liking: f32,
+    /// Farthings a new couple need to set up a home.
+    pub setting_up: i64,
+    /// Quarters' living they need besides, to begin with.
+    pub start_with: f32,
+    /// How big a step having a child is; and how often holding back from it
+    /// works.
+    pub step_child: f32,
+    pub holding_back_works: f32,
+
+    // --- News, and the healer ---
     /// How far, each quarter, what people think a trade pays goes toward what
     /// it does.
     pub hears: f32,
@@ -175,7 +204,7 @@ impl Default for Settings {
                 (70, 0.14),
                 (80, 0.3),
             ],
-            births: vec![(0, 0.0), (15, 0.26), (30, 0.234), (35, 0.195), (40, 0.104), (46, 0.0)],
+            births: vec![(0, 0.0), (15, 0.30), (20, 0.36), (25, 0.33), (30, 0.28), (35, 0.22), (40, 0.11), (46, 0.0)],
             fertile_health: (0.45, 0.8),
             sound_health: vec![(0, 1.0), (20, 1.0), (40, 0.93), (60, 0.77), (80, 0.5), (100, 0.3)],
             starving: 0.3,
@@ -200,6 +229,7 @@ impl Default for Settings {
             alone: 0.25,
             married: 0.6,
             children_add: 0.4,
+            alone_from: (17.0, 34.0),
             grief_takes: 0.4,
             grief_left: 0.8,
             grief_apart: 0.5,
@@ -229,6 +259,17 @@ impl Default for Settings {
             journey: 8.0,
             journey_most: 120.0,
             objects: 0.25,
+            marries_from: 15,
+            step_marrying: 1.5,
+            circle: 24,
+            he_is_older: 4.0,
+            years_apart: 0.006,
+            late: (45.0, 0.004),
+            liking: 0.02,
+            setting_up: 200,
+            start_with: 1.0,
+            step_child: 0.1,
+            holding_back_works: 0.75,
             hears: 0.4,
             healer_mends: 0.5,
         }
@@ -265,6 +306,8 @@ pub struct Tables {
     pub sound_health: ByAge,
     /// What an urge must pass for a big change, by decisiveness in 255ths.
     pub threshold: [f32; 256],
+    /// The age, in quarters, from which no woman has children.
+    pub past_children: f32,
 }
 
 impl Tables {
@@ -277,6 +320,10 @@ impl Tables {
             threshold: std::array::from_fn(|d| {
                 settings.threshold * settings.decisive.powf(1.0 - 2.0 * d as f32 / 255.0)
             }),
+            past_children: (0..=OLDEST as i32)
+                .rfind(|&age| from_age(&settings.births, age) > 0.0)
+                .map_or(0, |age| age + 1) as f32
+                * 4.0,
         }
     }
 }
@@ -294,8 +341,8 @@ mod tests {
         assert!((yearly(tables.death[4]) - 0.07).abs() < 1e-5);
         assert!((yearly(tables.death[OLDEST]) - 0.3).abs() < 1e-5);
         assert_eq!(tables.birth[14], 0.0);
-        assert!((yearly(tables.birth[45]) - 0.104).abs() < 1e-5);
-        assert_eq!(tables.birth[46], 0.0);
+        assert!((yearly(tables.birth[45]) - 0.11).abs() < 1e-5);
+        assert_eq!((tables.birth[46], tables.past_children), (0.0, 46.0 * 4.0));
         assert!((tables.sound_health[30] - 0.965).abs() < 1e-5);
         assert_eq!(tables.sound_health[OLDEST], 0.3);
     }

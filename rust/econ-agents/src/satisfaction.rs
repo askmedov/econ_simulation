@@ -30,6 +30,27 @@ pub(crate) fn security<L: Lanes>(quarters: L, s: &Settings) -> L {
     quarters / (quarters + L::all(s.half_secure))
 }
 
+/// How much somebody of this `age` (in quarters) misses a family of their own,
+/// from 0 to 1. The young have the home they were born to, so it comes with the
+/// years.
+#[inline(always)]
+pub(crate) fn wants_family<L: Lanes>(age: L, s: &Settings) -> L {
+    let (from, to) = s.alone_from;
+    ((age - L::all(from * 4.0)) * L::all(0.25 / (to - from))).within(0.0, 1.0)
+}
+
+/// The family part for somebody single.
+#[inline(always)]
+pub(crate) fn single<L: Lanes>(age: L, s: &Settings) -> L {
+    L::all(s.married) - L::all(s.married - s.alone) * wants_family(age, s)
+}
+
+/// What `children` add to the family part.
+#[inline(always)]
+pub(crate) fn children_add<L: Lanes>(children: L, s: &Settings) -> L {
+    L::all(s.children_add) * children / (children + L::all(2.0))
+}
+
 /// From wealth a head (what they hold and the goods they own) against the
 /// neighbours', how their trade is looked up to, and learning.
 #[inline(always)]

@@ -191,8 +191,9 @@ fn a_village_that_does_well_draws_people_in_over_several_quarters() {
 
 #[test]
 fn a_wife_or_husband_can_keep_the_other_from_moving() {
+    // (nobody marries here, or some who came single would be counted as married)
     let moves = |objects: f32| {
-        let mut country = found_with(50_000, Settings { objects, ..Settings::default() });
+        let mut country = found_with(50_000, Settings { objects, step_marrying: 1e9, ..Settings::default() });
         let (mut married, mut single, mut objected) = (0, 0, 0);
         for _ in 0..8 {
             live(&mut country, &StandIn::default(), 1);

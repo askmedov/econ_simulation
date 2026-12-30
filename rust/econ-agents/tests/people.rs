@@ -109,6 +109,7 @@ fn a_run_comes_out_the_same_on_any_number_of_cores_and_by_ones_or_eights() {
         (totals, country)
     };
     let (totals, country) = run(1, true);
+    assert!(totals.iter().map(|t| t.weddings).sum::<u64>() > 1000);
     assert!(totals.iter().map(|t| t.moved).sum::<u64>() > 1000 && totals.iter().any(|t| t.changed_trade > 0));
     for (cores, eight) in [(4, true), (1, false), (3, false)] {
         let (other_totals, other) = run(cores, eight);
@@ -181,8 +182,8 @@ fn of_those_born_as_many_live_a_year_as_the_table_says() {
 }
 
 #[test]
-fn wives_have_children_about_as_often_as_set_and_nobody_else_does() {
-    let settings = Settings::default();
+fn wives_who_never_hold_back_have_children_about_as_often_as_set_and_nobody_else_does() {
+    let settings = Settings { step_child: 1e9, ..Settings::default() };
     let tables = Tables::new(&settings);
     let mut country = found(200_000, settings, 4);
     let (mut expected, mut born) = (0.0, 0.0);
@@ -313,7 +314,7 @@ fn twice_the_illness_makes_twice_as_many_ill() {
 
 #[test]
 fn a_place_grows_well_past_the_size_it_was_founded_with() {
-    let mut settings = Settings { deaths: vec![(0, 0.0)], ..Settings::default() };
+    let mut settings = Settings { deaths: vec![(0, 0.0)], step_child: 1e9, ..Settings::default() };
     settings.births.iter_mut().for_each(|b| b.1 = if b.1 > 0.0 { 0.6 } else { 0.0 });
     let founding = Founding { town: 500, ..Founding::default() };
     let mut country = Country::found(5000, &founding, settings, &Conditions::default(), 1, 2);

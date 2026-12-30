@@ -18,6 +18,7 @@ mod kin;
 mod lanes;
 mod life;
 pub mod luck;
+mod marrying;
 pub mod moving;
 pub mod person;
 pub mod place;
