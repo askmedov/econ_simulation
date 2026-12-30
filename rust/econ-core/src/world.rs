@@ -17,6 +17,7 @@ use crate::livestock;
 use crate::lords::{self, Lords};
 use crate::migration::Memory;
 use crate::minds::Minds;
+use crate::new_towns;
 use crate::population::{Population, NO_JOB};
 use crate::rng::{cumulative, RandomStreams, Rng};
 use crate::rules;
@@ -149,7 +150,11 @@ impl World {
     /// it), with nobody and nothing in it but its woods.
     pub fn add_place(&mut self, village: &VillageConfig, config: &Config) {
         let place = self.names.len();
-        let (capacity, in_balance) = settling::woods_of(village.land, place, &self.geo, config);
+        let (capacity, in_balance) = if village.kind == "town" {
+            new_towns::woods_of(place, &self.geo, config)
+        } else {
+            settling::woods_of(village.land, place, &self.geo, config)
+        };
         // (every field by name: one that is new to the world can't be forgotten here)
         let World {
             month: _,
@@ -217,7 +222,9 @@ impl World {
         lord.add_place();
         memory.add_place();
         last_started.add_place();
-        lenders.add_place(geo.market[place]);
+        // (a new market town has no lenders of its own: those of the town
+        // that served its country before go on lending there)
+        lenders.add_place(geo.first_market()[place]);
         knowledge.add_place();
         if let Some(coal) = coal {
             coal.add_place();

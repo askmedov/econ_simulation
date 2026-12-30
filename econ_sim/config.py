@@ -1272,6 +1272,51 @@ class SettlingConfig:
 
 
 @dataclass(frozen=True)
+class NewTownsConfig:
+    """New market towns where the country fills up. (Rust only.)
+
+    A region starts with one market town for so many country people. As the
+    country fills, new villages and all, more of them live far from a market
+    than one town can well serve, and a lord sees his chance: he lays out
+    plots and a market place beside a village and has a charter for them.
+    Medieval England's planted towns often began so, beside a village or on
+    a new site.
+
+    A town could stand beside any village at least `apart_km` from every
+    other town, one after another wherever it would be the nearest market
+    for the most land. (Bracton, about 1250, held a market within 6 2/3
+    miles, 10.7 km, of another unlawful; the region's own towns lie as near
+    as 9 km.) Such a site is opened only once a town there would be the
+    nearest market for `serves` times as many people as a town serves on
+    average where the land holds its usual number of people. Then there is a
+    chance each year that one is founded: `opening`, and twice that where
+    there are twice as many.
+
+    A `party` of families goes to live there, from the villages it will
+    serve and the towns that served them: they work at a craft or hold less
+    than `little` of the usual share of land, owe nobody, have two grown
+    workers and `stake_months` of food or the coins for it, and live no
+    better at home than people do in the market town they know. They bring
+    their coins, their stores and the tools of their trades, and leave land
+    and animals behind. The grain dealers who bought from the villages that
+    now trade there come too, with the coins they did it with. The
+    moneylenders stay in the old town and go on lending as before, and the
+    old roads stay open: people still hear in the old town of better ways
+    of working, and what is made or dug beyond it comes by whichever town
+    is cheaper.
+
+    Off, a region keeps the towns it starts with, as before."""
+
+    enabled: bool = True
+    apart_km: float = 8.0
+    serves: float = 1.0
+    opening: float = 0.05
+    party: int = 60
+    little: float = 0.5
+    stake_months: float = 3.0
+
+
+@dataclass(frozen=True)
 class AroundConfig:
     """The country around a region: whom it can send. (Rust only.)
 
@@ -1635,6 +1680,7 @@ class Config:
     lives: LivesConfig = field(default_factory=LivesConfig)
     planning: PlanningConfig = field(default_factory=PlanningConfig)
     settling: SettlingConfig = field(default_factory=SettlingConfig)
+    new_towns: NewTownsConfig = field(default_factory=NewTownsConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

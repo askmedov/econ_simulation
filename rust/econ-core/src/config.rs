@@ -512,6 +512,20 @@ pub struct SettlingConfig {
     pub clearing: f64,
 }
 
+/// New market towns where the country fills up (see `new_towns.rs`;
+/// Python's `NewTownsConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewTownsConfig {
+    pub enabled: bool,
+    pub apart_km: f64,
+    pub serves: f64,
+    pub opening: f64,
+    pub party: i64,
+    pub little: f64,
+    pub stake_months: f64,
+}
+
 /// The country around a region, and whom it can send (see `around.rs`;
 /// Python's `AroundConfig`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -657,6 +671,7 @@ pub struct Config {
     pub lives: LivesConfig,
     pub planning: PlanningConfig,
     pub settling: SettlingConfig,
+    pub new_towns: NewTownsConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

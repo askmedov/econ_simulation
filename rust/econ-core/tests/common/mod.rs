@@ -213,6 +213,7 @@ pub fn geography(v: &Value) -> Geography {
         terrain: vecf(&v["terrain"]).iter().map(|&x| x as usize).collect(),
         transport: vecf(&v["transport"]),
         market: veci(&v["market"]),
+        went_to: vec![None; veci(&v["market"]).len()],
         pasture: vecf(&v["pasture"]),
         woods: vecf(&v["woods"]),
         forage: vecf(&v["forage"]),

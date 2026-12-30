@@ -236,6 +236,11 @@ STARTS: tuple[Start, ...] = (
         set=(("settling.enabled", False),),
     ),
     Start(
+        "no-new-towns",
+        "A region keeps the market towns it starts with: nobody founds another",
+        set=(("new_towns.enabled", False),),
+    ),
+    Start(
         "large-families",
         "However many of their children live, couples take all who come",
         set=(("planning.enabled", False),),

@@ -114,6 +114,9 @@ pub fn broken_invariants(world: &World) -> Vec<String> {
         if s.waste.len() != n || world.names.len() != n || s.first + s.settled.len() != n {
             broken.push("new villages miscounted".into());
         }
+        if (0..n).any(|v| world.geo.town[v] && world.land[v] > 0.0) {
+            broken.push("a market town with fields".into());
+        }
     }
     // People: whole, of a real age, in a household of their own place.
     if !pop.is_empty() {

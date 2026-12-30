@@ -148,7 +148,8 @@ pub fn any_lacking(lacking: &[Vec<bool>]) -> bool {
 
 /// Where each place lacking a good gets it from: the next place on the
 /// cheapest way from where it is made, along a village's road to its market
-/// town and the routes between towns (found once, from the map), and what
+/// town (and to the one it went to before that was founded) and the routes
+/// between towns (found from the map, whenever it changes), and what
 /// that leg costs (a share of the price: the carting, at most 0.9, and the
 /// merchants' margin). A fixed line, so prices pass down it and never
 /// round in a circle.
@@ -228,6 +229,9 @@ pub fn supply_lines(config: &Config, geo: &Geography, lacking: &[Vec<bool>]) -> 
             let m = geo.market[v];
             if !geo.town[v] && m >= 0 && geo.transport[v].is_finite() {
                 join(v, m as usize, geo.transport[v]);
+            }
+            if let Some((town, way)) = geo.went_to[v] {
+                join(v, town, way);
             }
         }
         let r = &geo.routes;

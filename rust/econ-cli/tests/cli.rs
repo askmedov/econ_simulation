@@ -320,7 +320,8 @@ fn a_page_of_two_runs_has_the_places_of_both_when_only_one_may_found_villages() 
     let with_sites = places(&[]);
     assert_eq!(places(&["--versus", "no-new-villages"]), with_sites);
     assert_eq!(places(&["--start", "no-new-villages", "--versus", "standard"]), with_sites);
-    assert_eq!(places(&["--start", "no-new-villages"]), 250);
+    assert_eq!(places(&["--versus", "no-new-towns"]), with_sites);
+    assert_eq!(places(&["--start", "no-new-villages", "--set", "new_towns.enabled=false"]), 250);
 }
 
 #[test]

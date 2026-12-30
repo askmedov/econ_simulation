@@ -22,6 +22,7 @@ use crate::lords;
 use crate::market;
 use crate::metrics::{self, MonthRecord};
 use crate::migration;
+use crate::new_towns;
 use crate::planning;
 use crate::rng::{PlaceLuck, RandomStreams, Rng};
 use crate::rules;
@@ -163,13 +164,14 @@ impl Simulation {
     }
 
     /// Once a year, before the winter corn is sown, families may set out for
-    /// empty land (see `settling`): their villages are places of the region
-    /// from this month on.
+    /// empty land (see `settling`) or for a new market town (`new_towns`):
+    /// these are places of the region from this month on.
     fn found_villages(&mut self) -> Founding {
         if self.world.settling.is_none() || self.world.month_of_year() != farms::sowing_month(&self.config) {
             return Founding::default();
         }
-        let parties = settling::parties(&self.world, &self.config, &self.streams);
+        let mut parties = settling::parties(&self.world, &self.config, &self.streams);
+        parties.extend(new_towns::parties(&self.world, &self.config, &self.streams, &parties));
         if parties.is_empty() {
             return Founding::default();
         }
@@ -181,12 +183,15 @@ impl Simulation {
             self.short_since.push(None);
         }
         for f in &founding.villages {
+            let what = match f.trade {
+                Some(_) => "Founded as a market town",
+                None if f.again => "Settled again",
+                None => "Founded on empty land",
+            };
+            let trade = f.trade.map_or(String::new(), |villages| format!("; {villages} villages now trade there"));
             let message = format!(
-                "{} by {} families ({} people), most of them from {}",
-                if f.again { "Settled again" } else { "Founded on empty land" },
-                f.families,
-                f.people,
-                self.world.names[f.from]
+                "{what} by {} families ({} people), most of them from {}{trade}",
+                f.families, f.people, self.world.names[f.from]
             );
             self.note(Some(f.place), &message);
         }
@@ -1485,6 +1490,7 @@ impl Simulation {
                 let crowded = div_or(people_here[v], to_farm[v] * config.environment.people_per_plot, 0.0);
                 settling.on_fresh_land[v] = settling::on_fresh_land(feeds, farm_it, crowded, world.soil[v], config);
             }
+            settling.living.clone_from(&prospects);
         }
         let willing = rules::marriage_factor(&prospects, config);
         // (families who read have fewer children: see `technology`)
@@ -1814,6 +1820,7 @@ impl Simulation {
         let town_need: f64 = towns_here.iter().map(|&v| need[v]).sum();
         let town_eaten: f64 = towns_here.iter().map(|&v| eaten[v]).sum();
         let final_people = rules::people_by_location(pop, n);
+        let [new_villages, new_towns] = [false, true].map(|towns| settling::new_places(world, &final_people, towns));
         let food_price_now = world.food_price();
         let workers_total = workers.sum();
         let comfort = config.product_for("comfort");
@@ -1945,11 +1952,10 @@ impl Simulation {
             moved_within: moves.within as i64,
             appeal: (0..n).map(|v| place[v] * people[v]).sum::<f64>() / sum(&people).max(1e-9),
             empty_villages: final_people.iter().filter(|&&p| p == 0.0).count() as i64,
-            new_villages: world
-                .settling
-                .as_ref()
-                .map_or(0, |s| final_people[s.first..].iter().filter(|&&p| p > 0.0).count() as i64),
-            new_village_people: settling::people_in_new(world, &final_people),
+            new_villages: new_villages.0,
+            new_village_people: new_villages.1,
+            new_towns: new_towns.0,
+            new_town_people: new_towns.1,
             farmland: sum(&world.land),
             food_emigrated: moves.grain,
             food_stock: sum(&world.granary()),

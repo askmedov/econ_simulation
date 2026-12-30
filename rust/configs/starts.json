@@ -30,5 +30,6 @@
 {"name":"short-lives","about":"However rich people get, they die as young as in 1300","set":[["lives.enabled",false]],"scale":[]},
 {"name":"own-salt","about":"The world beyond sells the region no salt, only grain","set":[["crafts.imports",[]]],"scale":[]},
 {"name":"no-new-villages","about":"Empty land stays empty: nobody founds a village","set":[["settling.enabled",false]],"scale":[]},
+{"name":"no-new-towns","about":"A region keeps the market towns it starts with: nobody founds another","set":[["new_towns.enabled",false]],"scale":[]},
 {"name":"large-families","about":"However many of their children live, couples take all who come","set":[["planning.enabled",false]],"scale":[]}
 ]

@@ -89,6 +89,7 @@ fn a_run_is_the_same_month_for_month_until_its_first_village_is_founded() {
     let config = eager(48);
     let mut without = config.clone();
     without.settling.enabled = false;
+    without.new_towns.enabled = false; // (or the sites for towns are still kept)
     let (mut a, mut b) = (Simulation::new(config).unwrap(), Simulation::new(without).unwrap());
     a.run();
     b.run();
@@ -273,7 +274,8 @@ fn the_chronicle_tells_of_a_new_village_and_where_its_people_came_from() {
 
 #[test]
 fn empty_land_stays_empty_when_nobody_may_settle_it_and_in_a_village_on_its_own() {
-    let config = starts::apply(&eager(24), &starts::find("no-new-villages").unwrap()).unwrap();
+    let mut config = starts::apply(&eager(24), &starts::find("no-new-villages").unwrap()).unwrap();
+    config.new_towns.enabled = false;
     assert_eq!(settling::with_sites(&config).unwrap().villages.len(), config.villages.len());
     let mut sim = Simulation::new(config).unwrap();
     sim.run();

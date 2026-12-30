@@ -124,7 +124,8 @@ pub struct Month<'a> {
     pub councils: &'a [usize],
     /// Better ways of working found this month (see `technology`).
     pub inventions: &'a [Invention],
-    /// Villages founded this month on empty land (see `settling`).
+    /// Villages founded this month on empty land (see `settling`), and
+    /// market towns (see `new_towns`).
     pub founded: &'a [Founded],
 }
 
@@ -543,13 +544,24 @@ impl Chronicle {
                 .collect();
             self.note(r, 3, "invention", what, people, if n > 1 { details } else { Vec::new() }, listed);
         }
-        // Villages founded, or settled again.
-        if !m.founded.is_empty() {
-            let people: f64 = m.founded.iter().map(|f| f.people).sum();
-            let who = |f: &Founded| {
-                format!("{} people in {} families, most from {}", thousands(f.people as i64), f.families, names[f.from])
+        let who = |f: &Founded| {
+            format!("{} people in {} families, most from {}", thousands(f.people as i64), f.families, names[f.from])
+        };
+        // Market towns founded: each one matters to the country around it.
+        for f in m.founded {
+            let Some(villages) = f.trade else {
+                continue;
             };
-            let what = match m.founded {
+            let trade = format!("{} now trade there", plural(villages, "village", "villages"));
+            let what = format!("A new market town, {}: {trade}", names[f.place]);
+            let detail = Detail { place: names[f.place].into(), what: who(f) };
+            self.note(r, 3, "founded", what, f.people, vec![(f.people, detail)], listed);
+        }
+        // Villages founded, or settled again.
+        let founded: Vec<&Founded> = m.founded.iter().filter(|f| f.trade.is_none()).collect();
+        if !founded.is_empty() {
+            let people: f64 = founded.iter().map(|f| f.people).sum();
+            let what = match founded.as_slice() {
                 [one] if one.again => format!("{}, which lay empty, is settled again: {}", names[one.place], who(one)),
                 [one] => format!("A new village, {}: {}", names[one.place], who(one)),
                 many => format!(
@@ -559,7 +571,7 @@ impl Chronicle {
                 ),
             };
             let details =
-                m.founded.iter().map(|f| (f.people, Detail { place: names[f.place].into(), what: who(f) })).collect();
+                founded.iter().map(|f| (f.people, Detail { place: names[f.place].into(), what: who(f) })).collect();
             self.note(r, 3, "founded", what, people, details, listed);
         }
         let emptied: Vec<usize> = (0..n).filter(|&v| self.lived_in[v] && m.people[v] <= 0.0).collect();
@@ -678,10 +690,14 @@ pub fn year_line(records: &[MonthRecord], year: i64) -> String {
     if found > 0 {
         progress += &format!("; {}", plural(found as usize, "better way found", "better ways found"));
     }
-    let (villages, had) =
-        (last.new_villages, records.iter().rev().find(|r| r.year < year).map_or(0, |r| r.new_villages));
+    let year_before = records.iter().rev().find(|r| r.year < year);
+    let (villages, had) = (last.new_villages, year_before.map_or(0, |r| r.new_villages));
+    let (towns, had_towns) = (last.new_towns, year_before.map_or(0, |r| r.new_towns));
     if villages > had {
         progress += &format!("; {}", plural((villages - had) as usize, "new village", "new villages"));
+    }
+    if towns > had_towns {
+        progress += &format!("; {}", plural((towns - had_towns) as usize, "new market town", "new market towns"));
     }
     if moved.abs() >= 0.0005 {
         progress += &format!("; technique {:+.1}%", 100.0 * moved);

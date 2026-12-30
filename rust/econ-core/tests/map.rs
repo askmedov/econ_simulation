@@ -173,6 +173,7 @@ fn people_who_move_go_mostly_to_villages_nearby() {
         terrain: vec![0; 3],
         transport: vec![0.0; 3],
         market: vec![0; 3],
+        went_to: vec![None; 3],
         pasture: vec![1.0; 3],
         woods: vec![1.0; 3],
         forage: vec![1.0; 3],

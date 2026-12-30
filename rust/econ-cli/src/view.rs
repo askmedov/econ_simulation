@@ -22,6 +22,7 @@ use econ_core::config::{Config, ScheduledEvent};
 use econ_core::geography;
 use econ_core::households;
 use econ_core::metrics::{self, Cell, MonthRecord};
+use econ_core::new_towns;
 use econ_core::quarters::{self, Every, Over};
 use econ_core::rules;
 use econ_core::settling;
@@ -252,7 +253,7 @@ fn monthly_measures(config: &Config) -> Vec<Measure> {
             "People",
             "People",
             "against the start",
-            "People living here, against how many lived here at the start (in a new village, when it was founded).",
+            "People living here, against how many lived here at the start (in a new place, when it was founded).",
             WHOLE,
             Weight::Sum,
             Over::End,
@@ -1163,11 +1164,14 @@ pub fn page_data(
         }
     }
     let head = |f: &dyn Fn(usize) -> Value| -> Vec<Value> { shown.head.iter().map(|&v| f(v)).collect() };
+    let first_market = geo.first_market();
     let market: Vec<i64> = shown
         .head
         .iter()
-        .map(|&v| if geo.market[v] < 0 { -1 } else { shown.of[geo.market[v] as usize] as i64 })
+        .map(|&v| if first_market[v] < 0 { -1 } else { shown.of[first_market[v] as usize] as i64 })
         .collect();
+    // (a big region's new towns are shown with the town they were founded near)
+    let nearer = if shown.by_town { vec![Vec::new(); n] } else { new_towns::nearer_towns(config)? };
     let links = |pairs: &[(usize, usize)]| -> Vec<(usize, usize)> {
         let mut out: Vec<(usize, usize)> = pairs
             .iter()
@@ -1231,6 +1235,7 @@ pub fn page_data(
             "villages": villages,
             "resources": resources,
             "market": market,
+            "nearer": nearer,
         },
         "by_town": shown.by_town,
         "roads": roads,
@@ -1251,7 +1256,7 @@ pub fn page_data(
 }
 
 /// `config` with every place its run, or the run of `other` beside it, may
-/// come to have: the page shows a village founded in either.
+/// come to have: the page shows a village or town founded in either.
 fn every_place(config: &Config, other: Option<&Config>) -> Result<Config, String> {
     let mut places = settling::with_sites(config)?;
     if let Some(other) = other {
@@ -1373,7 +1378,7 @@ pub fn run(
     let geo = geography::build(&config)?;
     let places = every_place(&config, other.as_ref())?;
     let shown = if by_town || config.villages.len() > MOST_PLACES {
-        Shown::by_town(&geography::build(&places)?.market)
+        Shown::by_town(&geography::build(&places)?.first_market())
     } else {
         Shown::every_place(places.villages.len())
     };
@@ -1568,7 +1573,8 @@ mod tests {
             assert!((landless - record.landless as f64).abs() < 1.0, "{landless} {}", record.landless);
             // (the region's prices are a plain mean over places)
             let tools = measures.iter().position(|m| m.key == "price_tools").unwrap();
-            let plain = arm.values[tools][t].iter().sum::<f64>() / (old as f64 + record.new_villages as f64);
+            let plain = arm.values[tools][t].iter().sum::<f64>()
+                / (old as f64 + (record.new_villages + record.new_towns) as f64);
             let recorded = record.prices.iter().find(|(p, _)| p == "tools").unwrap().1;
             assert!((plain - recorded).abs() < 1e-9, "{plain} {recorded}");
         }

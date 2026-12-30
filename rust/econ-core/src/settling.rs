@@ -22,8 +22,9 @@ use crate::geography::{self, Geography};
 use crate::grid::div_or;
 use crate::households;
 use crate::market;
+use crate::new_towns::{self, TownSite};
 use crate::population::NO_JOB;
-use crate::rng::RandomStreams;
+use crate::rng::{RandomStreams, Rng};
 use crate::rules;
 use crate::world::World;
 
@@ -65,11 +66,13 @@ impl Site {
 pub struct Settling {
     /// The sites nobody has settled yet.
     pub sites: Vec<Site>,
+    /// And those where a market town could stand (see `new_towns`).
+    pub towns: Vec<TownSite>,
     /// How many places there were at the start: those after them are new.
     pub first: usize,
-    /// How many sites there were.
+    /// How many sites there were, for villages and towns.
     pub all: usize,
-    /// The site each new village stands on, in the order they were founded.
+    /// The site each new place stands on, in the order they were founded.
     pub settled: Vec<usize>,
     /// Per place: plots of waste its people can still clear.
     pub waste: Vec<f64>,
@@ -78,6 +81,11 @@ pub struct Settling {
     /// And how well a holding of fresh land would, at the usual density,
     /// farmed as people farm there.
     pub on_fresh_land: Vec<f64>,
+    /// How good a living each place gives, by its wage or its land.
+    pub living: Vec<f64>,
+    /// The country people a market town serves on average, where the land
+    /// holds its usual number of people.
+    pub usually_served: f64,
 }
 
 /// Families who set out together.
@@ -85,7 +93,7 @@ pub struct Settling {
 pub struct Party {
     pub to: Goal,
     pub families: Vec<usize>,
-    /// The village most of them leave.
+    /// The place most of them leave.
     pub from: usize,
 }
 
@@ -95,9 +103,11 @@ pub enum Goal {
     Site(usize),
     /// A village that had died out.
     Village(usize),
+    /// A site for a market town, by its number.
+    Town(usize),
 }
 
-/// A village founded this month (or settled `again`).
+/// A village founded this month (or settled `again`), or a market town.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Founded {
     pub place: usize,
@@ -105,6 +115,8 @@ pub struct Founded {
     pub people: f64,
     pub from: usize,
     pub again: bool,
+    /// The villages that trade in it from now on, if it is a market town.
+    pub trade: Option<usize>,
 }
 
 /// Whom this month's founders left, and where they went, per place.
@@ -116,22 +128,33 @@ pub struct Founding {
 }
 
 impl Settling {
-    /// The sites of a map with market towns, if villages can be founded.
+    /// The sites of a map with market towns, if villages or towns can be
+    /// founded.
     pub fn start(config: &Config, geo: &Geography) -> Option<Settling> {
-        let cfg = &config.settling;
-        if !cfg.enabled || !geo.has_towns() {
+        if !(config.settling.enabled || config.new_towns.enabled) || !geo.has_towns() {
             return None;
         }
         let n = geo.x.len();
+        // (those for villages are listed even if none may be founded, so
+        // that a site for a town is the same column in every run)
         let sites = sites(config, geo);
+        let mut towns = Vec::new();
+        if config.new_towns.enabled {
+            let mut settled = config.clone();
+            sites.iter().for_each(|site| add_to_map(&mut settled, site));
+            towns = new_towns::sites(config, &settled).expect("a site on a map that was sound without it");
+        }
         Some(Settling {
             first: n,
-            all: sites.len(),
+            all: sites.len() + towns.len(),
             sites,
+            towns,
             settled: Vec::new(),
             waste: vec![0.0; n],
             on_hire: vec![0.0; n],
             on_fresh_land: vec![0.0; n],
+            living: vec![0.0; n],
+            usually_served: new_towns::usually_served(config, geo),
         })
     }
 
@@ -158,11 +181,10 @@ impl Settling {
 /// in it, and the path to it: all the places a run of it may come to have.
 pub fn with_sites(config: &Config) -> Result<Config, String> {
     let mut out = config.clone();
-    if config.settling.enabled && config.map.enabled {
+    if config.map.enabled {
         if let Some(settling) = Settling::start(config, &geography::build(config)?) {
-            for site in &settling.sites {
-                add_to_map(&mut out, site);
-            }
+            settling.sites.iter().for_each(|site| add_to_map(&mut out, site));
+            settling.towns.iter().for_each(|site| new_towns::add_to_map(&mut out, site));
         }
     }
     Ok(out)
@@ -294,7 +316,7 @@ pub fn on_fresh_land(land_feeds: f64, farm: f64, crowded: f64, soil: f64, config
 /// year, so that a site opened in one run of a pair is opened in the other,
 /// if it is as crowded there.
 pub fn parties(world: &World, config: &Config, streams: &RandomStreams) -> Vec<Party> {
-    let Some(settling) = &world.settling else {
+    let Some(settling) = world.settling.as_ref().filter(|_| config.settling.enabled) else {
         return Vec::new();
     };
     let (cfg, geo) = (&config.settling, &world.geo);
@@ -317,33 +339,53 @@ pub fn parties(world: &World, config: &Config, streams: &RandomStreams) -> Vec<P
             Goal::Site(number) => streams.apart("settling", number, world.month),
             Goal::Village(v) if v < settling.first => streams.apart("settling again", v, world.month),
             Goal::Village(v) => streams.apart("settling", settling.settled[v - settling.first], world.month),
+            Goal::Town(_) => unreachable!("nobody farms in a town"),
         };
         if rng.random() >= opening_chance(crowding, cfg) {
             continue;
         }
         let ready = ready.get_or_insert_with(|| who_would_go(world, settling, config));
-        // Drawn one after another, the nearer the likelier.
-        let mut order: Vec<(f64, usize)> = (0..ready.len())
-            .filter(|&h| ready[h] && near[world.households.location[h] as usize])
-            .map(|h| {
-                let likelier = (-away[world.households.location[h] as usize] / config.migration.distance_km).exp();
-                (-(1.0 - rng.random()).ln() / likelier, h)
-            })
-            .collect();
-        let party = cfg.party.max(1) as usize;
-        if order.len() < party {
-            continue;
+        if let Some((families, from)) = drawn(ready, &near, (x, y), cfg.party, world, config, rng) {
+            parties.push(Party { to, families, from });
         }
-        order.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut families: Vec<usize> = order[..party].iter().map(|&(_, h)| h).collect();
-        families.sort_unstable();
-        families.iter().for_each(|&h| ready[h] = false);
-        let mut by_home = vec![0usize; n];
-        families.iter().for_each(|&h| by_home[world.households.location[h] as usize] += 1);
-        let from = (0..n).fold(0, |best, v| if by_home[v] > by_home[best] { v } else { best });
-        parties.push(Party { to, families, from });
     }
     parties
+}
+
+/// `party` of the families who are `ready` to go and live in the places
+/// `near`, drawn one after another, the nearer to the site at `to` the
+/// likelier, and the place most of them live in; none if there are too few.
+/// They are no longer ready.
+pub fn drawn(
+    ready: &mut [bool],
+    near: &[bool],
+    to: (f64, f64),
+    party: i64,
+    world: &World,
+    config: &Config,
+    rng: &mut Rng,
+) -> Option<(Vec<usize>, usize)> {
+    let (geo, home) = (&world.geo, &world.households.location);
+    let mut order: Vec<(f64, usize)> = (0..ready.len())
+        .filter(|&h| ready[h] && near[home[h] as usize])
+        .map(|h| {
+            let away = (geo.x[home[h] as usize] - to.0).hypot(geo.y[home[h] as usize] - to.1);
+            let likelier = (-away / config.migration.distance_km).exp();
+            (-(1.0 - rng.random()).ln() / likelier, h)
+        })
+        .collect();
+    let party = party.max(1) as usize;
+    if order.len() < party {
+        return None;
+    }
+    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut families: Vec<usize> = order[..party].iter().map(|&(_, h)| h).collect();
+    families.sort_unstable();
+    families.iter().for_each(|&h| ready[h] = false);
+    let mut by_home = vec![0usize; near.len()];
+    families.iter().for_each(|&h| by_home[home[h] as usize] += 1);
+    let from = (0..near.len()).fold(0, |best, v| if by_home[v] > by_home[best] { v } else { best });
+    Some((families, from))
 }
 
 /// The families who would leave for a holding on empty land.
@@ -353,22 +395,42 @@ fn who_would_go(world: &World, settling: &Settling, config: &Config) -> Vec<bool
     let farming = config.farming() as i16;
     let farm_it = market::by_household(pop, hh.len(), |i| (pop.job[i] == farming) as u8 as f64);
     let size = households::sizes(pop, hh.len());
+    let has = stakes(world, config);
+    (0..hh.len())
+        .map(|h| {
+            let v = hh.location[h] as usize;
+            let usual_holding = size[h] / config.environment.people_per_plot * world.geo.arable[v];
+            has[h].hands >= 2.0
+                && farm_it[h] > 0.0
+                && hh.land[h] < cfg.little * usual_holding
+                && hh.debt[h] <= 0.0
+                && !world.geo.town[v]
+                && has[h].stores >= cfg.stake_months * has[h].need
+                && settling.on_fresh_land[v] > cfg.better * settling.on_hire[v]
+        })
+        .collect()
+}
+
+/// What a family has to start elsewhere with.
+pub struct Stake {
+    /// Its people of working age.
+    pub hands: f64,
+    /// Rations in store, or that its coins would buy.
+    pub stores: f64,
+    /// Rations it needs a month.
+    pub need: f64,
+}
+
+pub fn stakes(world: &World, config: &Config) -> Vec<Stake> {
+    let (pop, hh) = (&world.population, &world.households);
     let need_rows = rules::food_need(pop, config);
     let need = market::by_household(pop, hh.len(), |i| need_rows[i]);
     let hands = grown_workers(world, config);
     let price = world.food_price();
     (0..hh.len())
         .map(|h| {
-            let v = hh.location[h] as usize;
-            let stores = hh.grain[h] + div_or(hh.money[h], price[v], 0.0);
-            let usual_holding = size[h] / config.environment.people_per_plot * world.geo.arable[v];
-            hands[h] >= 2.0
-                && farm_it[h] > 0.0
-                && hh.land[h] < cfg.little * usual_holding
-                && hh.debt[h] <= 0.0
-                && !world.geo.town[v]
-                && stores >= cfg.stake_months * need[h]
-                && settling.on_fresh_land[v] > cfg.better * settling.on_hire[v]
+            let stores = hh.grain[h] + div_or(hh.money[h], price[hh.location[h] as usize], 0.0);
+            Stake { hands: hands[h], stores, need: need[h] }
         })
         .collect()
 }
@@ -391,20 +453,33 @@ fn grown_workers(world: &World, config: &Config) -> Vec<f64> {
 /// places of the world and of `config`'s map.
 pub fn found(world: &mut World, config: &mut Config, parties: &[Party]) -> Result<Founding, String> {
     let before = world.n_locations();
+    let markets = world.geo.market.clone();
     for party in parties {
-        if let Goal::Site(number) = party.to {
-            let settling = world.settling.as_mut().expect("there are sites");
-            let at = settling.sites.iter().position(|s| s.number == number).expect("an empty site");
-            let site = settling.sites.remove(at);
-            settling.settled.push(number);
-            settling.waste.push(site.land);
-            settling.on_hire.push(0.0);
-            settling.on_fresh_land.push(0.0);
-            add_to_map(config, &site);
+        let settling = world.settling.as_mut().expect("there are sites");
+        let waste = match party.to {
+            Goal::Site(number) => {
+                let at = settling.sites.iter().position(|s| s.number == number).expect("an empty site");
+                let site = settling.sites.remove(at);
+                add_to_map(config, &site);
+                settling.settled.push(number);
+                site.land
+            }
+            Goal::Town(number) => {
+                let at = settling.towns.iter().position(|s| s.number == number).expect("an empty site");
+                new_towns::add_to_map(config, &settling.towns.remove(at));
+                settling.settled.push(number);
+                0.0
+            }
+            Goal::Village(_) => continue,
+        };
+        settling.waste.push(waste);
+        for looked_at in [&mut settling.on_hire, &mut settling.on_fresh_land, &mut settling.living] {
+            looked_at.push(0.0);
         }
     }
     if config.villages.len() > before {
-        // (each new place hangs on the end of a path, so nobody's way changes)
+        // (each new place hangs on the end of a path, so nobody's way to
+        // anywhere else changes)
         world.geo = geography::build(config)?;
         world.lacking = crafts::lacking(config, &world.geo);
         world.supply = crafts::supply_lines(config, &world.geo, &world.lacking);
@@ -415,17 +490,76 @@ pub fn found(world: &mut World, config: &mut Config, parties: &[Party]) -> Resul
     let mut next = before;
     for party in parties {
         let (place, again) = match party.to {
-            Goal::Site(_) => {
+            Goal::Site(_) | Goal::Town(_) => {
                 next += 1;
                 (next - 1, false)
             }
             Goal::Village(v) => (v, true),
         };
-        let people = settle(world, party, place, &mut founding.left, config);
+        let (people, trade) = if let Goal::Town(_) = party.to {
+            let (people, villages) = new_towns::open(world, party, place, &markets, &mut founding.left, config);
+            (people, Some(villages))
+        } else {
+            (settle(world, party, place, &mut founding.left, config), None)
+        };
         founding.arrived[place] += people;
-        founding.villages.push(Founded { place, families: party.families.len(), people, from: party.from, again });
+        let families = party.families.len();
+        founding.villages.push(Founded { place, families, people, from: party.from, again, trade });
     }
     Ok(founding)
+}
+
+/// Families in a new home.
+pub struct Moved {
+    pub people: f64,
+    /// The new household of each old one.
+    homes: HashMap<usize, usize>,
+}
+
+/// The `families` move into `place` with their coins and stores. Each takes
+/// up the job that `work` gives it by the one it had, how many they are and
+/// where they lived; nobody without one starts to work. Counts them in
+/// `left` where they lived.
+pub fn move_in(
+    world: &mut World,
+    families: &[usize],
+    place: usize,
+    left: &mut [f64],
+    mut work: impl FnMut(i16, f64, usize) -> i16,
+) -> Moved {
+    let hh = &mut world.households;
+    let mut homes: HashMap<usize, usize> = HashMap::new();
+    for &h in families {
+        let new = hh.add(place as u32);
+        if let Some(minds) = &mut hh.minds {
+            minds.copy(h, new);
+        }
+        for held in [&mut hh.money, &mut hh.grain] {
+            held[new] = std::mem::take(&mut held[h]);
+        }
+        homes.insert(h, new);
+    }
+    // (kin who came along are still kin)
+    for (&old, &new) in &homes {
+        let kin = hh.kin[old];
+        hh.kin[new] = if kin >= 0 { homes.get(&(kin as usize)).map_or(-1, |&k| k as i32) } else { -1 };
+    }
+    let pop = &mut world.population;
+    let mut people = 0.0;
+    for i in 0..pop.len() {
+        let Some(&new) = homes.get(&(pop.household[i] as usize)) else {
+            continue;
+        };
+        let (count, home) = (pop.count[i] as f64, pop.location[i] as usize);
+        left[home] += count;
+        people += count;
+        pop.household[i] = new as u32;
+        pop.location[i] = place as u32;
+        if pop.job[i] != NO_JOB {
+            pop.job[i] = work(pop.job[i], count, home);
+        }
+    }
+    Moved { people, homes }
 }
 
 /// A party moves into an empty place, with all it holds, and takes up its
@@ -441,39 +575,14 @@ fn settle(world: &mut World, party: &Party, place: usize, left: &mut [f64], conf
             0.0
         }
     });
-    let hh = &mut world.households;
-    let mut home: HashMap<usize, usize> = HashMap::new();
-    for &h in &party.families {
-        let new = hh.add(place as u32);
-        if let Some(minds) = &mut hh.minds {
-            minds.copy(h, new);
-        }
-        for held in [&mut hh.money, &mut hh.grain, &mut hh.animals] {
-            held[new] = std::mem::take(&mut held[h]);
-        }
-        home.insert(h, new);
-    }
-    // (kin who came along are still kin)
-    for (&old, &new) in &home {
-        let kin = hh.kin[old];
-        hh.kin[new] = if kin >= 0 { home.get(&(kin as usize)).map_or(-1, |&k| k as i32) } else { -1 };
-    }
-    let pop = &mut world.population;
-    let (mut people, mut farmers) = (0.0, 0.0);
-    for i in 0..pop.len() {
-        let Some(&new) = home.get(&(pop.household[i] as usize)) else {
-            continue;
-        };
-        left[pop.location[i] as usize] += pop.count[i] as f64;
-        people += pop.count[i] as f64;
-        pop.household[i] = new as u32;
-        pop.location[i] = place as u32;
-        if pop.job[i] != NO_JOB {
-            // They have come to farm, whatever they did before.
-            pop.job[i] = farming as i16;
-            farmers += pop.count[i] as f64;
-        }
-    }
+    let mut farmers = 0.0;
+    let Moved { people, homes } = move_in(world, &party.families, place, left, |_, count, _| {
+        // They have come to farm, whatever they did before.
+        farmers += count;
+        farming as i16
+    });
+    let animals = &mut world.households.animals;
+    homes.iter().for_each(|(&old, &new)| animals[new] = std::mem::take(&mut animals[old]));
 
     // They work, trade and are paid as where most of them come from, and
     // bring the tools of so many farmers.
@@ -501,7 +610,7 @@ fn settle(world: &mut World, party: &Party, place: usize, left: &mut [f64], conf
         }
     }
     let each = fields / party.families.len() as f64;
-    home.values().for_each(|&new| hh.land[new] = each);
+    homes.values().for_each(|&new| hh.land[new] = each);
     people
 }
 
@@ -558,7 +667,10 @@ pub fn woods_of(land: f64, place: usize, geo: &Geography, config: &Config) -> (f
     (capacity[0], in_balance[0])
 }
 
-/// People living in villages founded since the start.
-pub fn people_in_new(world: &World, people: &[f64]) -> f64 {
-    world.settling.as_ref().map_or(0.0, |s| people[s.first..].iter().fold(0.0, |sum, p| sum + p))
+/// The villages (or market `towns`) founded since the start that anyone
+/// lives in, and their `people`.
+pub fn new_places(world: &World, people: &[f64], towns: bool) -> (i64, f64) {
+    let first = world.settling.as_ref().map_or(people.len(), |s| s.first);
+    let lived_in = (first..people.len()).filter(|&v| world.geo.town[v] == towns && people[v] > 0.0);
+    lived_in.fold((0, 0.0), |(places, all), v| (places + 1, all + people[v]))
 }

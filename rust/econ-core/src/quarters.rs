@@ -257,6 +257,8 @@ fn gathered(months: &[MonthRecord]) -> MonthRecord {
         empty_villages: last.empty_villages,
         new_villages: last.new_villages,
         new_village_people: last.new_village_people,
+        new_towns: last.new_towns,
+        new_town_people: last.new_town_people,
         farmland: last.farmland,
         food_emigrated: sum(|m| m.food_emigrated),
         food_stock: last.food_stock,

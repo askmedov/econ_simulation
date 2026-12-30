@@ -36,13 +36,13 @@ validation runs.
 - **Code:** Python 3.13 + numpy, package `econ_sim/` (about 7,300 lines in
   27 modules), `tests/` (about 3,200 lines, 305 tests), `scripts/`
   (benchmark, sanity check, stress test).
-- **Latest work:** branch `claude/rust-new-villages` (Rust); the
+- **Latest work:** branch `claude/rust-new-towns` (Rust); the
   Python model's latest is `claude/trade-network`, commit `a238613`
   ("PLAN: the trade network, measured"). `claude/busy-mendel-edwts2` is the
   designated hand-off branch and is kept fast-forwarded to the latest work.
   This file was added on `claude/project-status`.
 - **No pull requests** have been opened; work is on a chain of branches,
-  one per step (`claude/village-model` ... `claude/rust-new-villages`), each
+  one per step (`claude/village-model` ... `claude/rust-new-towns`), each
   built on the one before.
 - **All checks pass** at `a238613`: 305 tests (about 4 minutes), the full
   sanity check (3,010 runs over many settings, including regions), the
@@ -252,6 +252,18 @@ validation runs.
   fill, with 12% more farmland, and pay buys 5% more. Runs are the same as
   before until the first is founded, so ten years from 1300 hardly change.
   The start `no-new-villages` gives the old results, month for month.
+- **New market towns are founded** (branch `claude/rust-new-towns`;
+  PLAN.md, "Rust engine", section 29; the user's direction): where a town
+  would be the nearest market for as many people as a town usually serves,
+  sixty families of craftsmen and people with little land may found one
+  beside a village. From 1300 nobody does; in an enlightened century 6 to 8
+  join a region of 100,000's ten. They move trade and people more than they
+  make: the old towns end with a tenth fewer people, cloth is some 6%
+  cheaper in the villages that change market and their weavers earn as much
+  less, and the region as a whole is no richer than chance would make it.
+  Two runs of the same century differ by about 2% in what pay buys from a
+  change too small to matter: compare four seeds or more. The start
+  `no-new-towns` gives the old results, month for month.
 - **Ten million people run** (branch `claude/rust-ten-million`; PLAN.md,
   "Rust engine", section 11): 24,600 villages, 984 towns, 13 outlets and
   a city of 148,246 (`export_config.py --large`, then `econ-sim --size

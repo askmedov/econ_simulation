@@ -16,7 +16,7 @@
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
-use crate::config::Config;
+use crate::config::{Config, VillageConfig};
 use crate::rng::Rng;
 
 pub const WEATHER_FEATURES: usize = 256; // waves summed to make a weather field
@@ -53,6 +53,10 @@ pub struct Geography {
     pub transport: Vec<f64>,
     /// Each place's market town, by place number (a town is its own; -1: none it can reach).
     pub market: Vec<i64>,
+    /// The town each place went to before a nearer one was founded (see
+    /// `new_towns`), and what carting there costs. People still go there for
+    /// news and for goods that come that way. None where nothing changed.
+    pub went_to: Vec<Option<(usize, f64)>>,
     pub pasture: Vec<f64>, // animals it can winter, against the usual
     pub woods: Vec<f64>,   // woods it can hold, against the usual
     pub forage: Vec<f64>,  // famine foods to be found, against the usual
@@ -70,6 +74,13 @@ impl Geography {
     /// Farmland as it counts at the usual density (hill fields count for more).
     pub fn usual_land(&self, land: &[f64]) -> Vec<f64> {
         land.iter().zip(&self.arable).map(|(l, a)| l / a).collect()
+    }
+
+    /// Each place's market town before any new one was founded.
+    pub fn first_market(&self) -> Vec<i64> {
+        (self.market.iter().zip(&self.went_to))
+            .map(|(&now, before)| before.map_or(now, |(town, _)| town as i64))
+            .collect()
     }
 
     /// Market towns are places of their own (on a map).
@@ -123,11 +134,34 @@ pub fn build(config: &Config) -> Result<Geography, String> {
     let border: Vec<bool> = villages.iter().map(|v| v.border).collect();
     let mut routes = Routes::default();
     let mut to_border = vec![f64::INFINITY; n];
+    let mut went_to = vec![None; n];
     let (transport, market) = if cfg.enabled {
-        let (transport, market) = carriage(config)?;
+        let (transport, market) = carriage(config, |_| true)?;
         let (a, b, cost, water) = legs(config)?;
         let towns: Vec<usize> = (0..n).filter(|&i| town[i]).collect();
-        routes = town_routes(n, &a, &b, &cost, &water, &towns, cfg.wholesale_handling, ROUTE_NEIGHBOURS);
+        let between =
+            |towns: &[usize]| town_routes(n, &a, &b, &cost, &water, towns, cfg.wholesale_handling, ROUTE_NEIGHBOURS);
+        // (a town founded since the start has nobody in the config)
+        let since = |v: usize| town[v] && villages[v].population == 0;
+        if towns.iter().any(|&t| since(t)) {
+            let (way, before) = carriage(config, |v| v.population > 0)?;
+            for v in 0..n {
+                went_to[v] = (before[v] >= 0 && before[v] != market[v]).then(|| (before[v] as usize, way[v]));
+            }
+            // The old towns trade with each other as they did: a new one near
+            // by is one more neighbour, and takes nobody's place.
+            let first: Vec<usize> = towns.iter().copied().filter(|&t| !since(t)).collect();
+            routes = between(&first);
+            let all = between(&towns);
+            for k in (0..all.len()).filter(|&k| since(all.a[k]) || since(all.b[k])) {
+                routes.a.push(all.a[k]);
+                routes.b.push(all.b[k]);
+                routes.cost.push(all.cost[k]);
+                routes.water.push(all.water[k]);
+            }
+        } else {
+            routes = between(&towns);
+        }
         if border.iter().any(|&b| b) {
             let borders: Vec<usize> = (0..n).filter(|&i| border[i]).collect();
             let (best, _) = cheapest(n, &a, &b, &cost, &borders);
@@ -156,6 +190,7 @@ pub fn build(config: &Config) -> Result<Geography, String> {
         terrain,
         transport,
         market,
+        went_to,
         on_map: cfg.enabled,
         town,
         border,
@@ -327,10 +362,11 @@ pub fn cheapest(n_places: usize, a: &[usize], b: &[usize], cost: &[f64], sources
 /// (transport, market) per place: the share of the grain price it costs to
 /// cart grain between it and its cheapest market town, and that town (-1,
 /// and no trade, if no road or river reaches one). A town is its own
-/// market, at no cost.
-pub fn carriage(config: &Config) -> Result<(Vec<f64>, Vec<i64>), String> {
+/// market, at no cost. Only towns that are `open` count.
+pub fn carriage(config: &Config, open: impl Fn(&VillageConfig) -> bool) -> Result<(Vec<f64>, Vec<i64>), String> {
     let n = config.villages.len();
-    let towns: Vec<usize> = (0..n).filter(|&i| config.villages[i].kind == "town").collect();
+    let is_open = |v: &VillageConfig| v.kind == "town" && open(v);
+    let towns: Vec<usize> = (0..n).filter(|&i| is_open(&config.villages[i])).collect();
     let (a, b, cost, _) = legs(config)?;
     let (best, origin) = cheapest(n, &a, &b, &cost, &towns);
     let mut transport: Vec<f64> =

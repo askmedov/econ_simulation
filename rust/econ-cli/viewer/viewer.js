@@ -168,11 +168,15 @@
     }
   }
 
-  // A place with nobody at the start is empty land where a village may be
-  // founded: from the step when it is (never: Infinity), it is on the map.
+  // A place with nobody at the start is land where a village or a market
+  // town may be founded: from the step when it is (never: Infinity), it is
+  // on the map.
   const founded = [];
   const isNew = (p) => !(DATA.places.people[p] > 0);
   const there = (a, t, p) => t >= founded[a][p];
+  const isTown = (p) => DATA.places.kind[p] === "town";
+  // The market town of a place in step t: the nearest there is by then.
+  const marketOf = (a, t, p) => DATA.places.nearer[p].find((town) => there(a, t, town)) ?? DATA.places.market[p];
   const onMap = (t, p) => (state.view === "gap" ? there(0, t, p) || there(1, t, p) : there(armOf(state.view), t, p));
 
   const raw = (a, s, t, p) => values[a][s][(t - 1) * P + p];
@@ -192,7 +196,7 @@
     const people = peopleIn(a, t, p);
     switch (series.show) {
       case "change": {
-        // (a new village: since the step it was founded)
+        // (a new place: since the step it was founded)
         const start = DATA.places.people[p] || peopleIn(a, founded[a][p], p);
         return start > 0 ? v / start - 1 : NaN;
       }
@@ -408,7 +412,7 @@
     frame: $("map-frame"),
     width: 0, height: 0, dpr: 1,
     index: null,    // the place each pixel of the map belongs to (-1: none)
-    drawn: "",      // the new villages the index, edges and roads are drawn with
+    drawn: "",      // the new places the index, edges and roads are drawn with
     edge: null,     // pixels on a boundary between places
     image: null,
     offscreen: document.createElement("canvas"),
@@ -449,7 +453,7 @@
     drawPlaces();
   }
   // Which pixels are whose, and the roads and paths, with the new villages
-  // there are in the step shown.
+  // and towns there are in the step shown.
   function drawPlaces() {
     const now = DATA.places.people.flatMap((_, p) => (isNew(p) && onMap(state.step, p) ? [p] : [])).join();
     if (now === map.drawn) return;
@@ -592,7 +596,7 @@
   function drawNewVillages(g) {
     const r = Math.max(2.2, Math.min(4, map.spacing * 0.2));
     for (let p = 0; p < P; p++) {
-      if (!isNew(p) || !onMap(state.step, p)) continue;
+      if (!isNew(p) || isTown(p) || !onMap(state.step, p)) continue;
       g.beginPath(); g.arc(map.px[p], map.py[p], r, 0, 2 * Math.PI);
       g.strokeStyle = tokens.halo; g.lineWidth = 3.5; g.stroke();
       g.strokeStyle = tokens.marker; g.lineWidth = 1.5; g.stroke();
@@ -630,15 +634,15 @@
   function townSize(p) {
     // (shown by town, each cell is the town and its villages: a mark will do)
     if (DATA.by_town) return DATA.places.stronghold[p] ? 4.5 : 2.5;
-    const people = DATA.places.people[p];
+    const people = DATA.places.people[p] || peopleIn(armOf(state.view), state.step, p);
     const most = Math.max(2.5, map.spacing * (DATA.places.stronghold[p] ? 0.75 : 0.42));
     return Math.max(2.5, Math.min(most, 10, 2.2 * Math.sqrt(people / 1000) + 2.5));
   }
   function drawTowns(g) {
-    const labelAll = DATA.places.kind.filter((k) => k === "town").length <= 14;
+    const labelAll = DATA.places.people.filter((people, p) => isTown(p) && people > 0).length <= 14;
     g.lineJoin = "round";
     for (let p = 0; p < P; p++) {
-      if (DATA.places.kind[p] !== "town") continue;
+      if (!isTown(p) || !onMap(state.step, p)) continue;
       const x = map.px[p], y = map.py[p], r = townSize(p);
       g.beginPath();
       if (DATA.places.border[p]) {
@@ -651,6 +655,12 @@
       g.lineWidth = 2;
       g.stroke();
       g.fill();
+      if (isNew(p)) {
+        // (hollow, as a new village is a ring)
+        const inner = r * 0.45;
+        g.fillStyle = tokens.halo;
+        g.fillRect(x - inner, y - inner, 2 * inner, 2 * inner);
+      }
       if (DATA.places.stronghold[p]) {
         g.beginPath(); g.arc(x, y, r * 1.9, 0, 2 * Math.PI);
         g.strokeStyle = tokens.halo; g.lineWidth = 4; g.stroke();
@@ -687,7 +697,7 @@
     if (hoverPlace >= 0 && hoverPlace !== state.selected) ring(g, hoverPlace, tokens.ink2, 1.2, r);
     if (state.selected >= 0) {
       ring(g, state.selected, tokens.focus, 2.5, r + 2);
-      if (DATA.places.kind[state.selected] !== "town") label(g, state.selected, r + 6, true);
+      if (!isTown(state.selected) || !onMap(state.step, state.selected)) label(g, state.selected, r + 6, true);
     }
   }
 
@@ -700,7 +710,7 @@
     let p = map.index[y * map.width + x];
     // a town's marker is easier to hit than its cell
     for (let q = 0; q < P; q++) {
-      if (DATA.places.kind[q] !== "town") continue;
+      if (!isTown(q) || !onMap(state.step, q)) continue;
       const r = townSize(q) + 3;
       if (Math.abs(map.px[q] - x) <= r && Math.abs(map.py[q] - y) <= r) { p = q; break; }
     }
@@ -721,7 +731,7 @@
   }
   function kindName(p) {
     if (DATA.places.stronghold[p]) return "City";
-    if (DATA.places.kind[p] === "town") return DATA.by_town ? "Market town and its countryside" : "Market town";
+    if (isTown(p)) return DATA.by_town ? "Market town and its countryside" : "Market town";
     return "Village";
   }
   function tipContent(p) {
@@ -854,7 +864,10 @@
     if (DATA.places.border.some(Boolean)) {
       items.push(item(icon((s) => s.append(svg("path", { d: "M7 1.5L12.5 7L7 12.5L1.5 7Z", fill: "var(--marker)" }))), "Trades beyond the region"));
     }
-    if (founded.some((arm) => arm.some((t, p) => isNew(p) && t <= M))) {
+    if (founded.some((arm) => arm.some((t, p) => isNew(p) && isTown(p) && t <= M))) {
+      items.push(item(icon((s) => s.append(svg("rect", { x: 3.5, y: 3.5, width: 7, height: 7, fill: "none", stroke: "var(--marker)", "stroke-width": 2 }))), "New market town"));
+    }
+    if (founded.some((arm) => arm.some((t, p) => isNew(p) && !isTown(p) && t <= M))) {
       items.push(item(icon((s) => s.append(svg("circle", { cx: 7, cy: 7, r: 4, fill: "none", stroke: "var(--marker)", "stroke-width": 1.6 }))), "New village"));
     }
     items.push(item(icon((s) => s.append(svg("path", { d: "M1 10L13 4", stroke: "var(--river)", "stroke-width": 2.4, "stroke-linecap": "round" }))), "River"));
@@ -1053,10 +1066,18 @@
   function placeStats(p) {
     const a = armOf(state.view), start = DATA.places.people[p], now = peopleIn(a, state.step, p);
     if (start > 0) return `${fmtInt(start)} people at the start, ${fmtInt(now)} now (${fmtSigned(fmtPct(Math.abs(now / start - 1)), now / start - 1)})`;
-    const since = founded[a][p];
-    if (since > STEPS) return "Empty land: nobody settled here in this run";
-    if (since > state.step) return `Empty land, until a village is founded in ${dateText(since, true)}`;
-    return `A new village, founded in ${dateText(since, true)}: ${fmtInt(now)} people now`;
+    const since = founded[a][p], what = isTown(p) ? "market town" : "village";
+    if (since > STEPS) return isTown(p) ? "Nobody founded a town here in this run" : "Empty land: nobody settled here in this run";
+    if (since > state.step) return `Empty land, until a ${what} is founded in ${dateText(since, true)}`;
+    return `A new ${what}, founded in ${dateText(since, true)}: ${fmtInt(now)} people now`;
+  }
+  // The town a place trades in, which a new one nearer by may take over.
+  function showMarket(node, p) {
+    const market = marketOf(armOf(state.view), state.step, p);
+    if (node.dataset.market === String(market)) return;
+    node.dataset.market = String(market);
+    node.hidden = market < 0 || market === p;
+    if (!node.hidden) node.replaceChildren("Market: ", el("button", { type: "button", onclick: () => select(market, true), text: DATA.places.name[market] }));
   }
   function drawPlace() {
     const panel = $("place-panel");
@@ -1068,10 +1089,9 @@
     }
     const facts = [el("li", { text: kindName(p) }), el("li", { text: DATA.places.terrain[p] })];
     for (const r of DATA.places.resources[p]) facts.push(el("li", { text: r }));
-    const market = DATA.places.market[p];
-    if (market >= 0 && market !== p) {
-      facts.push(el("li", {}, "Market: ", el("button", { type: "button", onclick: () => select(market, true), text: DATA.places.name[market] })));
-    }
+    const market = el("li", { class: "place-market" });
+    showMarket(market, p);
+    facts.push(market);
     if (DATA.places.border[p]) facts.push(el("li", { text: "Trades beyond the region" }));
     if (DATA.by_town && DATA.places.villages[p]) facts.push(el("li", { text: `With its ${DATA.places.villages[p]} villages` }));
     const stats = el("p", { class: "place-stats", text: placeStats(p) });
@@ -1299,6 +1319,8 @@
       { key: "underfed", label: "Underfed", unit: "people below 90% of their need", fmt: fmtInt },
       { key: "new_villages", label: "New villages", unit: "founded on empty land since the start, and lived in", fmt: fmtInt },
       { key: "new_village_people", label: "People in the new villages", fmt: fmtInt },
+      { key: "new_towns", label: "New market towns", unit: "founded since the start, and lived in", fmt: fmtInt },
+      { key: "new_town_people", label: "People in the new market towns", fmt: fmtInt },
       { label: "Land cleared", unit: "plots brought under the plough by new villages", make: (r) => r.farmland.map((v) => v - r.farmland[0]), fmt: fmtInt },
     ] },
     { group: "Prices", note: "Coins a unit. Grain is weighed by what each place needs; the other goods are a plain mean over places.", items: [
@@ -1485,6 +1507,7 @@
       const stats = document.querySelector(".place-stats");
       if (stats) {
         stats.textContent = placeStats(state.selected);
+        showMarket(document.querySelector(".place-market"), state.selected);
       }
     }
   }

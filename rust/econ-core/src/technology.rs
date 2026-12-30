@@ -233,8 +233,9 @@ pub fn advance(
 /// The best level of each trade a place can see: in its market area (the
 /// town and the villages that trade with it), for a town also in the
 /// towns its roads reach, and for a town that trades beyond the region
-/// the world's (`outside`). A place off any map sees its own and the
-/// world's, through a market town outside.
+/// the world's (`outside`). Places that went to another town before a
+/// nearer one was founded still see, and are seen, there. A place off any
+/// map sees its own and the world's, through a market town outside.
 pub fn best_known(technique: &Grid, geo: &Geography, outside: f64) -> Grid {
     let (n, nb) = (technique.rows, technique.cols);
     if !geo.has_towns() {
@@ -242,10 +243,12 @@ pub fn best_known(technique: &Grid, geo: &Geography, outside: f64) -> Grid {
     }
     let town_of = geo.town_of();
     let mut area = Grid::new(n, nb, 0.0); // the best in each town's market area
+    let went_to = |v: usize| geo.went_to[v].map(|(town, _)| town);
     for v in 0..n {
-        for b in 0..nb {
-            let t = town_of[v];
-            *area.at(t, b) = area.get(t, b).max(technique.get(v, b));
+        for t in std::iter::once(town_of[v]).chain(went_to(v)) {
+            for b in 0..nb {
+                *area.at(t, b) = area.get(t, b).max(technique.get(v, b));
+            }
         }
     }
     let mut seen = area.clone();
@@ -262,7 +265,8 @@ pub fn best_known(technique: &Grid, geo: &Geography, outside: f64) -> Grid {
         let source = if geo.town[v] { &seen } else { &area };
         let beyond = if geo.border[v] { outside } else { 0.0 };
         for b in 0..nb {
-            best.set(v, b, source.get(town_of[v], b).max(technique.get(v, b)).max(beyond));
+            let there = went_to(v).map_or(0.0, |t| area.get(t, b));
+            best.set(v, b, source.get(town_of[v], b).max(technique.get(v, b)).max(beyond).max(there));
         }
     }
     best
