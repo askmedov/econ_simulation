@@ -34,6 +34,12 @@ weaving is only the sum of what each one chose.
 7. People judge security, family and standing half against their own past
    and half against their neighbours.
 8. Rest waits until there is a time budget, which comes with schooling.
+9. Married couples share one purse, and both must agree on moving and on
+   children.
+10. **Decisions take time, and people differ in how long.** Each person is
+    born more or less decisive: the decisive jump at a chance, the hesitant
+    need a bigger gain or a few quarters. Chance plays a part.
+11. Herding is allowed: people do rush to the same good place.
 
 ## 2. What differs from the existing engine
 
@@ -49,7 +55,7 @@ weaving is only the sum of what each one chose.
 
 It shares no code with the existing engine and changes none of its results.
 If it works well, the two can be joined later through the narrow door in
-section 8.
+section 9.
 
 ## 3. One person
 
@@ -63,9 +69,10 @@ section 8.
 | Place | Where they live | Moving |
 | Wealth | Coins and a store of food | Pay, spending, gifts, inheritance |
 | Family | Spouse, mother, father, children at home | Marriage, birth, death |
-| Traits | Caution, patience, thrift, attachment, ambition | Drawn at birth, near the parents' |
+| Traits | Decisiveness, caution, patience, thrift, attachment, ambition | Drawn at birth, near the parents' |
 | Expectations | What they are used to, by part of satisfaction | Slowly, with experience |
 | Hopes of pay | What they think their trade will pay | What they see |
+| On their mind | The change they are thinking of, and how strong the urge is | Each quarter's thinking (section 6) |
 | Plan | A course begun, or a pause after a big change | Their decisions |
 | Satisfaction | By part | Worked out each quarter, never set |
 
@@ -73,11 +80,12 @@ section 8.
 whether they study, are apprenticed or help at home. From 14 they decide for
 themselves, and may leave home.
 
-**Couples** are two people with two minds. Proposed:
+**Couples** are two people with two minds.
 
 - They share one purse, one store of food and one home.
-- What touches both (moving, having a child) needs both. One proposes; the
-  other agrees unless it leaves them clearly worse off.
+- What touches both (moving, having a child, a small child's schooling)
+  needs both. One proposes once their own mind is made up; the other agrees
+  unless it leaves them clearly worse off.
 - Everything else (trade, study, the healer) each decides alone.
 - Small children go where their parents go.
 
@@ -137,8 +145,9 @@ Each quarter, a person:
 | Have a child | Family against food and coins | Food, time, risk | Spouse unwilling, age, health |
 
 3. **Scores** each option.
-4. **Chooses** by chance, the better the likelier, with carrying on always
-   among them. A small gain is mostly ignored; that is habit.
+4. **Thinks it over.** The best option, with a little chance in how each
+   looks that day, is what they have on their mind. Whether they act on it
+   now, later or never is section 6.
 
 **One big change at a time** (trade, place, a course of study), then a pause
 of about two quarters. Healer, saving, marriage and children can come beside
@@ -148,7 +157,65 @@ it.
 people, not all of them. That is truer to life, and it keeps each person's
 work small however large the country.
 
-## 6. A quarter
+## 6. Making up one's mind
+
+Being dissatisfied is not yet deciding. Each person carries an **urge** to
+make the change on their mind, and acts once it passes their **threshold**.
+
+> urge = 0.7 x last quarter's urge + the gain they see now + a little chance
+>
+> they act when: urge > their threshold x how big a step it is
+
+**Decisiveness sets the threshold.** It is drawn when a person is made: near
+the parents' for a child, from the whole range for the first people. A
+typical threshold is 0.25 (in points of satisfaction, 0 to 1). Four people
+in five have between half and about double that. It is a trait of its own,
+apart from caution: one can fear risk and still decide quickly.
+
+**Bigger steps need more:**
+
+| Step | Size |
+|---|---|
+| Save more or less | 0.1 |
+| See a healer | 0.2 |
+| Change trade, study | 1 |
+| Move, marry, have a child | 1.5 |
+
+The two small steps are decided on the spot: if the gain passes the
+threshold this quarter, they do it, whatever else is on their mind. Only the
+big ones build up an urge, one at a time.
+
+**What this gives**, for changing trade and leaving chance aside:
+
+| Gain they see | Decisive (threshold 0.10) | Typical (0.25) | Hesitant (0.40) |
+|---|---|---|---|
+| Small: 0.05 | Third quarter | Never | Never |
+| Fair: 0.15 | At once | Second quarter | Fifth quarter |
+| Great: 0.50 | At once | At once | At once |
+
+- **A small gain never moves most people.** The urge fades by itself, so it
+  levels off at about three times the gain. That is habit.
+- **A great need moves everyone.** In a famine even the hesitant leave within
+  a quarter or two.
+- **Chance** nudges the urge up or down each quarter, so two people alike in
+  everything may act in different quarters, and somebody near the edge
+  sometimes jumps.
+- **Second thoughts.** If life improves, the gain shrinks and the urge fades.
+  If the chance is gone (the opening filled, the person married), or another
+  option looks better, half the urge carries over to the new one: they are
+  still restless.
+- **What is on their mind stays on their list.** A place someone is thinking
+  of moving to is weighed again next quarter, along with newly heard ones.
+
+**Herds come in waves.** When a village does well, the decisive arrive first.
+The rest follow over the next quarters, or find the openings filled and the
+pay fallen, and think again. That is how a rush looks in life, so nothing
+is done to prevent it.
+
+It costs almost nothing: two small numbers a person (the change on their
+mind and the urge) and one comparison.
+
+## 7. A quarter
 
 | Step | What happens | How |
 |---|---|---|
@@ -172,7 +239,7 @@ in can't matter. In step 4:
 Refusals matter: a trade everybody wants fills up and its pay falls, so the
 next person thinks again.
 
-## 7. The world around them
+## 8. The world around them
 
 Just enough for the choices to mean something:
 
@@ -194,7 +261,7 @@ Left out: lords, taxes, councils, credit, trade with a world beyond, owning
 land. Without a council nobody pays for the poorest, so everyone pays the
 healer's fee for now.
 
-## 8. Making it fast
+## 9. Making it fast
 
 **Target:** 500,000 people, a quarter in **0.1 s on 4 cores**; 100 years in
 about 40 s. Tenfold fewer people should take about a tenth of the time.
@@ -241,7 +308,7 @@ luck until the event touches someone.
 and change it only through requests. Anything that can post and settle can
 hold them, the existing engine included, later.
 
-## 9. How we would know it works
+## 10. How we would know it works
 
 | Test | What should happen |
 |---|---|
@@ -251,22 +318,26 @@ hold them, the existing engine included, later.
 | Coins and people | Conserved every quarter |
 | Ordinary years | People, prices and trades settle and don't drift for 100 years |
 | Variety | People in the same spot with different traits choose differently |
+| Decisiveness | Given the same chance, the decisive act quarters earlier, and small gains move only them |
+| A village that does well | People come in a wave over several quarters, the decisive first |
 | Bad harvest | The poor leave first; marriages and births fall, then recover |
 | Plague | Pay rises, survivors marry and move into empty places |
 | Slump in crafts | Craftsmen change trade over some quarters, not at once |
 | Speed | Timed at 100,000, 300,000 and 500,000 people at every step |
 
-**The main risk** is herding: everybody sees the same good place and goes at
-once, then all come back. Four things work against it: chance in choosing,
-hearing of only a few places, openings that run out, and the pause after a
-big change. The 100-year run shows whether they are enough.
+**Herding is expected, but should look like life.** A rush should build up and
+die down over several quarters. What would be wrong is a whole country
+swinging back and forth in step, year after year, and never settling. If the
+100-year run shows that, the first things to look at are how far
+decisiveness differs, how fast the urge fades, and the pause after a big
+change.
 
-## 10. Order of work, once agreed
+## 11. Order of work, once agreed
 
 1. **People and time:** the person, ageing, births and deaths, satisfaction
    worked out and nothing decided. Timed at 500,000.
-2. **Deciding in a fixed world:** the scoring, with the healer, saving and
-   changing trade. Timed again.
+2. **Deciding in a fixed world:** the scoring, the urge and the threshold,
+   with the healer, saving and changing trade. Timed again.
 3. **Moving.**
 4. **A live world:** choices move prices, pay and openings.
 5. **Marriage and children.**
@@ -275,12 +346,8 @@ big change. The 100-year run shows whether they are enough.
 8. **Later:** owning land, lending, starting a workshop, contacts and
    rumours, joining the existing engine.
 
-## 11. Still open
+## 12. Still open
 
-1. **Couples.** Do they share one purse and need both to agree on moving and
-   children (proposed), or is each fully on their own?
-2. **Land.** Farmers of a place share its land equally at first. Owning it
+1. **Land.** Farmers of a place share its land equally at first. Owning it
    matters much around 1300, but adds buying, selling and inheriting.
    (Proposed: later.)
-3. **Small children's schooling.** Do both parents decide, or the one who
-   gains by it? (Proposed: both, as with moving.)
