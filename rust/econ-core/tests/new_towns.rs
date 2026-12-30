@@ -2,6 +2,7 @@
 
 use econ_core::checks::broken_invariants;
 use econ_core::config::{configs_dir, default_config, Config};
+use econ_core::finance::Lenders;
 use econ_core::geography::{self, Geography};
 use econ_core::grid::Grid;
 use econ_core::new_towns::{self, opening_chance};
@@ -157,10 +158,81 @@ fn craftsmen_and_families_with_little_land_open_a_town_with_what_they_have() {
         }
         // and the dealers who bought their grain have come with coins to do it
         assert!(world.dealers_cash[f.place] > 0.0 && world.arrivals[f.place] > 0.0);
-        // while the moneylenders of the town they knew go on lending there
-        assert_eq!(world.lenders.town[f.place], geo.went_to[f.place].unwrap().0 as i64);
     }
     assert!(broken_invariants(&sim.world).is_empty(), "{:?}", broken_invariants(&sim.world));
+}
+
+#[test]
+fn the_lenders_who_served_its_villages_follow_them_to_a_new_town() {
+    let sum = |v: &[f64]| v.iter().sum::<f64>();
+    let (mut sim, parties) = about_to_leave(&eager(0));
+    // (say it was they who lent all that neighbours did, so that every
+    // village owes them something)
+    for h in 0..sim.world.households.len() {
+        let lent = std::mem::take(&mut sim.world.households.lent[h]);
+        sim.world.lenders.claims[sim.world.households.location[h] as usize] += lent;
+    }
+    let before = sim.world.lenders.clone();
+    let owed_to = |lenders: &Lenders, t: usize| -> f64 {
+        (0..lenders.town.len()).filter(|&v| lenders.town[v] == t as i64).map(|v| lenders.claims[v]).sum()
+    };
+    let founded = |follow: bool| {
+        let (mut world, mut config) = (sim.world.clone(), (*sim.config).clone());
+        config.new_towns.lenders = follow;
+        let founding = settling::found(&mut world, &mut config, &parties).unwrap();
+        assert!(broken_invariants(&world).is_empty(), "{:?}", broken_invariants(&world));
+        (world, founding.villages)
+    };
+    let (world, towns) = founded(true);
+    let (geo, lenders) = (&world.geo, &world.lenders);
+    let old = before.town.len();
+    // Everyone's lenders are those of the nearest town now; and what they are
+    // owed in each place, and the land they hold there, is what it was.
+    assert_eq!(lenders.town, geo.market);
+    assert_eq!(lenders.claims[..old], before.claims[..]);
+    assert_eq!(lenders.land[..old], before.land[..]);
+    // They bring coins, and the richest founders put in more.
+    let put_in = sum(&lenders.cash) - sum(&before.cash);
+    assert!(put_in > 0.0);
+    assert!((sum(&lenders.capital) - sum(&before.capital) - put_in).abs() < 1e-6 * put_in);
+    let brought: f64 = (0..old).map(|t| before.cash[t] - lenders.cash[t]).sum();
+    assert!(brought > put_in, "{brought} followed the trade, {put_in} is the founders'");
+    assert!(towns.iter().all(|f| lenders.cash[f.place] > 0.0 && owed_to(lenders, f.place) > 0.0));
+    // The old towns' own families are lent to as before, and the lenders who
+    // stay are as rich for the business they keep.
+    for t in (0..old).filter(|&t| geo.town[t]) {
+        let own = |l: &Lenders| (l.cash[t] + owed_to(l, t)) / l.capital[t];
+        assert!((own(lenders) / own(&before) - 1.0).abs() < 1e-9, "{} against {}", own(lenders), own(&before));
+    }
+    // Or they stay, and lend from where they were.
+    let (world, towns) = founded(false);
+    assert_eq!(world.lenders.town[..old], before.town[..]);
+    assert_eq!(world.lenders.cash[..old], before.cash[..]);
+    for f in &towns {
+        assert_eq!(world.lenders.town[f.place], world.geo.went_to[f.place].unwrap().0 as i64);
+        assert_eq!(world.lenders.cash[f.place], 0.0);
+    }
+}
+
+#[test]
+fn a_village_founded_later_borrows_from_the_new_town_beside_it() {
+    let (mut sim, parties) = about_to_leave(&eager(0));
+    let mut config = (*sim.config).clone();
+    settling::found(&mut sim.world, &mut config, &parties).unwrap();
+    let old = sim.world.lenders.town.len();
+    config.settling.enabled = true;
+    config.settling.opening = 1e6;
+    config.settling.stake_months = 0.0;
+    config.settling.better = 0.0;
+    config.environment.people_per_plot *= 0.8;
+    let villages = settling::parties(&sim.world, &config, &RandomStreams::new(7));
+    settling::found(&mut sim.world, &mut config, &villages).unwrap();
+    let world = &sim.world;
+    let beside: Vec<usize> = (old..world.n_locations()).filter(|&v| world.geo.went_to[v].is_some()).collect();
+    assert!(!beside.is_empty());
+    for v in beside {
+        assert_eq!(world.lenders.town[v], world.geo.market[v]);
+    }
 }
 
 #[test]
@@ -217,7 +289,8 @@ fn villages_and_towns_founded_in_the_same_autumn_all_find_their_place() {
     for (k, founded) in founding.villages.iter().enumerate() {
         assert_eq!(founded.trade.is_some(), k >= villages);
         assert_eq!(world.geo.town[founded.place], k >= villages);
-        assert!(world.lenders.town[founded.place] >= 0, "somebody lends in {}", world.names[founded.place]);
+        let lends = world.lenders.town[founded.place];
+        assert_eq!(lends, world.geo.market[founded.place], "who lends in {}", world.names[founded.place]);
     }
     assert!((totals(world)[1] - before[1]).abs() < 1e-9 * before[1], "no coin is lost");
     assert!(broken_invariants(world).is_empty(), "{:?}", broken_invariants(world));

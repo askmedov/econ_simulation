@@ -1299,11 +1299,17 @@ class NewTownsConfig:
     better at home than people do in the market town they know. They bring
     their coins, their stores and the tools of their trades, and leave land
     and animals behind. The grain dealers who bought from the villages that
-    now trade there come too, with the coins they did it with. The
-    moneylenders stay in the old town and go on lending as before, and the
-    old roads stay open: people still hear in the old town of better ways
-    of working, and what is made or dug beyond it comes by whichever town
-    is cheaper.
+    now trade there come too, with the coins they did it with. The old
+    roads stay open: people still hear in the old town of better ways of
+    working, and what is made or dug beyond it comes by whichever town is
+    cheaper.
+
+    With `lenders`, the moneylenders who served those villages follow their
+    trade too, with what is owed to them there, the land they took there and
+    their share of the purse; and the richest of the founders put coins into
+    lending beside them, as the richest did in the region's first towns
+    (FinanceConfig.capital_share). Without, they stay in the old town and go
+    on lending from there.
 
     Off, a region keeps the towns it starts with, as before."""
 
@@ -1314,6 +1320,7 @@ class NewTownsConfig:
     party: int = 60
     little: float = 0.5
     stake_months: float = 3.0
+    lenders: bool = True
 
 
 @dataclass(frozen=True)

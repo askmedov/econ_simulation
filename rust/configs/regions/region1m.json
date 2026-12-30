@@ -54295,7 +54295,8 @@
   "opening": 0.05,
   "party": 60,
   "little": 0.5,
-  "stake_months": 3.0
+  "stake_months": 3.0,
+  "lenders": true
  },
  "products": [
   {

@@ -222,9 +222,11 @@ impl World {
         lord.add_place();
         memory.add_place();
         last_started.add_place();
-        // (a new market town has no lenders of its own: those of the town
-        // that served its country before go on lending there)
-        lenders.add_place(geo.first_market()[place]);
+        // (its market town's lenders lend there; those of the town that
+        // served its country before, if a new town has none of its own)
+        let nearest = geo.market[place];
+        let has_lenders = nearest >= 0 && lenders.town.get(nearest as usize) == Some(&nearest);
+        lenders.add_place(if has_lenders { nearest } else { geo.first_market()[place] });
         knowledge.add_place();
         if let Some(coal) = coal {
             coal.add_place();

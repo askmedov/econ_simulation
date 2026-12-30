@@ -524,6 +524,7 @@ pub struct NewTownsConfig {
     pub party: i64,
     pub little: f64,
     pub stake_months: f64,
+    pub lenders: bool,
 }
 
 /// The country around a region, and whom it can send (see `around.rs`;

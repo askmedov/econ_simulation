@@ -13,7 +13,9 @@
 //! landlords: the village's families farm it, the land's share of its
 //! harvest comes to them as grain, which they sell to their town's grain
 //! dealers, and month by month they sell the land on to families with
-//! coins to spare. They live on their profits, paying townsfolk.
+//! coins to spare. They live on their profits, paying townsfolk. When a
+//! nearer market town is founded, those who lend to the villages that will
+//! trade there move to it, and its own richest families lend beside them.
 //!
 //! Each place's interest rate follows the borrowing asked there against
 //! the coins on offer to lend there (its families' and its town lenders'),
@@ -110,16 +112,63 @@ impl Lenders {
                 families[v].push(h);
             }
         }
-        for (t, list) in families.iter_mut().enumerate() {
-            list.sort_by(|&a, &b| households.money[b].total_cmp(&households.money[a]));
-            for &h in list.iter().take(list.len().div_ceil(5)) {
-                let put = config.finance.capital_share * households.money[h];
-                households.money[h] -= put;
-                lenders.cash[t] += put;
-            }
-            lenders.capital[t] = lenders.cash[t];
-        }
+        families.into_iter().enumerate().for_each(|(t, list)| lenders.put_in(t, list, households, config));
         lenders
+    }
+
+    /// The richest fifth of the `families` with coins in town `t` put
+    /// `capital_share` of them into lending.
+    fn put_in(&mut self, t: usize, mut families: Vec<usize>, households: &mut Households, config: &Config) {
+        families.sort_by(|&a, &b| households.money[b].total_cmp(&households.money[a]));
+        for &h in families.iter().take(families.len().div_ceil(5)) {
+            let put = config.finance.capital_share * households.money[h];
+            households.money[h] -= put;
+            self.cash[t] += put;
+            self.capital[t] += put;
+        }
+    }
+
+    /// The new market town `place` gets lenders of its own. Those who lend
+    /// to the villages that will trade there (`coming`) follow them, with
+    /// what they are owed and the land they hold there, and with as much of
+    /// their old town's purse as those villages are of the `people` it
+    /// serves; and the richest of the town's founders lend beside them.
+    pub fn open(
+        &mut self,
+        place: usize,
+        coming: &[usize],
+        people: &[f64],
+        households: &mut Households,
+        config: &Config,
+    ) {
+        if !self.any() {
+            return;
+        }
+        let n = self.town.len();
+        let (mut serves, mut owns) = (vec![0.0; n], self.cash.clone());
+        for v in (0..n).filter(|&v| self.town[v] >= 0) {
+            serves[self.town[v] as usize] += people[v];
+            owns[self.town[v] as usize] += self.claims[v];
+        }
+        let (mut served, mut owed) = (vec![0.0; n], vec![0.0; n]); // (in the villages, from each old town)
+        for &v in coming.iter().filter(|&&v| self.town[v] >= 0) {
+            served[self.town[v] as usize] += people[v];
+            owed[self.town[v] as usize] += self.claims[v];
+        }
+        for t in 0..n {
+            let coins = div_or(served[t], serves[t], 0.0) * self.cash[t].max(0.0);
+            // (their profits are what they own beyond their starting
+            // capital, so as much of that comes as of all they own)
+            let capital = div_or(coins + owed[t], owns[t], 0.0).min(1.0) * self.capital[t];
+            self.cash[t] -= coins;
+            self.cash[place] += coins;
+            self.capital[t] -= capital;
+            self.capital[place] += capital;
+        }
+        coming.iter().chain([&place]).for_each(|&v| self.town[v] = place as i64);
+        let founders =
+            (0..households.len()).filter(|&h| households.location[h] as usize == place && households.money[h] > 0.0);
+        self.put_in(place, founders.collect(), households, config);
     }
 
     /// Whether any place has town lenders.

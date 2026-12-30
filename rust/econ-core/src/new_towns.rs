@@ -4,9 +4,10 @@
 //! country fills, new villages and all (see `settling`), more people live
 //! far from a market than one town can well serve. Then a lord lays out
 //! plots and a market place beside a village there, and craftsmen, families
-//! with little land and grain dealers come to live by its trade. From then
-//! on it is a market town like any other: the villages it is the nearest
-//! market for trade there, and people move in from the country.
+//! with little land, grain dealers and moneylenders come to live by its
+//! trade. From then on it is a market town like any other: the villages it
+//! is the nearest market for trade there, and people move in from the
+//! country.
 //!
 //! The sites are found from the map alone, as those for new villages are,
 //! and listed after them, so every run on a map has the same ones under the
@@ -321,7 +322,8 @@ fn who_would_go(world: &World, settling: &Settling, config: &Config) -> Vec<bool
 
 /// A party opens the new town `place`, and the trade of the villages it is
 /// the nearest market for comes to it from the towns they traded with
-/// (`markets`: each place's before it was founded). Counts them in `left`
+/// (`markets`: each place's before it was founded), with the dealers and
+/// lenders who served them. Counts them in `left`
 /// where they lived; returns how many people and how many villages.
 pub fn open(
     world: &mut World,
@@ -426,6 +428,13 @@ pub fn open(
         // (and what comes in from them is expected here, not there)
         world.arrivals[t] = (world.arrivals[t] - sent[t]).max(0.0);
         world.arrivals[place] += sent[t];
+    }
+
+    // And so do the lenders who served them, new villages among them.
+    if config.new_towns.lenders {
+        let theirs: Vec<usize> =
+            (0..n).filter(|&v| !world.geo.town[v] && world.geo.market[v] == place as i64).collect();
+        world.lenders.open(place, &theirs, &people_before, &mut world.households, config);
     }
     (people, coming.len())
 }
