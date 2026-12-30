@@ -26,8 +26,9 @@ weaving is only the sum of what each one chose.
 1. It **stands alone**, independent of the existing engine, for now.
 2. **Each person decides for themselves.** No row stands for several people,
    and no rate is set for a place and then shared out.
-3. Everyone decides **every quarter**, and it must be quick with
-   **hundreds of thousands** of people.
+3. Everyone decides **every quarter**, and it must be quick: hundreds of
+   thousands of people first, then a start with about **10 million** that may
+   grow threefold in a century.
 4. The setting is still an economy of around 1300.
 5. No divorces for now.
 6. People pay healers a small fee.
@@ -217,23 +218,30 @@ mind and the urge) and one comparison.
 
 ## 7. A quarter
 
-| Step | What happens | How |
-|---|---|---|
-| 1. Live | Work, pay, eating, warmth, health, births, deaths | Each person |
-| 2. Post | Each place posts prices, pay, openings, averages of its people | Each place |
-| 3. Decide | Everyone looks, scores and puts in a request | Each person, all at once |
-| 4. Settle | Requests that compete are settled and carried out | Each place |
+One place at a time, each core taking a place of its own:
 
-**Deciding only reads; settling only writes.** In step 3 everybody sees the
-same world as it stood, and nobody changes it, so the order people are taken
-in can't matter. In step 4:
+| Step | What happens |
+|---|---|
+| 1. Live | Its people work, are paid, eat, fall ill, are born and die |
+| 2. Post | The place posts prices, pay, openings and its people's averages |
+| 3. Decide | Everyone there looks, scores and puts in a request |
+| 4. Settle | Requests that compete within the place are settled and carried out |
+
+Then, once, between places: those who move are handed over, and every
+place's new posts become known.
+
+**Deciding only reads; settling only writes.** While a place's people decide,
+nobody changes anything, so the order they are taken in can't matter. They
+see their own place as it stands and **other places as they were last
+quarter**. News takes time to travel, and so no place has to wait for
+another. In settling:
 
 - **Openings, healers and school places** go to those they suit best (most
   experienced, most ill, longest waiting), and chance breaks ties. The rest
   stay as they are and may try again next quarter.
 - **Marriage** needs both to say yes.
-- **Moves** are carried out last: people leave one place's list and join
-  another's.
+- **Moves** are carried out last, between places. If a place has no home
+  left, the last to be taken stay where they were.
 - **Prices and pay** then move with what was wanted and what there was.
 
 Refusals matter: a trade everybody wants fills up and its pay falls, so the
@@ -243,7 +251,8 @@ next person thinks again.
 
 Just enough for the choices to mean something:
 
-- **Places** (about 100 to 500), each with land, homes, and distances to the
+- **Places** (villages of about 500, some towns, a city or two: 20,000 at
+  10 million people), each with land, homes, and distances to the
   others.
 - **Five trades:** farming, woodcutting, crafts, healing, teaching.
   Farming's yield a head falls as more farm the same land; its harvest comes
@@ -263,41 +272,116 @@ healer's fee for now.
 
 ## 9. Making it fast
 
-**Target:** 500,000 people, a quarter in **0.1 s on 4 cores**; 100 years in
-about 40 s. Tenfold fewer people should take about a tenth of the time.
+### What it has to do
 
-**Is that within reach?** In this project's earlier test a small decision
-for each person took 8.5 billionths of a second in Rust on one core
-(`STATUS.md`). The one here is far richer. Allowing half a millionth of a
-second a person, 60 times as much, 500,000 people take 0.25 s on one core
-and about 0.06 s on four, which leaves the rest for settling. The first step
-of the build measures it.
+Starting from 10 million people and growing to 30 million over a century is
+about 20 million people on average, for 400 quarters: **8 billion
+decisions.**
 
-How:
+| Time for one person's quarter, on one core | 30 million, a quarter, 4 cores | The century, 4 cores |
+|---|---|---|
+| 500 ns (the first guess, written plainly) | 3.8 s | 17 min |
+| 300 ns (**must**) | 2.3 s | 10 min |
+| 100 ns (**target**) | 0.75 s | 3.5 min |
 
-1. **Rust**, in a crate of its own beside the others (`rust/econ-agents`),
-   needing none of them.
-2. **Small people.** All that a decision reads fits in 64 bytes, one gulp of
-   memory for the processor; the rest (parents, history) sits in another 64
-   that is read only when needed. 500,000 people take about 64 MB.
-3. **Neighbours in memory.** People are kept side by side by place, and put
-   back in order about once a year.
-4. **All cores at once.** Deciding only reads, so people can be shared out
-   among cores freely. Settling is shared out by place.
-5. **Work shared once.** What is the same for everybody in a place (pay by
-   trade, averages, the places heard of there) is worked out once for the
-   place, not by each person.
-6. **Short lists.** At most about a dozen options, never all places or all
-   possible spouses.
-7. **Cheap ways out.** Options that can't happen are dropped before scoring:
-   the healthy don't weigh the healer, the married don't weigh marrying.
-8. **No memory asked for** during a quarter; the dead leave room that the
-   newborn take.
+(A nanosecond, ns, is a billionth of a second.) At the target, 500,000 people
+take about 0.013 s. These are sums, not timings. For comparison, the existing
+engine takes about 585 ns a person a *month* at ten million (PLAN.md, "Rust
+engine", section 11).
 
-**On tables.** People still lie one after another in memory, because that is
-what makes it fast. The change is in who decides: each entry is one person,
-and the decision is written for one person ("I, with my coins and my
-fears"), not for a column.
+### Where the time goes
+
+1. **Thinking:** scoring a dozen options. At first this is nearly all of it.
+2. **Fetching people from memory.** The existing engine's lesson: it goes
+   over its people about fifty times a month, and past the processor's own
+   fast memory it spends its time waiting (PLAN.md, "Rust engine", section
+   6). At the target speed, going over 30 million people once a quarter needs
+   about 5 GB a second, which is comfortable. Four times would need 20, and
+   memory would set the pace again.
+
+So: think less, think many at a time, and fetch each person once.
+
+### The options
+
+**A. The language**
+
+| | Speed | Price |
+|---|---|---|
+| Python | 50 to 100 times too slow | |
+| **Rust, compiled** (proposed) | The base | None: the project knows it |
+| **Rust with vector instructions** (proposed for the scoring) | Perhaps 4 to 8 times on the scoring | One harder piece of code |
+| C or C++ | As Rust | Gives up safety with many cores |
+| Assembly by hand | Perhaps 0 to 20% beyond vector Rust, on the piece rewritten | Rewritten at every change of a rule and for every kind of processor; mistakes are hard to find |
+| Graphics card | Perhaps 10 times or more on the scoring | Needs such a machine (this one has none); births, moves and settling suit it badly |
+
+**Assembly isn't where the speed is.** Rust already becomes assembly; what a
+hand adds is mostly the vector instructions, and Rust can use those
+directly. It also does nothing about waiting for memory. It stays possible:
+one function can be written in assembly inside Rust later, if a profile shows
+the compiler doing badly there.
+
+**B. How people lie in memory**
+
+| | Good | Bad |
+|---|---|---|
+| Objects scattered about | Easy to write | A wait for memory at every person: the slowest |
+| One record a person, side by side | All of a person comes at once; simple | Vector instructions fit badly |
+| A column for each attribute | Vector instructions fit | A person is spread over 25 places in memory |
+| **Blocks of 16 people**, each block with its small columns (proposed) | Both: a person comes at once, and 16 can be scored together | More care in writing it |
+
+**C. What is worked out**
+
+| | Saves | Price |
+|---|---|---|
+| Everybody weighs everything every quarter | Nothing | |
+| **Everybody looks; those with a reason weigh everything** (proposed) | Perhaps two thirds of the thinking | None if the reasons are right |
+| Everybody weighs only once a year | Three quarters | Against the design: people must be able to act in any quarter |
+
+A reason is: something is well short, something has just changed (a birth, a
+death, a lost job, a price), a change is already on their mind, or it is
+their turn to look around, about once a year. The others have decided too:
+to carry on.
+
+**D. More machine**
+
+| | |
+|---|---|
+| **More cores** (built in from the start) | Places are nearly independent, so 32 cores should give most of eight times 4 cores, until memory sets the pace |
+| Several machines | Not needed at this size |
+| One agent for several people | Against the design |
+
+### The proposal
+
+1. **Rust**, in a crate of its own (`rust/econ-agents`), needing none of the
+   others.
+2. **One place at a time, start to finish.** A village of 500 fits in a
+   core's own fast memory, so all four steps of its quarter run while its
+   people are at hand, and they are fetched once a quarter, not fifty times.
+   A city is split into wards. This matters most at 30 million.
+3. **Blocks of 16 people**, kept by place and by home.
+4. **Small people: 64 bytes for all a quarter needs**, with small whole
+   numbers for what needs no more (traits, schooling, the parts of
+   satisfaction), and dates in place of counters (born in quarter 812, not
+   an age rewritten every quarter). Rarely needed things lie apart. 30
+   million take about 2.5 GB, so a pair of runs fits this 15 GB machine.
+5. **Homes hold the family.** The purse, the food store, the couple and
+   their small children belong to a home, whose people lie side by side. No
+   searching memory for a spouse.
+6. **Look first, weigh if there is a reason** (C above).
+7. **Vector scoring:** 16 people at once where the processor can (as here),
+   8 or 4 elsewhere, with the same results.
+8. **Shared work once a place:** pay by trade, averages, the places heard of.
+9. **Whole numbers for coins and totals**, so that sums come out the same on
+   any number of cores.
+10. **Room set aside at the start** for growth; none asked for during a
+    quarter. (At ten million, asking for memory cost the existing engine
+    minutes.)
+
+**Rules are written for one person, away from the layout.** A rule says "I,
+with my coins and my fears"; how people lie in memory is hidden behind it.
+So the layout can still change without rewriting the rules, and so can the
+scoring, even to a graphics card. That is the protection against having
+chosen wrong today.
 
 **Luck of their own.** Each person's chance comes from the run's seed, who
 they are, the quarter and the question asked. So a run gives the same result
@@ -307,6 +391,22 @@ luck until the event touches someone.
 **The narrow door.** People see the world only through what a place posts,
 and change it only through requests. Anything that can post and settle can
 hold them, the existing engine included, later.
+
+### Choosing by measuring
+
+The gains above are estimates. Before step 1, a small throwaway trial with
+made-up people, the real size of a person and a scoring of about the real
+weight:
+
+| Tried | At | Timed on |
+|---|---|---|
+| Records, columns, blocks of 16 | 500,000, 10 and 30 million | 1 and 4 cores |
+| One person at a time, and by vector | the same | the same |
+| Everybody weighing, and only those with a reason | the same | the same |
+| One place at a time, and step by step over everybody | the same | the same |
+
+The fastest wins, unless a simpler one comes within a quarter of it. Then the
+simpler one does.
 
 ## 10. How we would know it works
 
@@ -323,7 +423,7 @@ hold them, the existing engine included, later.
 | Bad harvest | The poor leave first; marriages and births fall, then recover |
 | Plague | Pay rises, survivors marry and move into empty places |
 | Slump in crafts | Craftsmen change trade over some quarters, not at once |
-| Speed | Timed at 100,000, 300,000 and 500,000 people at every step |
+| Speed | Timed at 500,000, 10 and 30 million people at every step; a step that slows a person's quarter past 300 ns is not done |
 
 **Herding is expected, but should look like life.** A rush should build up and
 die down over several quarters. What would be wrong is a whole country
@@ -334,8 +434,9 @@ change.
 
 ## 11. Order of work, once agreed
 
+0. **The trial** (section 9), which settles the layout. Thrown away after.
 1. **People and time:** the person, ageing, births and deaths, satisfaction
-   worked out and nothing decided. Timed at 500,000.
+   worked out and nothing decided. Timed.
 2. **Deciding in a fixed world:** the scoring, the urge and the threshold,
    with the healer, saving and changing trade. Timed again.
 3. **Moving.**
