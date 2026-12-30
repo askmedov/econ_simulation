@@ -1,13 +1,13 @@
 //! New market towns where the country fills up (Python's `NewTownsConfig`).
 //!
 //! A region starts with one market town for so many country people. As the
-//! country fills, new villages and all (see `settling`), more people live
-//! far from a market than one town can well serve. Then a lord lays out
-//! plots and a market place beside a village there, and craftsmen, families
-//! with little land, grain dealers and moneylenders come to live by its
-//! trade. From then on it is a market town like any other: the villages it
-//! is the nearest market for trade there, and people move in from the
-//! country.
+//! country fills, new villages and all (see `settling`), more people live far
+//! from a market than one town can well serve. Then a lord lays out plots and
+//! a market place beside a village there, for the rents and tolls (see
+//! `dues`), and craftsmen, families with little land, grain dealers and
+//! moneylenders come to live by its trade. From then on it is a market town
+//! like any other: the villages it is the nearest market for trade there, and
+//! people move in from the country.
 //!
 //! The sites are found from the map alone, as those for new villages are,
 //! and listed after them, so every run on a map has the same ones under the
@@ -17,6 +17,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::config::{Config, NewTownsConfig, VillageConfig};
+use crate::dues::Venture;
 use crate::environment;
 use crate::geography::{self, Geography};
 use crate::grid::div_or;
@@ -262,6 +263,8 @@ pub fn parties(world: &World, config: &Config, streams: &RandomStreams, gone: &[
     let people = rules::people_by_location(&world.population, n);
     let mut ways = Ways::of(config).expect("a sound map");
     let mut ready: Option<Vec<bool>> = None; // (looked for only once a town is to be founded)
+    let mut purses = world.lord.purse.clone();
+    gone.iter().flat_map(|party| &party.paid).for_each(|&(v, coins)| purses[v] -= coins);
     let mut parties = Vec::new();
     for site in &settling.towns {
         let theirs = ways.nearer(site.beside, path_to(config, &site.terrain));
@@ -283,14 +286,42 @@ pub fn parties(world: &World, config: &Config, streams: &RandomStreams, gone: &[
             gone.iter().flat_map(|party| &party.families).for_each(|&h| ready[h] = false);
             ready
         });
+        let lords: Vec<bool> = (0..n).map(|v| from_here[v] && !geo.town[v]).collect();
+        let Some(paid) = venture(world, &country, config).laid_out(&mut purses, &lords, config) else {
+            continue;
+        };
         let party = settling::drawn(ready, &from_here, (site.x, site.y), cfg.party, world, config, rng);
         let Some((families, from)) = party else {
+            paid.iter().for_each(|&(v, coins)| purses[v] += coins); // (nobody to pay)
             continue;
         };
         ways.open(&theirs);
-        parties.push(Party { to: Goal::Town(site.number), families, from });
+        parties.push(Party { to: Goal::Town(site.number), families, from, paid });
     }
     parties
+}
+
+/// What a town for the villages `country` is to a lord: he reckons that it
+/// will grow to as many people for each of theirs as the region's towns
+/// have, and that the grain they send to market will come to it.
+pub fn venture(world: &World, country: &[usize], config: &Config) -> Venture {
+    let geo = &world.geo;
+    let n = world.n_locations();
+    let people = rules::people_by_location(&world.population, n);
+    let all = |towns: bool| (0..n).filter(|&v| geo.town[v] == towns).map(|v| people[v]).sum::<f64>();
+    let theirs: f64 = country.iter().map(|&v| people[v]).sum();
+    let sizes = households::sizes(&world.population, world.households.len());
+    let families = sizes.iter().filter(|&&s| s > 0.0).count() as f64;
+    let townsfolk = theirs * div_or(all(true), all(false), 0.0);
+    let homes = div_or(townsfolk * families, people.iter().sum(), 0.0);
+    let wage = div_or(country.iter().map(|&v| people[v] * world.wage_level[v]).sum(), theirs, 0.0);
+    let price = world.food_price();
+    Venture {
+        families: config.new_towns.party as f64,
+        wage,
+        rents: config.dues.burgage_rent * wage * homes,
+        tolls: config.dues.toll * country.iter().map(|&v| 12.0 * world.sends[v] * price[v]).sum::<f64>(),
+    }
 }
 
 /// The families who would leave for a new town.

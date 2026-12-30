@@ -17,6 +17,7 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::config::{Config, VillageConfig};
+use crate::dues;
 use crate::rng::Rng;
 
 pub const WEATHER_FEATURES: usize = 256; // waves summed to make a weather field
@@ -57,6 +58,9 @@ pub struct Geography {
     /// `new_towns`), and what carting there costs. People still go there for
     /// news and for goods that come that way. None where nothing changed.
     pub went_to: Vec<Option<(usize, f64)>>,
+    /// The toll its market town takes on what is carted between them, as a
+    /// share of its price (see `dues`; none in a town itself).
+    pub toll: Vec<f64>,
     pub pasture: Vec<f64>, // animals it can winter, against the usual
     pub woods: Vec<f64>,   // woods it can hold, against the usual
     pub forage: Vec<f64>,  // famine foods to be found, against the usual
@@ -179,6 +183,8 @@ pub fn build(config: &Config) -> Result<Geography, String> {
     } else {
         (vec![config.town.transport; n], vec![0; n])
     };
+    let pays = |v: usize| cfg.enabled && !town[v] && market[v] >= 0;
+    let toll = (0..n).map(|v| if pays(v) { dues::toll(config, market[v] as usize) } else { 0.0 }).collect();
     let spec = |f: fn(&crate::config::TerrainSpec) -> f64| terrain.iter().map(|&t| f(&cfg.terrains[t])).collect();
     Ok(Geography {
         pasture: spec(|t| t.pasture),
@@ -191,6 +197,7 @@ pub fn build(config: &Config) -> Result<Geography, String> {
         transport,
         market,
         went_to,
+        toll,
         on_map: cfg.enabled,
         town,
         border,

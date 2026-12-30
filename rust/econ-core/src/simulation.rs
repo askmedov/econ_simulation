@@ -8,6 +8,7 @@ use crate::config::Config;
 use crate::council;
 use crate::crafts;
 use crate::credit;
+use crate::dues;
 use crate::economy::{self, Needs, Workforce};
 use crate::environment;
 use crate::events::{self, EventState, Weather};
@@ -189,8 +190,13 @@ impl Simulation {
                 None => "Founded on empty land",
             };
             let trade = f.trade.map_or(String::new(), |villages| format!("; {villages} villages now trade there"));
+            let outlay = if f.outlay > 0.0 {
+                format!("; the lords around laid out {:.0} coins", f.outlay)
+            } else {
+                String::new()
+            };
             let message = format!(
-                "{what} by {} families ({} people), most of them from {}{trade}",
+                "{what} by {} families ({} people), most of them from {}{trade}{outlay}",
                 f.families, f.people, self.world.names[f.from]
             );
             self.note(Some(f.place), &message);
@@ -208,6 +214,7 @@ impl Simulation {
 
     pub fn step(&mut self) -> MonthRecord {
         let alive_at_start = !self.extinct();
+        self.world.dues.flows = dues::Flows::default();
         let founding = self.found_villages();
         // (what is drawn for every place, a new village draws for itself)
         let old_places = self.world.settling.as_ref().map_or(usize::MAX, |s| s.first);
@@ -921,6 +928,14 @@ impl Simulation {
                 world.dealers_cash[to[v]] += (imported[v] - exported[v]) * food_price[v];
                 world.dealers_grain[to[v]] += brought[v] - imported[v] + exported[v];
             }
+            // (and the toll on what they carted, where a town's lord takes one)
+            for v in (0..n).filter(|&v| world.geo.toll[v] > 0.0) {
+                let toll = world.geo.toll[v] * (imported[v] + exported[v]) * food_price[v];
+                let paid = toll.min(world.dealers_cash[to[v]].max(0.0));
+                world.dealers_cash[to[v]] -= paid;
+                world.lord.purse[to[v]] += paid;
+                world.dues.flows.tolls += paid;
+            }
             between = towns::between_towns(
                 &mut world.dealers_grain,
                 &mut world.dealers_cash,
@@ -1314,6 +1329,25 @@ impl Simulation {
             config,
             has_lenders.then_some(&mut world.lenders),
         );
+        // Once a year, after harvest, the lords who founded places collect
+        // their rents.
+        world.dues.plot_rent.clone_from(&rent_per_plot);
+        let mut rent_grain = vec![0.0; n];
+        if config.dues.enabled && month_of_year == config.dues.rent_month {
+            rent_grain = dues::collect_rents(
+                &mut world.dues,
+                &mut world.households,
+                &mut world.lord,
+                world.month,
+                &world.geo,
+                &world.wage_level,
+                &food_price,
+                &famine,
+                &alive,
+                &coin_target,
+                config,
+            );
+        }
         // Once a year, after harvest, the state collects its tax in coin (or
         // seizes grain from families without the coins).
         let mut state_tax = lords::TaxTake { coins: vec![0.0; n], grain: vec![0.0; n] };
@@ -1467,10 +1501,12 @@ impl Simulation {
         // How well a family can live here: by its wage, or by what the land
         // yields per person after seed and the lord's share (a place thinned
         // by famine has land to spare, and marries and draws people).
+        let rent_share = world.dues.rent_share(world.month, &world.geo, &config.dues);
         let prospects: Vec<f64> = (0..n)
             .map(|v| {
-                // (the land the town lenders took yields to them, as the demesne to the lord)
-                let lord_part = div_or(world.lord.land[v] + world.lenders.land[v], world.land[v], 0.0);
+                // (the land the town lenders took yields to them, as the demesne
+                // to the lord; and a new village pays its founder rent)
+                let lord_part = div_or(world.lord.land[v] + world.lenders.land[v], world.land[v], 0.0) + rent_share[v];
                 let land_cover = div_or(
                     (normal_gross[v] - seed_needed[v] / 12.0) * (1.0 - (1.0 - config.food.labor_share) * lord_part),
                     need[v],
@@ -1619,7 +1655,9 @@ impl Simulation {
         // (a town is not judged by its farmland)
         let mut land_seen = usual_to_farm.clone();
         // (nor by its lord: its rents, tolls and dues count as an ordinary take)
-        let mut take_seen: Vec<f64> = (0..n).map(|v| to_lord[v] + to_lenders[v]).collect();
+        let land_part = |v: usize| (1.0 - config.food.labor_share) * (1.0 - owners[v]);
+        let mut take_seen: Vec<f64> =
+            (0..n).map(|v| to_lord[v] + to_lenders[v] + rent_share[v] * land_part(v)).collect();
         if has_towns {
             for v in (0..n).filter(|&v| is_town[v]) {
                 land_seen[v] = people[v] / config.environment.people_per_plot;
@@ -1921,6 +1959,10 @@ impl Simulation {
             lord_purse: sum(&world.lord.purse),
             state_tax: sum(&state_tax.coins),
             tax_grain: sum(&state_tax.grain),
+            laid_out: world.dues.flows.laid_out,
+            new_rents: world.dues.flows.rents,
+            new_rent_grain: sum(&rent_grain),
+            tolls: world.dues.flows.tolls,
             state_purse: sum(&world.lord.state_purse),
             food_requisitioned: sum(&requisitioned),
             town_price: mean(&town_price),
@@ -2404,6 +2446,7 @@ fn trade(
                 let b = seller.expect("a business makes every good that is carted");
                 let mut cash = world.cash.column(b);
                 let mut asked = demand.column(product);
+                let mut tolls = vec![0.0; n];
                 towns::settle(
                     cart,
                     product,
@@ -2414,7 +2457,12 @@ fn trade(
                     &sale.sold,
                     &spent_at,
                     &sale.demand,
+                    &mut tolls,
                 );
+                for v in 0..n {
+                    world.lord.purse[v] += tolls[v];
+                    world.dues.flows.tolls += tolls[v];
+                }
                 world.stock.set_column(product, &stock);
                 world.cash.set_column(b, &cash);
                 demand.set_column(product, &asked);

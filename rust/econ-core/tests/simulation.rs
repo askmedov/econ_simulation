@@ -62,6 +62,7 @@ fn food_is_accounted_for() {
             - r.food_to_seed
             - r.food_rent
             - r.tax_grain
+            - r.new_rent_grain
             - r.food_requisitioned
             - r.grain_exported
             - r.food_emigrated;

@@ -179,7 +179,7 @@ pub fn charity(lords: &mut Lords, gap: &[f64], location: &[u32], famine: &[bool]
     gap.iter().zip(location).map(|(&g, &l)| g * share[l as usize]).collect()
 }
 
-/// The state's take, per place.
+/// What the state (or a lord) takes, per place.
 #[derive(Clone, Debug)]
 pub struct TaxTake {
     pub coins: Vec<f64>,
@@ -207,17 +207,40 @@ pub fn collect_state_tax(
 ) -> TaxTake {
     let cfg = &config.state;
     let n = wage.len();
-    let mut coins = vec![0.0; n];
-    let mut grain = vec![0.0; n];
     if !cfg.enabled {
-        return TaxTake { coins, grain };
+        return TaxTake { coins: vec![0.0; n], grain: vec![0.0; n] };
     }
-    for h in 0..households.len() {
+    let due: Vec<Option<f64>> = (0..households.len())
+        .map(|h| {
+            let v = households.location[h] as usize;
+            Some(if living.is_some_and(|l| !l[h]) || (cfg.remit_in_famine && famine[v]) {
+                0.0
+            } else {
+                cfg.hearth_tax_months * wage[v] + cfg.land_tax * households.land[h] * rent_per_plot[v]
+            })
+        })
+        .collect();
+    let take = collect(households, &due, food_price, keep, n);
+    for v in 0..n {
+        lords.state_purse[v] += take.coins[v];
+    }
+    take
+}
+
+/// Each family pays what it has `due` (None: it isn't asked, and nothing of
+/// its own is touched): in coins, but not out of those it must `keep`; for
+/// the rest grain is taken at the market price, and what it still can't pay
+/// is let go. Returns what was taken per place (of `n`).
+pub fn collect(
+    households: &mut Households,
+    due: &[Option<f64>],
+    food_price: &[f64],
+    keep: Option<&[f64]>,
+    n: usize,
+) -> TaxTake {
+    let (mut coins, mut grain) = (vec![0.0; n], vec![0.0; n]);
+    for (h, due) in due.iter().enumerate().filter_map(|(h, due)| due.map(|due| (h, due))) {
         let v = households.location[h] as usize;
-        let mut due = cfg.hearth_tax_months * wage[v] + cfg.land_tax * households.land[h] * rent_per_plot[v];
-        if living.is_some_and(|l| !l[h]) || (cfg.remit_in_famine && famine[v]) {
-            due = 0.0;
-        }
         let can_pay = households.money[h] - keep.map_or(0.0, |k| k[h]);
         let paid = due.min(can_pay.max(0.0));
         households.money[h] -= paid;
@@ -226,9 +249,6 @@ pub fn collect_state_tax(
         households.grain[h] -= seized;
         coins[v] += paid;
         grain[v] += seized;
-    }
-    for v in 0..n {
-        lords.state_purse[v] += coins[v];
     }
     TaxTake { coins, grain }
 }

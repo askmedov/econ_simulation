@@ -136,6 +136,7 @@ def write_config(config: Config) -> str:
         planning=replace(config.planning, enabled=False),
         settling=replace(config.settling, enabled=False),
         new_towns=replace(config.new_towns, enabled=False),
+        dues=replace(config.dues, enabled=False),
         environment=replace(config.environment, thin_woods_cost=False),
     )
     json.dump(json.loads(json.dumps(dataclasses.asdict(rules))), handle)

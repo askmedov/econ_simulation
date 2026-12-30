@@ -246,6 +246,11 @@ STARTS: tuple[Start, ...] = (
         set=(("new_towns.lenders", False),),
     ),
     Start(
+        "no-dues",
+        "Lords found villages and towns for nothing, and take no rents or tolls there",
+        set=(("dues.enabled", False),),
+    ),
+    Start(
         "large-families",
         "However many of their children live, couples take all who come",
         set=(("planning.enabled", False),),

@@ -876,6 +876,7 @@ fn run_case(fx: &Fixture, function: &str, a: &Value, out: &Value) {
                 &vecf(&a["sold"]),
                 &vecf(&a["spent"]),
                 &vecf(&a["asked"]),
+                &mut vec![0.0; n],
             );
             check(&stock, &out["stock"], &what);
             check(&cash, &out["cash"], &what);

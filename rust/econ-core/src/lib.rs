@@ -15,6 +15,7 @@ pub mod config;
 pub mod council;
 pub mod crafts;
 pub mod credit;
+pub mod dues;
 pub mod economy;
 pub mod environment;
 pub mod events;

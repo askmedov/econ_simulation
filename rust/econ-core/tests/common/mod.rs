@@ -202,6 +202,7 @@ pub fn carts(v: &Value, products: usize) -> Carts {
         src: vecf(&v["src"]).iter().map(|&x| x as usize).collect(),
         dst: vecf(&v["dst"]).iter().map(|&x| x as usize).collect(),
         goods: Grid::from_rows(&rows, products),
+        toll: vec![(0.0, 0); rows.len()], // (Python has no tolls)
     }
 }
 
@@ -214,6 +215,7 @@ pub fn geography(v: &Value) -> Geography {
         transport: vecf(&v["transport"]),
         market: veci(&v["market"]),
         went_to: vec![None; veci(&v["market"]).len()],
+        toll: vec![0.0; veci(&v["market"]).len()],
         pasture: vecf(&v["pasture"]),
         woods: vecf(&v["woods"]),
         forage: vecf(&v["forage"]),

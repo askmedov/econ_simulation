@@ -220,23 +220,23 @@ pub fn supply_lines(config: &Config, geo: &Geography, lacking: &[Vec<bool>]) -> 
         // The legs, each way: a village and its market town, and the routes.
         let carriage = config.products[p].carriage;
         let mut legs: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
-        let mut join = |a: usize, b: usize, way: f64| {
-            let leg = (1.0 + (way * carriage).min(0.9)) * (1.0 + margin);
+        let mut join = |a: usize, b: usize, way: f64, toll: f64| {
+            let leg = (1.0 + (way * carriage + toll).min(0.9)) * (1.0 + margin);
             legs[a].push((b, leg));
             legs[b].push((a, leg));
         };
         for v in 0..n {
             let m = geo.market[v];
             if !geo.town[v] && m >= 0 && geo.transport[v].is_finite() {
-                join(v, m as usize, geo.transport[v]);
+                join(v, m as usize, geo.transport[v], geo.toll[v]);
             }
             if let Some((town, way)) = geo.went_to[v] {
-                join(v, town, way);
+                join(v, town, way, 0.0); // (an old town, which asks no toll)
             }
         }
         let r = &geo.routes;
         for k in 0..r.len() {
-            join(r.a[k], r.b[k], r.cost[k]);
+            join(r.a[k], r.b[k], r.cost[k], 0.0);
         }
         // From every place that makes it at once, through those that don't.
         let made_in = |v: usize| !lacking[v][b];

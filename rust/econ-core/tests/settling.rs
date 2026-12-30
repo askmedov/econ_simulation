@@ -267,7 +267,9 @@ fn the_chronicle_tells_of_a_new_village_and_where_its_people_came_from() {
     sim.run();
     let founded: Vec<_> = sim.chronicle.entries.iter().filter(|e| e.kind == "founded").collect();
     assert!(!founded.is_empty());
-    assert!(founded[0].places.iter().all(|d| d.place.starts_with("Newland") && d.what.contains("most from")));
+    assert!(founded[0].places.iter().all(|d| d.place.starts_with("Newland")
+        && d.what.contains("most from")
+        && d.what.contains("the lords around laid out")));
     let years: Vec<String> = (1..=3).map(|y| econ_core::chronicle::year_line(&sim.records, y)).collect();
     assert!(years.iter().any(|line| line.contains("new village")), "{years:?}");
 }

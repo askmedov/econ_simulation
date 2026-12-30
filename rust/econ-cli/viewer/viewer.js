@@ -1347,6 +1347,7 @@
       { key: "land_foreclosed", label: "Land taken for debts", unit: `plots a ${EVERY}`, fmt: fmtLevel },
       { key: "landless", label: "Landless", unit: "people in families with no land", fmt: fmtInt },
       { key: "interest_rate", label: "Interest rate", unit: "a year, averaged over people", fmt: (v) => fmtPct(v) },
+      { key: "lord_purse", label: "Lords' coins", unit: "in their purses", fmt: fmtInt },
       { key: "lenders_coins", label: "Town lenders' coins", unit: "in their purses", fmt: fmtInt },
       { key: "lenders_claims", label: "Owed to town lenders", unit: "coins", fmt: fmtInt },
       { key: "lenders_lent", label: "Lent by town lenders", unit: `coins a ${EVERY}`, fmt: fmtInt },
@@ -1357,6 +1358,12 @@
       { key: "lenders_land_taken", label: "Land taken by town lenders", unit: `plots a ${EVERY}`, fmt: fmtLevel },
       { key: "lenders_land_sold", label: "Land sold on by town lenders", unit: `plots a ${EVERY}, to families`, fmt: fmtLevel },
       { key: "lenders_rent", label: "Grain from town lenders' land", unit: `rations a ${EVERY}, their share of the harvest`, fmt: fmtInt },
+    ] },
+    { group: "Lords of the new places", note: "What the lords who founded villages and market towns since the start paid for them, and what they get back, each over the last twelve months.", items: [
+      { label: "Laid out for new places", unit: "coins a year, to those who build them", make: (r) => lastYear(r.laid_out), fmt: fmtInt },
+      { label: "Rents in the new places", unit: "coins a year", make: (r) => lastYear(r.new_rents), fmt: fmtInt },
+      { label: "Rent paid in grain", unit: "rations a year, from families without the coins", make: (r) => lastYear(r.new_rent_grain), fmt: fmtInt },
+      { label: "Tolls in the new towns", unit: "coins a year", make: (r) => lastYear(r.tolls), fmt: fmtInt },
     ] },
     { group: "Towns, trades and beyond", items: [
       { key: "town_people", label: "People in the towns", fmt: fmtInt },

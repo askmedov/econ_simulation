@@ -5,6 +5,7 @@ use crate::coal::Coal;
 use crate::config::{Config, VillageConfig};
 use crate::council::{self, Councils};
 use crate::crafts;
+use crate::dues::Dues;
 use crate::economy::{self, Needs};
 use crate::environment;
 use crate::events::{ActiveEvent, LastStarted};
@@ -83,6 +84,8 @@ pub struct World {
     pub supply: Vec<Option<crafts::SupplyLine>>,
     /// The market towns' moneylenders (see `finance`).
     pub lenders: Lenders,
+    /// What lords lay out for the places they found, and take there (see `dues`).
+    pub dues: Dues,
     /// The yearly interest rate on debts in each place.
     pub interest: Vec<f64>,
     /// What each place knows of its trades, and how readily it learns (see `technology`).
@@ -197,6 +200,7 @@ impl World {
             lacking: _,
             supply: _,
             lenders,
+            dues,
             interest,
             knowledge,
             around: _,
@@ -227,6 +231,7 @@ impl World {
         let nearest = geo.market[place];
         let has_lenders = nearest >= 0 && lenders.town.get(nearest as usize) == Some(&nearest);
         lenders.add_place(if has_lenders { nearest } else { geo.first_market()[place] });
+        dues.add_place();
         knowledge.add_place();
         if let Some(coal) = coal {
             coal.add_place();
@@ -555,6 +560,7 @@ pub fn create_world(config: &Config, streams: &mut RandomStreams) -> Result<Worl
         lacking,
         supply,
         lenders,
+        dues: Dues::none(n),
         interest: vec![config.credit.interest; n],
         knowledge,
         around,

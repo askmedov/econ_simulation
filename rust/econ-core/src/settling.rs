@@ -1,13 +1,13 @@
 //! New villages on empty land (Python's `SettlingConfig`).
 //!
-//! The villages of a region leave gaps between them that nobody farms:
-//! woods, heaths, wet ground. As the country around such a gap fills up,
-//! someone (a lord who wants tenants, a man with a name for it) opens it to
-//! settlers, and farming families short of land come from the villages near
-//! by to clear it. They bring their stores, tools and ways of working;
-//! the first years they live as much from those as from their fields, and
-//! clear more land every year. From then on theirs is a village like any
-//! other: people marry, die and move there as elsewhere.
+//! The villages of a region leave gaps between them that nobody farms: woods,
+//! heaths, wet ground. As the country around such a gap fills up, a lord who
+//! wants tenants opens it to settlers, if what they will pay him is worth
+//! what he lays out for them (see `dues`), and farming families short of land
+//! come from the villages near by to clear it. They bring their stores, tools
+//! and ways of working; the first years they live as much from those as from
+//! their fields, and clear more land every year. From then on theirs is a
+//! village like any other: people marry, die and move there as elsewhere.
 //!
 //! The gaps are found from the map alone, so every run on a map has the
 //! same sites under the same names, whichever of them it settles and when.
@@ -17,6 +17,7 @@ use std::collections::{BinaryHeap, HashMap};
 
 use crate::config::{Config, SettlingConfig, VillageConfig};
 use crate::crafts;
+use crate::dues::Venture;
 use crate::environment;
 use crate::geography::{self, Geography};
 use crate::grid::div_or;
@@ -95,6 +96,9 @@ pub struct Party {
     pub families: Vec<usize>,
     /// The place most of them leave.
     pub from: usize,
+    /// What the lords of the places around lay out for them, each from his
+    /// purse (see `dues`).
+    pub paid: Vec<(usize, f64)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -117,6 +121,8 @@ pub struct Founded {
     pub again: bool,
     /// The villages that trade in it from now on, if it is a market town.
     pub trade: Option<usize>,
+    /// Coins the lords laid out for it.
+    pub outlay: f64,
 }
 
 /// Whom this month's founders left, and where they went, per place.
@@ -329,6 +335,7 @@ pub fn parties(world: &World, config: &Config, streams: &RandomStreams) -> Vec<P
         .filter(|&v| !geo.town[v] && people[v] == 0.0 && world.land[v] > 0.0)
         .map(|v| (Goal::Village(v), geo.x[v], geo.y[v]));
     let mut ready: Option<Vec<bool>> = None; // (looked for only once somewhere is opened)
+    let mut purses = world.lord.purse.clone();
     let mut parties = Vec::new();
     for (to, x, y) in empty.chain(died_out) {
         let away: Vec<f64> = (0..n).map(|v| (geo.x[v] - x).hypot(geo.y[v] - y)).collect();
@@ -344,9 +351,28 @@ pub fn parties(world: &World, config: &Config, streams: &RandomStreams) -> Vec<P
         if rng.random() >= opening_chance(crowding, cfg) {
             continue;
         }
+        // (a lord reckons on what all its land will bring once it is cleared)
+        let land = match to {
+            Goal::Village(v) => world.land[v] + settling.waste[v],
+            _ => settling.sites.iter().find(|s| Goal::Site(s.number) == to).expect("an empty site").land,
+        };
+        let by_land = |worth: &[f64]| {
+            let all: f64 = (0..n).filter(|&v| near[v]).map(|v| world.land[v] * worth[v]).sum();
+            div_or(all, within(&world.land), 0.0)
+        };
+        let venture = Venture {
+            families: cfg.party as f64,
+            wage: by_land(&world.wage_level),
+            rents: config.dues.land_rent * land * by_land(&world.dues.plot_rent),
+            tolls: 0.0,
+        };
+        let Some(paid) = venture.laid_out(&mut purses, &near, config) else {
+            continue;
+        };
         let ready = ready.get_or_insert_with(|| who_would_go(world, settling, config));
-        if let Some((families, from)) = drawn(ready, &near, (x, y), cfg.party, world, config, rng) {
-            parties.push(Party { to, families, from });
+        match drawn(ready, &near, (x, y), cfg.party, world, config, rng) {
+            Some((families, from)) => parties.push(Party { to, families, from, paid }),
+            None => paid.iter().for_each(|&(v, coins)| purses[v] += coins), // (nobody to pay)
         }
     }
     parties
@@ -396,6 +422,9 @@ fn who_would_go(world: &World, settling: &Settling, config: &Config) -> Vec<bool
     let farm_it = market::by_household(pop, hh.len(), |i| (pop.job[i] == farming) as u8 as f64);
     let size = households::sizes(pop, hh.len());
     let has = stakes(world, config);
+    // (what is theirs of a harvest there once they pay rent for the land)
+    let rent = if config.dues.enabled { config.dues.land_rent } else { 0.0 };
+    let theirs = 1.0 - (1.0 - config.food.labor_share) * rent;
     (0..hh.len())
         .map(|h| {
             let v = hh.location[h] as usize;
@@ -406,7 +435,7 @@ fn who_would_go(world: &World, settling: &Settling, config: &Config) -> Vec<bool
                 && hh.debt[h] <= 0.0
                 && !world.geo.town[v]
                 && has[h].stores >= cfg.stake_months * has[h].need
-                && settling.on_fresh_land[v] > cfg.better * settling.on_hire[v]
+                && theirs * settling.on_fresh_land[v] > cfg.better * settling.on_hire[v]
         })
         .collect()
 }
@@ -503,10 +532,30 @@ pub fn found(world: &mut World, config: &mut Config, parties: &[Party]) -> Resul
             (settle(world, party, place, &mut founding.left, config), None)
         };
         founding.arrived[place] += people;
+        if place >= world.settling.as_ref().expect("there are sites").first {
+            world.dues.founded[place] = Some(world.month);
+        }
+        let outlay = pay_settlers(world, place, &party.paid);
         let families = party.families.len();
-        founding.villages.push(Founded { place, families, people, from: party.from, again, trade });
+        founding.villages.push(Founded { place, families, people, from: party.from, again, trade, outlay });
     }
     Ok(founding)
+}
+
+/// What the lords lay out for a new place (`paid`, each from his purse) pays
+/// the families who have come to it, who build it. Returns coins.
+fn pay_settlers(world: &mut World, place: usize, paid: &[(usize, f64)]) -> f64 {
+    let outlay: f64 = paid.iter().map(|&(_, coins)| coins).sum();
+    if outlay > 0.0 {
+        paid.iter().for_each(|&(v, coins)| world.lord.purse[v] -= coins);
+        let hh = &mut world.households;
+        let size = households::sizes(&world.population, hh.len());
+        let builders: Vec<usize> =
+            (0..hh.len()).filter(|&h| hh.location[h] as usize == place && size[h] > 0.0).collect();
+        builders.iter().for_each(|&h| hh.money[h] += outlay / builders.len() as f64);
+        world.dues.flows.laid_out += outlay;
+    }
+    outlay
 }
 
 /// Families in a new home.

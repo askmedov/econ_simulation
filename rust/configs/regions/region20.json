@@ -1233,6 +1233,15 @@
   "stake_months": 3.0,
   "lenders": true
  },
+ "dues": {
+  "enabled": true,
+  "outlay_months": 6.0,
+  "free_years": 5.0,
+  "rent_month": 9,
+  "land_rent": 0.3333333333333333,
+  "burgage_rent": 0.3,
+  "toll": 0.01
+ },
  "products": [
   {
    "name": "food",

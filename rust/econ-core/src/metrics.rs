@@ -166,6 +166,13 @@ pub struct MonthRecord {
     pub state_tax: f64,
     /// Rations seized from families who couldn't pay the state's tax.
     pub tax_grain: f64,
+    /// What the lords who found villages and towns laid out for them, and
+    /// what they took there in rents (in coins, and in rations from those
+    /// without) and tolls (see `dues`).
+    pub laid_out: f64,
+    pub new_rents: f64,
+    pub new_rent_grain: f64,
+    pub tolls: f64,
     /// Coins the state has taken out of the village.
     pub state_purse: f64,
     /// Rations soldiers or raiders took from families and farms.
@@ -568,6 +575,10 @@ impl MonthRecord {
         f("new_village_people", Cell::Float(self.new_village_people));
         f("new_towns", Cell::Int(self.new_towns));
         f("new_town_people", Cell::Float(self.new_town_people));
+        f("laid_out", Cell::Float(self.laid_out));
+        f("new_rents", Cell::Float(self.new_rents));
+        f("new_rent_grain", Cell::Float(self.new_rent_grain));
+        f("tolls", Cell::Float(self.tolls));
         f("farmland", Cell::Float(self.farmland));
         f("food_emigrated", Cell::Float(self.food_emigrated));
         f("food_stock", Cell::Float(self.food_stock));

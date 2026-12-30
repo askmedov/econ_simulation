@@ -527,6 +527,20 @@ pub struct NewTownsConfig {
     pub lenders: bool,
 }
 
+/// What lords lay out for the places they found, and the rents and tolls
+/// they take there (see `dues.rs`; Python's `DuesConfig`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DuesConfig {
+    pub enabled: bool,
+    pub outlay_months: f64,
+    pub free_years: f64,
+    pub rent_month: i64,
+    pub land_rent: f64,
+    pub burgage_rent: f64,
+    pub toll: f64,
+}
+
 /// The country around a region, and whom it can send (see `around.rs`;
 /// Python's `AroundConfig`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -673,6 +687,7 @@ pub struct Config {
     pub planning: PlanningConfig,
     pub settling: SettlingConfig,
     pub new_towns: NewTownsConfig,
+    pub dues: DuesConfig,
     pub products: Vec<ProductSpec>,
     pub businesses: Vec<BusinessSpec>,
     pub events: Vec<EventSpec>,

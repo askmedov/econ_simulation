@@ -32,5 +32,6 @@
 {"name":"no-new-villages","about":"Empty land stays empty: nobody founds a village","set":[["settling.enabled",false]],"scale":[]},
 {"name":"no-new-towns","about":"A region keeps the market towns it starts with: nobody founds another","set":[["new_towns.enabled",false]],"scale":[]},
 {"name":"lenders-stay","about":"New market towns have no moneylenders: the old towns' go on lending there","set":[["new_towns.lenders",false]],"scale":[]},
+{"name":"no-dues","about":"Lords found villages and towns for nothing, and take no rents or tolls there","set":[["dues.enabled",false]],"scale":[]},
 {"name":"large-families","about":"However many of their children live, couples take all who come","set":[["planning.enabled",false]],"scale":[]}
 ]

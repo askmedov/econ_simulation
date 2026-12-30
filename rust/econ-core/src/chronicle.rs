@@ -545,7 +545,17 @@ impl Chronicle {
             self.note(r, 3, "invention", what, people, if n > 1 { details } else { Vec::new() }, listed);
         }
         let who = |f: &Founded| {
-            format!("{} people in {} families, most from {}", thousands(f.people as i64), f.families, names[f.from])
+            let who = format!(
+                "{} people in {} families, most from {}",
+                thousands(f.people as i64),
+                f.families,
+                names[f.from]
+            );
+            if f.outlay > 0.0 {
+                format!("{who}; the lords around laid out {} coins", thousands(f.outlay as i64))
+            } else {
+                who
+            }
         };
         // Market towns founded: each one matters to the country around it.
         for f in m.founded {

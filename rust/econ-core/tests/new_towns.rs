@@ -109,7 +109,7 @@ fn totals(world: &World) -> Vec<f64> {
     let sum = |v: &[f64]| v.iter().sum::<f64>();
     vec![
         world.population.count.iter().map(|&c| c as f64).sum(),
-        world.village_money(),
+        world.money(), // (what the lords lay out comes from their purses)
         sum(&hh.grain) + sum(&world.dealers_grain),
         sum(&hh.animals),
         sum(&hh.land),
@@ -273,6 +273,7 @@ fn villages_and_towns_founded_in_the_same_autumn_all_find_their_place() {
     both.settling.stake_months = 0.0;
     both.settling.better = 0.0;
     both.environment.people_per_plot *= 0.8;
+    both.dues.enabled = false; // (the lords can't pay for them all at once)
     let (mut sim, towns) = about_to_leave(&both);
     let mut config = (*sim.config).clone();
     let mut parties = settling::parties(&sim.world, &config, &RandomStreams::new(7));

@@ -1324,6 +1324,51 @@ class NewTownsConfig:
 
 
 @dataclass(frozen=True)
+class DuesConfig:
+    """Rents and tolls: what the lords who found new villages and market
+    towns lay out for them, and what they take. (Rust only.)
+
+    A lord who settles people on empty land or lays out a town pays them
+    for the houses, roads, mill and market place they build: `outlay_months`
+    of the customary wage a family. The lords of the villages the settlers
+    come from raise it between them from their purses. Nobody founds a
+    place they can't raise it for, or that isn't worth it: he reckons on
+    the rents and tolls it will bring once it has grown, at as many years'
+    worth as land sells for (CreditConfig.years_purchase), less the first
+    `free_years`, when he asks no rent.
+
+    From then on, in `rent_month` (Michaelmas, after the harvest) families
+    in a new village pay him `land_rent` of what the use of their land is
+    worth a year, in coins: less than the old villages' lords take of the
+    harvest, for new land was let on lighter terms and without labour days.
+    Families in a new town pay `burgage_rent` months of the customary wage
+    for their plot. Those without the coins pay in grain, and in a famine he
+    lets it go.
+
+    From the first day he takes a `toll` in his town on what merchants cart
+    between it and its villages: a share of its price, out of what the
+    seller gets. Goods are carted only where they fetch that much more.
+    Merchants of other towns trade free of it, as burgesses did. (Toll
+    schedules asked a halfpenny on a cartload of corn, a farthing on a
+    quarter that came by water: under half a percent. Stalls, pitching and
+    other goods cost more.)
+
+    What he takes he spends as other lords do, most of it in his town. The
+    old villages' lords take their share of the harvest as before, and what
+    the old towns pay is in the prices they start with.
+
+    Off, lords found places for nothing and take nothing from them."""
+
+    enabled: bool = True
+    outlay_months: float = 6.0
+    free_years: float = 5.0
+    rent_month: int = 9
+    land_rent: float = 1 / 3
+    burgage_rent: float = 0.3
+    toll: float = 0.01
+
+
+@dataclass(frozen=True)
 class AroundConfig:
     """The country around a region: whom it can send. (Rust only.)
 
@@ -1688,6 +1733,7 @@ class Config:
     planning: PlanningConfig = field(default_factory=PlanningConfig)
     settling: SettlingConfig = field(default_factory=SettlingConfig)
     new_towns: NewTownsConfig = field(default_factory=NewTownsConfig)
+    dues: DuesConfig = field(default_factory=DuesConfig)
     products: tuple[ProductSpec, ...] = DEFAULT_PRODUCTS
     businesses: tuple[BusinessSpec, ...] = DEFAULT_BUSINESSES
     events: tuple[EventSpec, ...] = DEFAULT_EVENTS

@@ -165,7 +165,8 @@ pub fn delivered_price(village_price: &[f64], geo: &Geography, weights: &[f64]) 
 /// village if it is left unsold. Other goods go on consignment, each move
 /// from place `src` to place `dst` (`goods`, moves x products, the food
 /// column empty): offered at the price where they arrive and sold for the
-/// business that made them; what is not sold goes back.
+/// business that made them, less the `toll` of a town on their way (its
+/// share of the price, and the town); what is not sold goes back.
 #[derive(Clone, Debug)]
 pub struct Carts {
     pub grain_in: Vec<f64>,
@@ -174,6 +175,7 @@ pub struct Carts {
     pub src: Vec<usize>,
     pub dst: Vec<usize>,
     pub goods: Grid,
+    pub toll: Vec<(f64, usize)>,
 }
 
 impl Carts {
@@ -200,8 +202,8 @@ impl Carts {
 
 /// Merchants' loads for this month, between each village and its market
 /// town, wherever a good is dearer at one end than at the other by more than
-/// the carting (`transport` x the product's `carriage`), a full load once
-/// the gap beats it by `full_load_margin`. Into a village: up to
+/// the carting (`transport` x the product's `carriage`) and any toll, a
+/// full load once the gap beats it by `full_load_margin`. Into a village: up to
 /// `MapConfig.capacity` of what it `wanted` of a good last month, from the
 /// town's `stock` (shared out among its villages if short; for grain, the
 /// dealers'). Out of a village to its town: as much again, plus its share
@@ -229,6 +231,7 @@ pub fn carts(
             src: Vec::new(),
             dst: Vec::new(),
             goods: Grid::zeros(0, k),
+            toll: Vec::new(),
         };
     }
     let m = villages.len();
@@ -241,7 +244,7 @@ pub fn carts(
     let mut full_in = Grid::zeros(m, k);
     for (j, &v) in villages.iter().enumerate() {
         for p in 0..k {
-            let cost = (geo.transport[v] * carriage[p]).min(0.9);
+            let cost = (geo.transport[v] * carriage[p] + geo.toll[v]).min(0.9);
             let (here, there) = (prices.get(v, p), prices.get(town[j], p));
             bring.set(j, p, load_share(nan_to_num(here / (there * (1.0 + cost)) - 1.0, f64::MAX), ramp));
             let s = load_share(nan_to_num(there * (1.0 - cost) / here - 1.0, 1.0), ramp);
@@ -307,6 +310,8 @@ pub fn carts(
     src.extend_from_slice(&villages);
     let mut dst: Vec<usize> = villages.clone();
     dst.extend_from_slice(&town);
+    let at_the_gate = || (0..m).map(|j| (geo.toll[villages[j]], town[j]));
+    let mut toll: Vec<(f64, usize)> = at_the_gate().chain(at_the_gate()).collect();
     let mut goods = into.data.clone();
     goods.extend_from_slice(&out.data);
     // Between neighbouring towns, from what each has left beyond a month of
@@ -360,9 +365,10 @@ pub fn carts(
         src.extend_from_slice(&pairs_src);
         dst.extend_from_slice(&pairs_dst);
         goods.extend_from_slice(&load.data);
+        toll.extend(pairs_src.iter().map(|&s| (0.0, s))); // (merchants of other towns trade free)
     }
     let rows = src.len();
-    Carts { grain_in, grain_held, grain_out: grain_sold, src, dst, goods: Grid { rows, cols: k, data: goods } }
+    Carts { grain_in, grain_held, grain_out: grain_sold, src, dst, goods: Grid { rows, cols: k, data: goods }, toll }
 }
 
 /// After a market in `product` where each place had `offer` (its own
@@ -371,7 +377,8 @@ pub fn carts(
 /// to sell as any other, so each business (the place's own, and each that
 /// sent goods) is paid and counts the demand for its share, and unsold goods
 /// go back. Changes `stock`, `cash` (that product's businesses) and `demand`
-/// (all per place).
+/// (all per place), and adds the tolls on the carted goods to `tolls` of the
+/// towns that take them.
 #[allow(clippy::too_many_arguments)]
 pub fn settle(
     cart: &Carts,
@@ -383,6 +390,7 @@ pub fn settle(
     sold: &[f64],
     spent: &[f64],
     asked: &[f64],
+    tolls: &mut [f64],
 ) {
     let n = stock.len();
     let goods: Vec<f64> = (0..cart.src.len()).map(|q| cart.goods.get(q, product)).collect();
@@ -396,7 +404,10 @@ pub fn settle(
     for q in 0..goods.len() {
         let (s, d) = (cart.src[q], cart.dst[q]);
         stock[s] += goods[q] - sold[d] * part[q];
-        cash[s] += spent[d] * part[q];
+        let (share, gate) = cart.toll[q];
+        let toll = share * spent[d] * part[q];
+        cash[s] += spent[d] * part[q] - toll;
+        tolls[gate] += toll;
         demand[s] += asked[d] * part[q];
     }
 }
