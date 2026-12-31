@@ -48,7 +48,8 @@ weaving is only the sum of what each one chose.
 11. Herding is allowed: people do rush to the same good place.
 12. **This work covers the agents only.** Prices, pay, openings, harvests and
     events come from outside. The agents take them as given and answer with
-    what they want.
+    what they want. The economy, and interactions between agents, are
+    separate work.
 13. **Goods count toward standing,** beside what a person holds. Otherwise
     nobody would have a reason to buy any.
 
@@ -286,8 +287,9 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 - **Five trades:** farming, woodcutting, crafts, healing, teaching.
 - **Coins** come in as pay and go out as spending. The agents account for
   every one; where they go next is not their affair.
-- **What happens between people belongs to the agents:** marriage, children,
-  sharing a purse, inheriting, moving house.
+- **A person's own family is built here:** marriage, children, sharing a
+  purse, inheriting, moving house. Any other dealings between agents (trade,
+  hiring, lending, passing on news) are separate work.
 - **What the agents don't work out:** harvests, prices, pay, how many
   openings there are, events.
 
@@ -459,8 +461,10 @@ change.
    results below.
 6. **Changing conditions** by a script, and paired runs with and without
    them. Built; results below.
-7. **Later, and apart from this work:** an economy around the agents.
-   Owning land, lending, workshops, contacts and rumours.
+
+With these six the agents' part is done. **Handled separately:** an economy
+around the agents, with land and workshops, and dealings between agents, such
+as lending, contacts and rumours.
 
 ### Step 1: what was built and measured (December 2026)
 
@@ -941,4 +945,4 @@ years takes 26 s and 4.8 GB.
 
 1. **Land.** Owning it matters much around 1300, but adds buying, selling and
    inheriting. Until then a farmer is simply paid what is handed in.
-   (Proposed: later.)
+   (It belongs with the economy, which is handled separately.)
