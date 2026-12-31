@@ -12,6 +12,10 @@ pub const LOT: usize = 64;
 /// two bytes. A city is split into wards well below it.
 pub const MOST_HOMES: usize = 1 << 16;
 
+/// Those who come to a place alone lodge with others: so many take up as much
+/// room as a family.
+pub const LODGERS_A_HOME: u32 = 3;
+
 /// A home: a couple or whoever lives together, with one purse and one store.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Home {
@@ -31,6 +35,9 @@ pub struct Home {
     /// Quarters' living they mean to keep in coins: the average of what its
     /// grown people would keep.
     pub keeps: f32,
+    /// Whether it is no more than a room in another's house, for somebody who
+    /// came alone. They have a purse of their own.
+    pub lodges: bool,
 }
 
 /// What is usual among a place's grown people: the averages of last quarter.
@@ -57,12 +64,21 @@ pub struct Place {
     /// Grown people in each trade.
     pub workers: [u32; TRADES],
     /// Children learning each trade from a master, and those who will take it up
-    /// as the next quarter begins: they hold places in it too.
+    /// as the next quarter begins, newcomers on their way included: they hold
+    /// places in it too.
     pub apprentices: [u32; TRADES],
-    /// Homes with somebody in them (or promised to somebody on their way), and
-    /// how many there were at the founding.
+    /// The openings that were left when all here had taken theirs.
+    pub(crate) openings_left: [u32; TRADES],
+    /// Homes with somebody in them (or promised to somebody on their way),
+    /// counting so many lodgers as one, and how many there were at the
+    /// founding.
     pub households: u32,
     pub founded_with: u32,
+    /// Those who lodge with others (or will: they are on their way).
+    pub lodgers: u32,
+    /// Of the couples who could have set up a home when any last wished to,
+    /// the share for whom there was none.
+    pub(crate) short_of_homes: f32,
     /// Whether it was founded as a town.
     pub town: bool,
     /// The places its people have heard of, by number.
@@ -80,6 +96,11 @@ pub struct Place {
 impl Place {
     pub fn coins(&self) -> i64 {
         self.homes.iter().map(|h| h.coins).sum()
+    }
+
+    /// Those on their way here, who will come as the next quarter begins.
+    pub fn coming(&self) -> impl Iterator<Item = &Person> {
+        self.expected.iter().flat_map(Party::people)
     }
 
     pub fn food(&self) -> u64 {

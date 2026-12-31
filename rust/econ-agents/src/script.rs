@@ -66,8 +66,9 @@ pub enum What {
     /// In one trade, or in all of them.
     Pay(Option<usize>),
     Openings(Option<usize>),
-    /// Homes to be had.
+    /// Homes to be had, and newcomers let in.
     Homes,
+    Newcomers,
     /// How many healers have time for, and pupils there are seats for.
     HealerRoom,
     Seats,
@@ -78,7 +79,7 @@ pub enum What {
 
 /// How a script says each of them. (Of pay and openings, those in one trade
 /// too: `pay in crafts`.)
-const NAMES: [(&str, What); 12] = [
+const NAMES: [(&str, What); 13] = [
     ("food", What::Food),
     ("firewood", What::Firewood),
     ("goods", What::Goods),
@@ -86,6 +87,7 @@ const NAMES: [(&str, What); 12] = [
     ("pay", What::Pay(None)),
     ("openings", What::Openings(None)),
     ("homes", What::Homes),
+    ("newcomers", What::Newcomers),
     ("healer room", What::HealerRoom),
     ("seats", What::Seats),
     ("healer fee", What::HealerFee),
@@ -118,9 +120,9 @@ impl Script {
 
     /// Whether every change touches some place of this country.
     pub fn check(&self, country: &Country) -> Result<(), String> {
-        let map = Map::new(country.places.len());
+        let map = country.map();
         let towns: Vec<bool> = country.places.iter().map(|p| p.town).collect();
-        let touches = |c: &Change| (0..towns.len()).any(|number| c.places.has(number, towns[number], &map));
+        let touches = |c: &Change| (0..towns.len()).any(|number| c.places.has(number, towns[number], map));
         match self.changes.iter().find(|c| !touches(c)) {
             Some(change) => Err(format!(
                 "a change ({:?} of {:?}) touches nobody: there are {} places, {} of them towns",
@@ -143,11 +145,11 @@ impl Script {
 
     /// Changes what is handed in for each place this quarter.
     pub fn change(&self, country: &Country, conditions: &mut [Conditions]) {
-        let map = Map::new(country.places.len());
+        let map = country.map();
         let now = |c: &&Change| c.from <= country.quarter && c.until.is_none_or(|until| country.quarter < until);
         for change in self.changes.iter().filter(now) {
             for (number, (conditions, place)) in conditions.iter_mut().zip(&country.places).enumerate() {
-                if change.places.has(number, place.town, &map) {
+                if change.places.has(number, place.town, map) {
                     change.what.change(conditions, change.by);
                 }
             }
@@ -183,6 +185,7 @@ impl What {
             What::Pay(which) => trades(which).for_each(|t| c.pay[t] *= by),
             What::Openings(which) => trades(which).for_each(|t| whole(&mut c.openings[t])),
             What::Homes => whole(&mut c.homes),
+            What::Newcomers => whole(&mut c.newcomers),
             What::HealerRoom => whole(&mut c.healer_room),
             What::Seats => whole(&mut c.school_room),
             What::HealerFee => whole(&mut c.healer_fee),
@@ -392,7 +395,7 @@ mod tests {
 
     #[test]
     fn a_share_of_places_is_about_that_share_and_spread_out() {
-        let map = Map::new(1000);
+        let map = Map::even(1000);
         let has = |share: f32, from: usize, to: usize| {
             (from..to).filter(|&number| Which::Share(share).has(number, false, &map)).count()
         };

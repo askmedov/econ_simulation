@@ -1,10 +1,10 @@
 # People who each decide for themselves: a design
 
-Status: **all 6 steps built** (section 11): people live, and decide
+Status: **steps 1 to 7 built** (section 11): people live, and decide
 on healers, saving, their trade, where to live, whom to marry, whether to have
 children, school, and how much to rest. The code is in
-`rust/econ-agents`. Three more steps, for living in settlements, are proposed
-in section 12 and not built. Written December 2026.
+`rust/econ-agents`. Two more steps, for living in settlements (8 and 9), are
+proposed in section 12 and not built. Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
@@ -282,7 +282,7 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 | Pay in each trade | Who worked in each trade, and how well |
 | Openings in each trade, and what a master asks | How many wanted in, how many got in, and how many were apprenticed |
 | Room with the healer and the teacher, and their fees | How many came, and the fees paid |
-| Homes to be had | Who came and who left |
+| Homes to be had, and how many newcomers are let in | Who came and who left, and how many lodge with others |
 | How much illness is about, and danger: the share a plague or a war kills in the quarter | Births and deaths |
 
 - **Five trades:** farming, woodcutting, crafts, healing, teaching.
@@ -463,8 +463,11 @@ change.
 6. **Changing conditions** by a script, and paired runs with and without
    them. Built; results below.
 
-With these six the agents stand on their own. What they need to live in
-settlements is proposed in section 12. **Handled separately:** an economy
+7. **Choosing a place to live** by more than pay, with the settlements in
+   mind. Built; results below.
+
+With the first six the agents stand on their own. What else they need to live
+in settlements is in section 12. **Handled separately:** an economy
 around the agents, with land and workshops, and dealings between agents, such
 as lending, contacts and rumours.
 
@@ -865,7 +868,7 @@ year 12, within 2 of place 60: food x4
 - **Where:** in towns, in villages, in place 3, in places 3-20, within 5 of
   place 40, in 30% of places.
 - **What:** food, firewood, goods, illness, pay, openings (either also in
-  one trade), homes, healer room, healer fee, seats, school fee, apprentice
+  one trade), homes, newcomers, healer room, healer fee, seats, school fee, apprentice
   fee. Danger is given as it is, since there usually is none.
 - It changes what is handed in and nothing else, so it will work with any
   economy put around the people.
@@ -938,12 +941,102 @@ years takes 26 s and 4.8 GB.
   emptier than the villages, since pay is the same in every place whoever is
   left. With an economy around them, places short of hands would pay more.
 - **Nobody flees a plague.** People see pay, prices and homes elsewhere, not
-  danger.
+  danger. (Mended in step 7.)
 - **Food is dear for farmers too,** as they are paid in coins. Around 1300
   those with land enough did well when grain was dear. That comes with an
   economy, and with land.
 
-## 12. Living in settlements (proposed, not built)
+### Step 7: what was built and measured (December 2026)
+
+**What people now weigh** when they think of moving, besides pay, prices and
+homes:
+
+- **Illness.** They expect to be as well as people are on average where so
+  many fall ill.
+- **Danger.** They count only the share of the time ahead they would live to
+  see.
+- **A new trade.** If the best paid trade with an opening there pays them at
+  least a tenth more than their own would, from the start, they come for that.
+  Only those who read come to heal or to teach. A wife or husband may take up a
+  trade there too.
+- **A home to marry in.** Where couples find no home, the single count three
+  quarters of what marrying would give them for a place that has some. (They
+  still have to find somebody there.) It counts for as much as the share of
+  couples turned away here.
+
+**What is promised.** A home and the opening go together: whoever gets only one
+of them stays, and may ask again. A wife or husband for whom no opening is left
+farms.
+
+**Those who come alone** take a room, three of them as much space as a family.
+They keep their own purse. When they marry they need a home like anybody else.
+
+**For whoever builds the places:** `newcomers` says how many are let in (a
+family counts as one), `lodgers` comes back, `lay_out` says where places lie,
+and `add_place` adds one that those around hear of at once.
+
+**What people do** (each is a test):
+
+| Case | Result |
+|---|---|
+| Danger of 5% a quarter in towns, homes for all elsewhere | Of 7,379 townspeople 26, 3,000, 824, 943, 742 leave in the first five quarters: three in four. 1,022 die. Nobody comes once it is known |
+| Illness doubled in towns that pay a fifth more | 26 come in five years instead of 484, and 1,502 leave instead of 34 |
+| Illness doubled in one town | A quarter leave in five years, the decisive rather than the others (0.64 against 0.45) |
+| Work for 1,500 craftsmen in each of three towns, and no more farmers wanted there | 846 farmers come and start as beginners. In ten years the towns fill to 1,460 and never go over |
+| Openings for healers and teachers | 142 who read come for them, and nobody who doesn't |
+| No homes in half the places | Weddings fall by 13%, against 18% if nobody left to marry |
+| Newcomers turned away from a town that pays double | Nobody comes. 130 weddings there, against 156 with 839 newcomers |
+| A new place that pays a fifth more | It has 25, 37, 63 and 71 people after 5, 10, 15 and 20 years |
+
+**The same trials as in section 12,** where few places have homes to spare:
+
+| Change from year 5 on | Before | Now |
+|---|---|---|
+| Illness doubled in towns | 1.6% of townspeople had moved after ten years | 20% |
+| Danger of 5% a quarter in towns | 0.6% moved, 90% died | 38% moved, 61% died |
+| No new homes in half the places | 18% fewer weddings | 13% fewer |
+| Farm pay doubled in towns, with homes | 5.7% of villagers moved | 7.7% |
+| Crafts pay doubled in towns, with homes | 2.1% of villagers moved | 2.1% |
+
+(Without any of these 1.7% of townspeople and 2.0% of villagers move. In the
+last row the towns' own farmers take the openings first.)
+
+**With the settlements around them.** Tried on a copy of the settlements' code,
+with nothing changed there. In a country of a million after a century, the two
+cities have 10,700 and 10,400 craftsmen for 11,900 and 11,300 livings: 90% and
+92% full, against 83% and 86% before. They are 7 to 10% larger. Two countries
+of 500,000 gave the same picture. The numbers don't swing, and the settlements'
+own tests pass.
+
+**Large places** (one person's quarter on one core, in ns):
+
+| People in one place | 2,500 | 20,000 | 80,000 | 200,000 |
+|---|---|---|---|---|
+| Before | 155 | 582 | 3,586 | 7,282 |
+| Now | 151 | 155 | 196 | 247 |
+
+People are now looked up by number when somebody is born or dies, marries or
+moves, instead of going over everybody. That alone changed no result.
+
+**Speed.** Step 7 itself adds about 6%: 157 to 174 ns against 151 to 161, taking
+turns on the same machine. Ten million people take 0.43 s a quarter on 4
+cores (173 ns a person on one core, 0.9 GB), 30 million 1.24 s and 2.6 GB.
+
+**What came out otherwise than expected:**
+
+- **People don't come back after a danger just because it is over.** Of 16,900
+  townspeople 2,200 were left a year after it ended, and 2,600 twenty years
+  later. Pay is the same whoever is left, so nothing draws them. With pay a third
+  up afterwards the towns had 8,600 and were still growing. The rise has to come
+  from the economy or the settlements.
+- **Illness moves more people than I thought:** I expected a few, and it is a
+  fifth over ten years. The gain is small, but it is there every quarter, so I
+  think the decisive get to it in the end.
+- **A great city still takes longer,** about 1.6 times as long a
+  person at 200,000 as at 2,500, and 1.3 times at 80,000. The aim was a fifth
+  more at most.
+
+## 12. Living in settlements (step 7 built, 8 and 9 proposed)
 
 Another session designs and builds settlements: places that grow by building
 and are run by councils of these people (`settlement_design.md` and
@@ -961,7 +1054,7 @@ Homes, jobs and pay by trade, prices, illness, danger, room with the healer and
 at school, and fees are all handed in for each place. Who is old, rich,
 schooled or bold can be read from the people.
 
-### What doesn't
+### What didn't, before step 7
 
 **People choose where to live by pay, prices and whether a home is free.
 Nothing else a place offers draws anybody or drives them away.** Tried with
@@ -983,7 +1076,9 @@ villages do. Around 1300 towns lived on people from the country.
 
 ### Step 7: choosing a place to live
 
-| | Now | Proposed |
+**Built** (results in section 11). This is what was proposed:
+
+| | Before | Proposed |
 |---|---|---|
 | **Health and danger** | Not weighed, here or elsewhere | In the same question as everything else: how satisfied would I be there? More illness lowers the health they expect, danger the chance of living to enjoy it. No new weight to make up |
 | **Work** | Own trade, or farming | Also the best paid trade with an opening there, as a beginner. Learned trades only for those who read, as at home. The opening is promised with the home |
@@ -1006,7 +1101,7 @@ villages do. Around 1300 towns lived on people from the country.
   1.5 times the usual so that enough would come. With people from the country
   coming too, less will do.
 
-**Large places, too.** Two things take longer the more people live in one place:
+**Large places, too.** (Mostly mended with step 7.) Two things take longer the more people live in one place:
 each birth looks for the father among everybody, and each mourner is checked
 against all who died. With two cities of 16,000 a quarter is not noticeably
 slower. By the code I expect a person's quarter to take several times as long at

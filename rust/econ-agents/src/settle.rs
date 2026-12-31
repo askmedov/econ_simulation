@@ -241,8 +241,9 @@ pub(crate) fn come_of_age(
     notes: &mut Notes,
     answer: &Answer,
 ) {
-    let mut openings: [u32; TRADES] =
+    place.openings_left =
         std::array::from_fn(|t| conditions.openings[t].saturating_sub(answer.got_in[t] + answer.apprenticed[t]));
+    let openings = &mut place.openings_left;
     let queue = &mut notes.queue;
     queue.clear();
     queue.extend(notes.coming_of_age.iter().map(|&number| (turn(0, place.people[number as usize].id, moment), number)));

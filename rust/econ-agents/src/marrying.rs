@@ -164,6 +164,7 @@ pub(crate) fn weddings(
     proposals.sort_unstable();
     // (Every home before this one is lived in.)
     let mut lived_in = 0;
+    let mut homeless = 0;
     for proposal in proposals.iter() {
         let side = proposal.side as usize;
         let (asks, asked) = (&sides[side][proposal.asks as usize], &sides[1 - side][proposal.asked as usize]);
@@ -187,7 +188,7 @@ pub(crate) fn weddings(
         // Whoever has a home of their own takes the other in: the man, if both
         // have. Or else they set one up.
         let [man, woman] = if side == 0 { [a, b] } else { [b, a] };
-        let own_home = |p: &Person| place.homes[p.home as usize].grown == 1;
+        let own_home = |p: &Person| place.homes[p.home as usize].grown == 1 && !place.homes[p.home as usize].lodges;
         let share_one = man.home == woman.home && place.homes[man.home as usize].grown == 2;
         let home = if own_home(&man) || share_one { Some(man.home) } else { own_home(&woman).then_some(woman.home) };
         let home = match home {
@@ -201,7 +202,9 @@ pub(crate) fn weddings(
                 // (and food and firewood to begin with)
                 let living = asks.living() + asked.living();
                 let needs = s.setting_up + (living * s.start_with) as i64;
-                if !room || brings(&man) + brings(&woman) < needs {
+                let can_pay = brings(&man) + brings(&woman) >= needs;
+                if !room || !can_pay {
+                    homeless += (!room && can_pay) as u32;
                     answer.no_home_to_marry += 1;
                     continue;
                 }
@@ -224,6 +227,7 @@ pub(crate) fn weddings(
                 lived_in = lived_in.min(from);
             }
         }
+        place.homes[home as usize].lodges = false;
         if new {
             place.homes[home as usize].coins -= s.setting_up;
             answer.setting_up += s.setting_up;
@@ -234,6 +238,9 @@ pub(crate) fn weddings(
         }
         place.wives += 1;
         answer.weddings += 1;
+    }
+    if homeless + answer.new_homes > 0 {
+        place.short_of_homes = homeless as f32 / (homeless + answer.new_homes) as f32;
     }
 }
 

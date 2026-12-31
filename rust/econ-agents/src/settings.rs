@@ -183,6 +183,13 @@ pub struct Settings {
     /// Farthings a head for a journey, for each step on the map and at most.
     pub journey: f32,
     pub journey_most: f32,
+    /// Newcomers take up another trade than their own if it pays them so many
+    /// times as much from the start.
+    pub worth_beginning: f32,
+    /// Where couples find no home, the share of what marrying would give them
+    /// that the single expect of a place that has some. (They would have to
+    /// find somebody there first.)
+    pub marry_elsewhere: f32,
     /// A wife or husband objects to moving if it would lose them more than
     /// this share of what they need to see to act themselves.
     pub objects: f32,
@@ -317,6 +324,8 @@ impl Default for Settings {
             half_unknown: 5.0,
             journey: 8.0,
             journey_most: 120.0,
+            worth_beginning: 1.1,
+            marry_elsewhere: 0.75,
             objects: 0.25,
             marries_from: 15,
             step_marrying: 1.5,
@@ -332,6 +341,15 @@ impl Default for Settings {
             hears: 0.4,
             healer_mends: 0.5,
         }
+    }
+}
+
+impl Settings {
+    /// The share of a practised worker's work a beginner does on average, over
+    /// as long as somebody of middling patience looks ahead.
+    pub(crate) fn beginner_earns(&self) -> f32 {
+        let ahead = (self.look_ahead.0 + self.look_ahead.1) / 2.0;
+        1.0 - (1.0 - self.beginner) * 0.5 * (self.learning_quarters / ahead).min(1.0)
     }
 }
 

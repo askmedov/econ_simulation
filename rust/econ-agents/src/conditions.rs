@@ -28,6 +28,10 @@ pub struct Conditions {
     /// How many more homes there are: for new couples, and what they leave for
     /// newcomers, promised as the quarter ends.
     pub homes: u32,
+    /// How many newcomers are let in, whatever homes there are: a family
+    /// counts as one, and so does somebody who comes alone. (Those of the place
+    /// marry all the same.)
+    pub newcomers: u32,
     /// How many a healer has time to see this quarter, and the fee.
     pub healer_room: u32,
     pub healer_fee: u32,
@@ -53,6 +57,7 @@ impl Default for Conditions {
             danger: 0.0,
             openings: [0; TRADES],
             homes: 0,
+            newcomers: u32::MAX,
             healer_room: 0,
             healer_fee: 20,
             school_room: 0,
@@ -114,6 +119,8 @@ pub struct Answer {
     pub took_along: i64,
     pub came: u32,
     pub brought: i64,
+    /// How many live in a room in somebody else's house, having come alone.
+    pub lodgers: u32,
     /// Farthings and food left by people with nobody here to inherit.
     pub unclaimed_coins: i64,
     pub unclaimed_food: u64,

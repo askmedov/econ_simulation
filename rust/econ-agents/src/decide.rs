@@ -19,7 +19,7 @@ use crate::moving::{Map, Offers, View, HEARD, MOVES};
 use crate::person::{Person, Words, APPRENTICED, FARMING, HEALING, NOBODY, NOTHING, STUDYING, TEACHING, TRADES};
 use crate::place::{Home, Place, Usual};
 use crate::satisfaction::{
-    by_trade, children_add, cost_of_living, esteem, frailty, rested, schooled, security, standing, wants_family,
+    by_trade, children_add, cost_of_living, esteem, frailty, rested, schooled, security, standing, wants_family, well,
     ByTrade, Measure,
 };
 use crate::settings::Settings;
@@ -51,6 +51,10 @@ pub(crate) struct Own<'a, L> {
 struct Life<L> {
     /// Health missing.
     gap: L,
+    /// How well people are in the place, for the illness about, and half the
+    /// danger there.
+    well: L,
+    danger: L,
     /// Farthings they would earn a quarter in full health, on average over
     /// the time they look ahead, and how their trade is looked up to.
     wage: L,
@@ -80,8 +84,11 @@ impl<L: Lanes> Own<'_, L> {
         let (zero, one) = (all(0.0), all(1.0));
         // Ill health mends by the same share each quarter: together that is
         // 1/share quarters of it, spread over the time ahead.
-        let health = self.sound - life.gap * (all(1.0 / s.mending) * self.one_ahead).min(one);
-        let survives = one - self.death * frailty(life.gap * self.one_sound, s);
+        let health = (self.sound - life.gap * (all(1.0 / s.mending) * self.one_ahead).min(one)) * life.well;
+        // A danger is there every quarter, as long as they stay: this is about
+        // the share of the time ahead they would live to see.
+        let sees = one / (one + life.danger * self.ahead);
+        let survives = (one - self.death * frailty(life.gap * self.one_sound, s)) * sees;
 
         // They save until they hold what they would keep, and spend the rest
         // on goods.
@@ -125,10 +132,13 @@ pub(crate) fn learns<L: Lanes>(age: L, s: &Settings) -> L {
 /// it, 1 over its members and over its grown people, what it holds (coins and
 /// the worth of its food) and the coins alone, the goods it owns a head and
 /// the quarters' living it keeps.
+///
+/// What a lodger's earns is given as less than 0, to tell it apart: they live
+/// alone, so nobody else brings anything home.
 pub(crate) fn weigh(home: &Home, conditions: &Conditions) -> HomeRow {
     let one_member = 1.0 / home.members.max(1) as f32;
     [
-        home.earned as f32,
+        if home.lodges { -1.0 } else { home.earned as f32 },
         cost_of_living(home.need, conditions) as f32,
         one_member,
         1.0 / home.grown.max(1) as f32,
@@ -155,6 +165,9 @@ pub(crate) struct Weighed {
     /// What a learned trade pays: the better of the two.
     learned_pay: f32,
     esteem: ByTrade,
+    /// As in `Life`.
+    well: f32,
+    danger: f32,
     one_price: f32,
     /// Farthings a quarter's living costs for each 1 of ration.
     living: f32,
@@ -174,6 +187,8 @@ impl Weighed {
             schooling_does: by_trade(&s.schooling_does),
             learned_pay: place.told_pay[HEALING].max(place.told_pay[TEACHING]),
             esteem: esteem(&place.told_pay),
+            well: well(conditions.illness, s),
+            danger: 0.5 * conditions.danger,
             one_price: 1.0 / conditions.goods_price.max(1) as f32,
             living,
             food_share: conditions.food_price as f32 / living * s.food_kept,
@@ -206,7 +221,11 @@ pub(crate) struct Weighing<'a, L: Lanes> {
     skill_a_day: L,
     /// Farthings they earn by helping at home, if a child does.
     helps: L,
-    farming_esteem: L,
+    /// The better they would be off for finding a home to marry in, where here
+    /// there is none.
+    home_to_marry: L,
+    /// 1 if they read.
+    reads: L::Whole,
     caution: L,
     /// What leaving their place would cost them.
     leaving: L,
@@ -301,6 +320,8 @@ impl<'a, L: Lanes> Weighing<'a, L> {
         let pay = L::look_up(&weighed.told_pay, trade);
         let as_it_is = Life {
             gap: (sound - words.health()).max(zero),
+            well: all(weighed.well),
+            danger: all(weighed.danger),
             wage: pay * skill,
             trade: L::look_up(&weighed.esteem, trade),
             held,
@@ -315,6 +336,10 @@ impl<'a, L: Lanes> Weighing<'a, L> {
             rested: rested(words.rests(), s),
         };
         let (going, members_going) = going(words, &as_it_is, one / one_grown, weighed);
+        // (Their wish to marry has grown to so many times what they see in it. And
+        // those with a home of their own have one to marry in.)
+        let single = L::same(words.spouse(), L::whole(NOBODY));
+        let no_home = L::either(earned.below(zero), one_grown.below(all(0.75)));
         let rooted = (words.stayed(quarter) * all(1.0 / s.rooted)).within(0.0, 1.0);
         Weighing {
             carry_on: own.foresee(as_it_is),
@@ -330,7 +355,9 @@ impl<'a, L: Lanes> Weighing<'a, L> {
             tireless: pay * practised * one_usual,
             skill_a_day: pay * practised * one_usual * knows,
             helps: L::look_up(&weighed.told_pay, words.trade()) * help(age, s),
-            farming_esteem: all(weighed.esteem[FARMING]),
+            home_to_marry: L::choose(L::both(single, no_home), words.wish(), zero)
+                * all((1.0 - s.urge_left) * s.marry_elsewhere),
+            reads: words.reads(),
             caution: words.caution(),
             leaving: all(s.leaving) * words.attachment() * rooted,
             coins,
@@ -355,12 +382,12 @@ impl<'a, L: Lanes> Weighing<'a, L> {
     #[inline(always)]
     pub fn gain_of_moving(&self, slot: L::Whole, offers: &Offers) -> L {
         let (all, was) = (L::all, self.going);
-        let there = L::or(L::shift_left::<3>(slot), self.trade);
-        let pay = L::look_up(&offers.pay, there);
-        let own_trade = all(0.0).below(pay);
+        let (anew, wage, esteem) = self.work_there(slot, offers);
         let life = Life {
-            wage: pay.size() * L::choose(own_trade, self.skill, self.new_skill),
-            trade: L::choose(own_trade, was.trade, self.farming_esteem),
+            well: L::look_up(&offers.well, slot),
+            danger: L::look_up(&offers.danger, slot),
+            wage,
+            trade: esteem,
             held: (was.held - L::look_up(&offers.journey, slot) * self.members_going).max(all(0.0)),
             others: was.others * L::look_up(&offers.others, slot),
             living: was.living * L::look_up(&offers.living, slot),
@@ -368,8 +395,23 @@ impl<'a, L: Lanes> Weighing<'a, L> {
             one_price: L::look_up(&offers.one_price, slot),
             ..was
         };
-        let unknown = all(self.own.s.unknown_place) * self.caution * L::look_up(&offers.unknown, slot);
-        self.gain(life) - self.leaving - unknown
+        let new_trade = L::choose(anew, all(self.own.s.unknown), all(0.0));
+        let unknown = all(self.own.s.unknown_place) * L::look_up(&offers.unknown, slot) + new_trade;
+        let marrying = self.home_to_marry * L::look_up(&offers.homes_to_marry, slot);
+        self.gain(life) + marrying - self.leaving - unknown * self.caution
+    }
+
+    /// The work they would take up there: whether it is a trade new to them
+    /// (`Offers::new_trade`), what they would earn, and how it is looked up to.
+    #[inline(always)]
+    fn work_there(&self, slot: L::Whole, offers: &Offers) -> (L::Yes, L, L) {
+        let (all, was) = (L::all, self.going);
+        let own = L::look_up(&offers.pay, L::or(L::shift_left::<3>(slot), self.trade)) * self.skill;
+        let at = L::or(L::shift_left::<1>(slot), self.reads);
+        let knows = all(1.0) + L::look_up(&offers.new_does, at) * was.schooled;
+        let new = L::look_up(&offers.new_pay, at) * self.new_skill * knows;
+        let anew = (own * all(self.own.s.worth_beginning)).below(new);
+        (anew, L::choose(anew, new, own), L::choose(anew, L::look_up(&offers.new_esteem, at), was.trade))
     }
 
     /// The same if they married `other`: two purses, two earners, and their
@@ -497,14 +539,28 @@ impl<'a, L: Lanes> Weighing<'a, L> {
         }
     }
 
-    /// Whether it has homes to be had, and they can pay the journey.
+    /// Whether it has a home to be had (or a room, for those who would come
+    /// alone), and they can pay the journey.
     #[inline(always)]
     fn can_move(&self, slot: L::Whole, offers: &Offers) -> L::Yes {
         let journey = L::look_up(&offers.journey, slot);
         L::both(
-            L::all(0.5).below(L::look_up(&offers.can, slot)),
+            L::choose(self.members_going.below(L::all(1.5)), L::all(0.25), L::all(0.75))
+                .below(L::look_up(&offers.can, slot)),
             L::not((self.coins * self.as_it_is.one_member).below(journey)),
         )
+    }
+}
+
+impl Weighing<'_, f32> {
+    /// The trade somebody who has `own` would take up in the place at `slot`.
+    pub fn trade_there(&self, own: u8, slot: usize, offers: &Offers) -> u8 {
+        let (anew, ..) = self.work_there(slot as u32, offers);
+        if anew {
+            offers.new_trade[slot * 2 + self.reads as usize]
+        } else {
+            own
+        }
     }
 }
 

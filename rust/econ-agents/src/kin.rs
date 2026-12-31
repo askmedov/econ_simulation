@@ -248,6 +248,8 @@ fn take_in(place: &mut Place, home: u16, at_home: &mut AtHome, moment: &Moment) 
     let left = std::mem::take(&mut place.homes[home as usize]);
     let to = &mut place.homes[to as usize];
     to.members += left.members;
+    // (a lodger who takes children in has made it a home)
+    to.lodges = false;
     to.coins += left.coins;
     to.food += left.food;
     to.goods += left.goods;

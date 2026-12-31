@@ -2,8 +2,9 @@
 //! couples agreeing.
 
 use econ_agents::founding::Founding;
-use econ_agents::person::{Person, NOBODY};
-use econ_agents::{Conditions, Country, Settings, StandIn, Totals};
+use econ_agents::person::{Person, FARMING, HEALING, NOBODY, TEACHING, TRADES};
+use econ_agents::place::LODGERS_A_HOME;
+use econ_agents::{Conditions, Country, Place, Settings, StandIn, Totals};
 use std::collections::HashMap;
 
 fn found_with(people: usize, settings: Settings) -> Country {
@@ -33,9 +34,8 @@ fn live(country: &mut Country, around: &StandIn, quarters: usize) -> Vec<Totals>
 
 /// Everybody by their number, with the place they live in.
 fn by_id(country: &Country) -> HashMap<u32, (usize, Person)> {
-    let of = |(number, place): (usize, &econ_agents::Place)| {
-        place.people.iter().map(move |p| (p.id, (number, *p))).collect::<Vec<_>>()
-    };
+    let of =
+        |(number, place): (usize, &Place)| place.people.iter().map(move |p| (p.id, (number, *p))).collect::<Vec<_>>();
     country.places.iter().enumerate().flat_map(of).collect()
 }
 
@@ -116,7 +116,12 @@ fn everybody_who_leaves_arrives_with_their_family_and_their_coins() {
         for (number, a) in country.answers.iter().enumerate() {
             // (a child born this quarter isn't in `before`)
             assert!(a.went >= went[number] && a.came >= came[number]);
-            assert!(homes[number].len() as u32 <= homes_there[number], "more came than there are homes");
+            // (what rooms were free is known only to the place: two at most)
+            let lodge = |home: &&u16| country.places[number].homes[**home as usize].lodges;
+            let rooms = homes[number].iter().filter(lodge).count() as u32;
+            let families = homes[number].len() as u32 - rooms;
+            let taken = families + rooms.saturating_sub(LODGERS_A_HOME - 1).div_ceil(LODGERS_A_HOME);
+            assert!(taken <= homes_there[number], "more came than there are homes");
         }
         refused += asked - homes.iter().map(|h| h.len()).sum::<usize>();
         homes_there = conditions.iter().map(|c| c.homes).collect();
@@ -222,7 +227,7 @@ fn when_food_is_dear_for_a_year_many_more_move_and_the_best_off_least() {
     live(&mut country, &around, 20);
     let before = live(&mut country, &around, 4).iter().map(|t| t.moved).sum::<u64>();
     // Everybody by what their home held a head, the poorest fifth first.
-    let held = |place: &econ_agents::Place, p: &Person| {
+    let held = |place: &Place, p: &Person| {
         let home = &place.homes[p.home as usize];
         home.coins as f64 / home.members as f64
     };
@@ -297,4 +302,247 @@ fn a_country_left_alone_settles_and_does_not_swing_back_and_forth() {
     );
     assert!(next / same > -0.2);
     assert!(again < 0.05);
+}
+
+const CRAFTS: usize = 2;
+
+fn towns(country: &Country) -> Vec<usize> {
+    (0..country.places.len()).filter(|&i| country.places[i].town).collect()
+}
+
+/// Plenty of homes in every place, and room for more people.
+fn roomy() -> StandIn {
+    StandIn { room: 3.0, takes_in: 1.0, ..StandIn::default() }
+}
+
+#[test]
+fn most_flee_from_a_deadly_danger_and_few_come_while_it_lasts() {
+    let mut country = found(50_000);
+    live(&mut country, &roomy(), 12);
+    let towns = towns(&country);
+    let people = |country: &Country| towns.iter().map(|&t| country.places[t].people.len()).sum::<usize>();
+    let before = people(&country);
+    let (mut went, mut came, mut died) = (Vec::new(), 0, 0);
+    for quarter in 0..5 {
+        live_with(&mut country, &roomy(), |number, c| {
+            c.danger = if towns.contains(&number) { 0.05 } else { 0.0 };
+        });
+        let of = |of: fn(&econ_agents::Answer) -> u32| towns.iter().map(|&t| of(&country.answers[t])).sum::<u32>();
+        went.push(of(|a| a.went));
+        died += of(|a| a.deaths);
+        // (those who came in the first had not heard yet)
+        came += if quarter > 1 { of(|a| a.came) } else { 0 };
+    }
+    println!("of {before} townspeople {died} died, and left by quarter {went:?}; {came} came");
+    let all: u32 = went.iter().sum();
+    assert!(all as usize * 2 > before, "most flee");
+    assert!(went[0] * 100 < all && went[4] < went[1], "once they have seen it, the most at first");
+    assert!(came * 50 < all);
+}
+
+#[test]
+fn where_there_is_more_illness_fewer_come_and_more_leave() {
+    let net = |illness: f32| {
+        let mut country = found(50_000);
+        live(&mut country, &roomy(), 12);
+        let towns = towns(&country);
+        let (mut came, mut went) = (0, 0);
+        for _ in 0..20 {
+            live_with(&mut country, &roomy(), |number, c| {
+                c.illness = if towns.contains(&number) { illness } else { 1.0 };
+                // (or hardly anybody would think of coming)
+                c.pay = c.pay.map(|pay| if towns.contains(&number) { pay * 1.2 } else { pay });
+            });
+            came += towns.iter().map(|&t| country.answers[t].came).sum::<u32>();
+            went += towns.iter().map(|&t| country.answers[t].went).sum::<u32>();
+        }
+        println!("illness x{illness}: {came} came to the towns and {went} left");
+        (came, went)
+    };
+    let (usual, twice) = (net(1.0), net(2.0));
+    assert!(twice.0 * 3 < usual.0 * 2 && twice.1 > usual.1 * 3 / 2);
+}
+
+#[test]
+fn the_decisive_are_the_first_to_leave_a_place_that_has_become_unhealthy() {
+    let mut country = found(50_000);
+    live(&mut country, &roomy(), 12);
+    let town = towns(&country)[0];
+    let people = when_they_left(&mut country, town, 20, |number, c| {
+        c.illness = if number == town { 2.0 } else { 1.0 };
+        (c.homes, c.newcomers) = (100, u32::MAX);
+    });
+    let average_of = |left: bool| average(people.iter().filter(|p| p.1.is_some() == left).map(|p| decisive(&p.0)));
+    let left = people.iter().filter(|p| p.1.is_some()).count();
+    println!("{left} of {} left; decisiveness {:.2} against {:.2}", people.len(), average_of(true), average_of(false));
+    assert!(left > 50 && left * 2 < people.len(), "some do, and most stay");
+    assert!(average_of(true) > average_of(false) + 0.05);
+}
+
+#[test]
+fn farmers_come_to_a_town_to_take_up_a_craft_until_it_is_full() {
+    let mut country = found(50_000);
+    live(&mut country, &roomy(), 12);
+    let towns = towns(&country);
+    // Work for so many craftsmen in the towns, and no more farmers wanted.
+    let work = 1500;
+    let mut came_to_craft = 0;
+    let mut filled = Vec::new();
+    for _ in 0..40 {
+        let before = by_id(&country);
+        let mut conditions = roomy().for_all(&country);
+        for (c, place) in conditions.iter_mut().zip(&country.places) {
+            let has = place.workers[CRAFTS] + place.apprentices[CRAFTS];
+            c.openings = [0; TRADES];
+            if place.town {
+                c.openings[CRAFTS] = work - work.min(has);
+                (c.pay[CRAFTS], c.pay[FARMING]) = (c.pay[CRAFTS] * 1.4, c.pay[FARMING] * 0.7);
+            }
+        }
+        country.live_a_quarter(&conditions);
+        for (number, place) in country.places.iter().enumerate() {
+            for p in place.people.iter().filter(|p| p.trade as usize == CRAFTS && just_moved(p, &country)) {
+                let (was, before) = before[&p.id];
+                // (a child helps at its mother's or father's trade)
+                if was != number && before.trade as usize == FARMING && p.years(country.quarter - 1) >= 14 {
+                    assert_eq!(p.since as i32, country.quarter - 1, "they come as beginners");
+                    came_to_craft += 1;
+                }
+            }
+        }
+        filled.extend(towns.iter().map(|&t| country.places[t].workers[CRAFTS]));
+    }
+    println!("{came_to_craft} farmers came to be craftsmen; in the end {:?}", &filled[filled.len() - towns.len()..]);
+    assert!(came_to_craft > 500);
+    assert!(filled.iter().all(|&n| n <= work), "more than there was work for");
+    assert!(filled[filled.len() - towns.len()..].iter().all(|&n| n * 10 > work * 9), "it fills");
+}
+
+#[test]
+fn only_those_who_read_go_elsewhere_to_teach_or_to_heal() {
+    let mut country = found(50_000);
+    let mut began = [0; 2];
+    for _ in 0..24 {
+        let before = by_id(&country);
+        live_with(&mut country, &roomy(), |number, c| {
+            let learned = [HEALING, TEACHING];
+            c.openings = [0; TRADES];
+            if number % 5 == 0 {
+                learned.iter().for_each(|&t| (c.openings[t], c.pay[t]) = (50, 900.0));
+            }
+        });
+        for p in country.places.iter().flat_map(|p| &p.people).filter(|p| just_moved(p, &country)) {
+            let learned = [HEALING, TEACHING].contains(&(p.trade as usize)) && p.since as i32 == country.quarter - 1;
+            if learned && before[&p.id].1.trade != p.trade && p.years(country.quarter - 1) >= 14 {
+                began[p.reads as usize] += 1;
+            }
+        }
+    }
+    println!("{} who read came to teach or heal, and {} who don't", began[1], began[0]);
+    assert!(began[1] > 20 && began[0] == 0);
+}
+
+#[test]
+fn the_young_go_elsewhere_to_marry_where_there_are_no_homes() {
+    // Weddings in the whole country when every other place has no homes.
+    let weddings = |marry_elsewhere: f32, closed: bool| {
+        let mut country = found_with(50_000, Settings { marry_elsewhere, ..Settings::default() });
+        let around = StandIn { room: 3.0, ..StandIn::default() };
+        live(&mut country, &around, 12);
+        let shut = |number: usize, c: &mut Conditions| c.homes *= (number.is_multiple_of(2) || !closed) as u32;
+        (0..40).map(|_| live_with(&mut country, &around, shut).weddings).sum::<u64>()
+    };
+    let usual = Settings::default().marry_elsewhere;
+    let (open, stay, go) = (weddings(usual, false), weddings(0.0, true), weddings(usual, true));
+    println!(
+        "{open} weddings with homes everywhere; without in half the places {go}, or {stay} if nobody left for one"
+    );
+    assert!(go * 100 < open * 97 && (go - stay) * 4 > open - stay);
+}
+
+#[test]
+fn a_place_that_turns_newcomers_away_still_marries_its_own() {
+    let mut country = found(50_000);
+    live(&mut country, &roomy(), 12);
+    let mut open = country.clone();
+    let place = towns(&country)[0];
+    let (mut weddings, mut without, mut came) = (0, 0, 0);
+    for quarter in 0..24 {
+        // (one that many would come to)
+        let better = |number: usize, c: &mut Conditions| {
+            if number == place {
+                c.pay = c.pay.map(|pay| pay * 2.0);
+            }
+        };
+        live_with(&mut country, &roomy(), |number, c| {
+            better(number, c);
+            c.newcomers = if number == place { 0 } else { c.newcomers };
+        });
+        live_with(&mut open, &roomy(), better);
+        // (those promised a home before still come)
+        assert!(quarter == 0 || country.answers[place].came == 0);
+        weddings += country.answers[place].weddings;
+        without += open.answers[place].weddings;
+        came += open.answers[place].came;
+    }
+    println!("{weddings} weddings with the gates shut, {without} with {came} newcomers let in");
+    assert!(came > 300 && weddings > 80);
+}
+
+#[test]
+fn those_who_come_alone_lodge_three_to_a_house_until_they_marry() {
+    let mut country = found(50_000);
+    let (mut most, mut set_up) = (0, 0);
+    for _ in 0..24 {
+        let before = by_id(&country);
+        let lodged =
+            |country: &Country, number: usize, p: &Person| country.places[number].homes[p.home as usize].lodges;
+        let lodgers: Vec<u32> = before.values().filter(|(n, p)| lodged(&country, *n, p)).map(|x| x.1.id).collect();
+        live(&mut country, &roomy(), 1);
+        let now = by_id(&country);
+        for (number, p) in lodgers.iter().filter_map(|id| now.get(id)) {
+            assert!(p.spouse == NOBODY || !lodged(&country, *number, p), "a couple lodges");
+            set_up += (p.spouse != NOBODY) as u32;
+        }
+        for (place, answer) in country.places.iter().zip(&country.answers) {
+            let lived_in = place.homes.iter().filter(|home| home.members > 0);
+            assert!(place.homes.iter().all(|home| !home.lodges || home.members <= 1));
+            // (as it was before the weddings, and without those on their way)
+            assert!(answer.lodgers <= lived_in.count() as u32 + answer.weddings * 2);
+            assert!(place.households <= place.homes.len() as u32 + place.coming().count() as u32);
+        }
+        most = most.max(country.answers.iter().map(|a| a.lodgers).sum::<u32>());
+    }
+    println!("as many as {most} lodged at a time; {set_up} of them married");
+    assert!(most > 200 && set_up > 100);
+}
+
+#[test]
+fn people_hear_of_a_new_place_and_settle_it() {
+    let mut country = found(30_000);
+    // (twice as far to the east and to the south as they usually lie)
+    let across = (country.places.len() as f32).sqrt().ceil() as usize;
+    country.lay_out((0..country.places.len()).map(|i| ((i % across * 2) as f32, (i / across * 2) as f32)).collect());
+    live(&mut country, &roomy(), 8);
+    let new = country.add_place((3.0, 3.0), &Conditions::default());
+    let heard: Vec<usize> = (0..new)
+        .filter(|&i| country.places[i].heard.contains(&(new as u32)))
+        .map(|i| i % across + i / across)
+        .collect();
+    println!("{} places hear of it", heard.len());
+    assert!((4..20).contains(&heard.len()) && heard.iter().all(|far| *far < 8), "those around do");
+    let mut people = Vec::new();
+    for quarter in 0..80 {
+        live_with(&mut country, &roomy(), |number, c| {
+            if number == new {
+                (c.homes, c.openings) = (10, [5, 0, 5, 0, 0]);
+                c.pay = Conditions::default().pay.map(|pay| pay * 1.2);
+            }
+        });
+        if quarter % 20 == 19 {
+            people.push(country.places[new].people.len());
+        }
+    }
+    println!("it has {people:?} people after 5, 10, 15 and 20 years");
+    assert!(people[0] > 10 && people[3] > people[0]);
 }

@@ -15,7 +15,7 @@ use crate::luck::{Ask, Luck};
 use crate::marrying;
 use crate::moving;
 use crate::person::{Person, Words, APPRENTICED, COARSE, FINE, KEEPS, NOBODY, NOTHING, STUDYING, TRADES};
-use crate::place::{Home, Place, Usual};
+use crate::place::{Home, Place, Usual, LODGERS_A_HOME};
 use crate::satisfaction::{self, by_trade, cost_of_living, esteem, frailty, gets_used, schooled, Measure};
 use crate::settings::{Settings, Tables};
 use crate::settle;
@@ -86,8 +86,7 @@ pub(crate) fn live_a_quarter(
     totals: &mut Totals,
 ) -> Answer {
     let mut answer = Answer::default();
-    let openings = moving::come_and_go(place, conditions, moment, &mut notes.kin.named, &mut answer);
-    let conditions = &Conditions { openings, ..conditions.clone() };
+    moving::come_and_go(place, moment, &mut notes.kin.named, &mut answer);
     for_everybody(Step::Live, eight, place, conditions, moment, notes, &mut answer, totals);
     settle::hear_of_pay(place, conditions, moment.settings);
     let news = moving::news(place, around, moment);
@@ -334,13 +333,13 @@ fn keep_houses(
 ) {
     notes.homes.clear();
     let (mut grown, mut a_head, mut goods) = (0.0f64, 0.0f64, 0.0f64);
-    place.households = 0;
+    (place.households, place.lodgers) = (0, 0);
     for home in &mut place.homes {
         if home.members == 0 {
             notes.homes.push([0.0; 8]);
             continue;
         }
-        place.households += 1;
+        *if home.lodges { &mut place.lodgers } else { &mut place.households } += 1;
         let met = keep_house(home, conditions, s, answer);
         let row = reckon(home, &met, conditions);
         notes.homes.push(row);
@@ -349,6 +348,8 @@ fn keep_houses(
         a_head += home.grown as f64 * row[3] as f64;
         goods += home.grown as f64 * row[4] as f64;
     }
+    answer.lodgers = place.lodgers;
+    place.households += place.lodgers.div_ceil(LODGERS_A_HOME);
     // (told to its people next quarter, with the other averages)
     let grown = grown.max(1.0);
     notes.usual = Usual { a_head: (a_head / grown) as f32, goods: (goods / grown) as f32, ..place.usual };

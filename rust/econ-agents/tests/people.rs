@@ -67,7 +67,10 @@ fn check(country: &Country) {
             let last = |p: &Person| p.age(quarter) == from - 1 && p.trade != 0;
             let learn = |p: &&Person| (p.busy == APPRENTICED || last(p)) && p.trade as usize == trade;
             // (at the founding nobody has been taken on yet)
-            assert!(country.quarter == 0 || n as usize == place.people.iter().filter(learn).count());
+            // (and so do the grown on their way here)
+            let coming =
+                place.coming().filter(|p| trade != 0 && p.age(quarter + 1) >= from && p.trade as usize == trade);
+            assert!(country.quarter == 0 || n as usize == place.people.iter().filter(learn).count() + coming.count());
         }
         assert!(place.people.iter().all(|p| p.came as i32 <= country.quarter));
         let anybody_grown = members.iter().any(|m| m.1 > 0);

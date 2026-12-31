@@ -59,7 +59,7 @@ impl Country {
             seed,
             people,
             coins,
-            map: Map::new(places_count),
+            map: Map::even(places_count),
             views: Vec::new(),
             next_id,
         }
@@ -76,6 +76,37 @@ impl Country {
     /// Farthings in all purses.
     pub fn coins(&self) -> i64 {
         self.coins
+    }
+
+    pub(crate) fn map(&self) -> &Map {
+        &self.map
+    }
+
+    /// Says where each place lies (east and south), before the first quarter.
+    /// Unless told, they lie on a square, each a step from the next. A journey
+    /// is paid by the step.
+    pub fn lay_out(&mut self, at: Vec<(f32, f32)>) {
+        assert_eq!(at.len(), self.places.len(), "each place lies somewhere");
+        assert!(self.views.is_empty(), "people have heard already where places lie");
+        self.map = Map::new(at);
+    }
+
+    /// Adds a place with nobody in it yet, and gives its number. Those around
+    /// hear of it at once, and come if it is worth it to them, under the
+    /// `conditions` it begins with.
+    pub fn add_place(&mut self, at: (f32, f32), conditions: &Conditions) -> usize {
+        let place = Place { told_pay: conditions.pay, ..Place::default() };
+        let view = View::of(&place, conditions, &self.settings);
+        self.places.push(place);
+        self.answers.push(Answer::default());
+        self.map.add(at);
+        // (before the first quarter nobody has heard of anywhere)
+        if !self.views.is_empty() {
+            self.views.push(view);
+            let luck = Luck::new(self.seed, self.quarter);
+            moving::tell_of_the_new(&mut self.places, &self.views, &self.map, &luck);
+        }
+        self.places.len() - 1
     }
 
     /// Lives one quarter, each place under its own `conditions`.
@@ -95,7 +126,7 @@ impl Country {
         };
         if self.views.is_empty() {
             // (nobody has heard of any place yet: they learn how each is now)
-            self.views = views(&self.places, conditions);
+            self.views = views(&self.places, conditions, &self.settings);
             moving::acquaint(&mut self.places, &self.views, &self.map, &moment.luck);
         }
 
@@ -111,7 +142,7 @@ impl Country {
             },
         );
         moving::promise_homes(&mut self.places, conditions, &self.answers, &moment);
-        self.views = views(&self.places, conditions);
+        self.views = views(&self.places, conditions, &self.settings);
         assert_eq!(totals.people, self.people + totals.births - totals.deaths, "people add up");
         assert_eq!(
             totals.coins_held,
@@ -140,8 +171,8 @@ impl Country {
 }
 
 /// How places look to people elsewhere.
-fn views(places: &[Place], conditions: &[Conditions]) -> Vec<View> {
-    places.iter().zip(conditions).map(|(place, conditions)| View::of(place, conditions)).collect()
+fn views(places: &[Place], conditions: &[Conditions], s: &Settings) -> Vec<View> {
+    places.iter().zip(conditions).map(|(place, conditions)| View::of(place, conditions, s)).collect()
 }
 
 /// Does `work` for every place, shared out among the cores: given the place's
