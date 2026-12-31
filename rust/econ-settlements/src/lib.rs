@@ -7,13 +7,15 @@
 //! in how many came of it. What isn't local (what food or a craftsman's work
 //! is worth in the country) still comes from outside.
 //!
-//! Built so far, step 1: land, homes, buildings, kinds from a roadside house to
-//! a major city, what a place lives off, and what crowding costs. There is no
-//! purse and no council yet: neighbours give some days a year to what their
-//! place lacks, in an order that is always the same.
+//! Built so far, steps 1 and 2: the land and the industries places live off,
+//! homes, buildings, kinds from a roadside house to a major city, what crowding
+//! costs, and a purse that pays for upkeep and new works. There is no council
+//! yet: the levy and what is built follow a fixed rule.
 
 pub mod building;
+pub mod industry;
 pub mod kind;
+pub mod land;
 pub mod reach;
 pub mod settings;
 pub mod settlement;
@@ -21,8 +23,10 @@ pub mod settlements;
 pub mod world;
 
 pub use building::Building;
+pub use industry::Industry;
 pub use kind::Kind;
+pub use land::Terrain;
 pub use settings::Settings;
-pub use settlement::Settlement;
+pub use settlement::{Purse, Settlement};
 pub use settlements::{Census, Settlements};
 pub use world::World;

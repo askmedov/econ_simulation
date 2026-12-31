@@ -2,7 +2,9 @@
 //! change from quarter to quarter.
 
 use crate::building::{Building, BUILDINGS};
+use crate::industry::{Industry, INDUSTRIES};
 use crate::kind::Kind;
+use crate::land::Site;
 use crate::settings::Settings;
 use econ_agents::person::{FARMING, HEALING, TEACHING, TRADES, WOODCUTTING};
 use econ_agents::{Answer, Conditions, Place};
@@ -16,6 +18,43 @@ pub struct Work {
     pub left: f32,
 }
 
+/// What people pay for in common.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Purse {
+    /// Farthings.
+    pub coins: i64,
+    /// The share of all pay that is levied, settled once a year; and what it is
+    /// held at, if it is (for a trial).
+    pub levy: f32,
+    pub held: Option<f32>,
+    /// The part of a farthing the levy was last short of.
+    owed: f64,
+    /// Farthings raised and spent since the start. (What was in it at the
+    /// founding counts as raised.)
+    pub raised: i64,
+    pub spent: i64,
+    /// What all here were paid before the levy, and what a craftsman was paid,
+    /// in a quarter of the last year.
+    pub paid: f32,
+    pub wage: f32,
+    /// Workers' quarters it paid for in the last quarter, on upkeep and on what
+    /// is new.
+    pub upkeep: f32,
+    pub works: f32,
+}
+
+impl Purse {
+    fn raise(&mut self, coins: i64) {
+        self.coins += coins;
+        self.raised += coins;
+    }
+
+    fn spend(&mut self, coins: i64) {
+        self.coins -= coins;
+        self.spent += coins;
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settlement {
     pub kind: Kind,
@@ -23,9 +62,12 @@ pub struct Settlement {
     pub people: u32,
 
     // --- Land ---
-    /// How many farmers its fields, and how many woodcutters its woods, give a
+    pub site: Site,
+    /// How many people its fields, its sheep, the sea and its woods give a
     /// usual living.
     pub fields: f32,
+    pub sheep: f32,
+    pub fishing: f32,
     pub woods: f32,
 
     // --- What stands there ---
@@ -39,8 +81,9 @@ pub struct Settlement {
     /// empty ones that are about to fall down: the parts of a home left over.
     pub time_to_build: f32,
     pub falling: f32,
-    /// The share of their days people gave to building and upkeep.
-    pub common_work: f32,
+
+    // --- The purse ---
+    pub purse: Purse,
 
     // --- Whom it lives off, looked at once a year ---
     /// How far its market is, in steps on the map.
@@ -48,6 +91,10 @@ pub struct Settlement {
     /// The people whose market it is, and those who look to it as their city.
     pub market_people: f32,
     pub city_people: f32,
+    /// The work there is here in what is made for the whole country.
+    pub jobs: [f32; INDUSTRIES],
+    /// The one that gives it a good part of its living, if one does.
+    pub known_for: Option<Industry>,
     /// Whether a market place here would draw enough people.
     pub market_wanted: bool,
 
@@ -64,15 +111,19 @@ pub struct Settlement {
 
 impl Settlement {
     /// A settlement as it might be found, with what one of its size needs.
-    pub(crate) fn found(place: &Place, luck: [f32; 2], s: &Settings) -> Settlement {
+    pub(crate) fn found(place: &Place, site: Site, luck: [f32; 2], s: &Settings) -> Settlement {
         let grown = place.workers.iter().sum::<u32>() as f32;
         let land = |share: f32, luck: f32| share * grown.min(s.fields_most) * (1.0 + s.uneven * (2.0 * luck - 1.0));
         let people = place.people.len() as u32;
+        let country = &s.country[site.terrain as usize];
         let mut new = Settlement {
             kind: Kind::ALL.into_iter().rev().find(|&kind| people >= s.people_from[kind as usize]).unwrap_or_default(),
             people,
-            fields: land(s.fields, luck[0]),
-            woods: land(s.woods, luck[1]),
+            site,
+            fields: land(country.fields, luck[0]),
+            sheep: land(country.sheep, luck[0]),
+            fishing: land(country.fishing, luck[0]),
+            woods: land(country.woods, luck[1]),
             homes: place.households,
             lived_in: place.households,
             market_wanted: place.town,
@@ -80,6 +131,14 @@ impl Settlement {
         };
         new.stands = Building::ALL.map(|what| new.needed(what, s));
         new
+    }
+
+    /// Fills the purse as it might be found, once all that stands is known.
+    pub(crate) fn found_purse(&mut self, place: &Place, usual: &Conditions, s: &Settings) {
+        let paid = place.workers.iter().zip(usual.pay).map(|(&n, pay)| n as f32 * pay).sum();
+        self.purse = Purse { paid, wage: usual.pay[CRAFTS], held: s.levy_held, ..Purse::default() };
+        self.purse.raise((s.reserve * self.upkeep(s) * self.purse.wage) as i64);
+        self.settle_levy(s);
     }
 
     /// Whether people from elsewhere come here to trade.
@@ -92,6 +151,11 @@ impl Settlement {
         s.plots_by_the_road + self.stands[Building::Street as usize] * s.plan(Building::Street).serves
     }
 
+    /// Plots there should be for new homes.
+    fn spare_plots(&self, s: &Settings) -> f32 {
+        self.lived_in as f32 * s.spare_plots + 2.0
+    }
+
     /// How many of a building the people here would have use for.
     pub fn needed(&self, what: Building, s: &Settings) -> f32 {
         let plan = s.plan(what);
@@ -102,7 +166,8 @@ impl Settlement {
         }
         match what {
             Building::Street => {
-                ((self.lived_in as f32 * 1.05 + 2.0 - s.plots_by_the_road) / plan.serves).ceil().max(0.0)
+                let plots = self.lived_in as f32 + self.spare_plots(s);
+                ((plots - s.plots_by_the_road) / plan.serves).ceil().max(0.0)
             }
             Building::MarketPlace => self.market_wanted as u32 as f32,
             Building::Road => (!self.market_wanted && self.to_market > 0.0) as u32 as f32,
@@ -121,14 +186,33 @@ impl Settlement {
     pub fn livings(&self, grown: f32, s: &Settings) -> [f32; TRADES] {
         let houses = |what: Building| self.stands[what as usize] * s.work_a_house;
         let mut livings = [0.0; TRADES];
-        livings[FARMING] = self.fields;
+        livings[FARMING] = self.fields + self.sheep + self.fishing;
         livings[WOODCUTTING] = self.woods;
         livings[CRAFTS] = self.people as f32 / s.home_custom
             + self.market_people / s.market_custom
-            + self.city_people / s.city_custom;
+            + self.city_people / s.city_custom
+            + self.jobs.iter().sum::<f32>()
+            + self.purse.upkeep
+            + self.purse.works;
         livings[HEALING] = (grown * s.healers).min(houses(Building::HealersHouse));
         livings[TEACHING] = (grown * s.teachers).min(houses(Building::School));
         livings
+    }
+
+    /// How many work in each industry, if craftsmen are spread evenly over what
+    /// there is to do.
+    pub fn work_in(&self, craftsmen: u32, s: &Settings) -> [f32; INDUSTRIES] {
+        let all = self.livings(0.0, s)[CRAFTS].max(1.0);
+        self.jobs.map(|jobs| jobs * craftsmen as f32 / all)
+    }
+
+    /// The industry it has most work in, if that is a good part of all it lives
+    /// off.
+    fn main_industry(&self, grown: f32, s: &Settings) -> Option<Industry> {
+        let jobs = |which: Industry| self.jobs[which as usize];
+        let most = Industry::ALL.into_iter().max_by(|&a, &b| jobs(a).total_cmp(&jobs(b)))?;
+        let good_part = s.known_from * self.livings(grown, s).iter().sum::<f32>();
+        (jobs(most) > 0.0 && jobs(most) >= good_part).then_some(most)
     }
 
     /// How much illness is about, against the usual.
@@ -159,8 +243,7 @@ impl Settlement {
         pay[FARMING] *= shared(FARMING, s.crowded_land, s.land_most);
         pay[WOODCUTTING] *= shared(WOODCUTTING, s.crowded_land, s.land_most);
         pay[CRAFTS] *= shared(CRAFTS, s.shared_custom, s.custom_most);
-        // (the days given to common work earn nothing)
-        pay.iter_mut().for_each(|pay| *pay *= 1.0 - self.common_work);
+        pay.iter_mut().for_each(|pay| *pay *= 1.0 - self.purse.levy);
 
         let from_afar = 1.0 + s.food_from_afar * self.doublings(s).max(0.0);
         let food = from_afar * (1.0 - s.mills_help * self.share(Building::Mill, s));
@@ -194,9 +277,10 @@ impl Settlement {
         self.homes - self.lived_in + (self.time_to_build as u32).min(plots)
     }
 
-    /// A quarter has been lived: homes were built and fell down, neighbours saw
-    /// to what is common, and it may have become something else.
-    pub(crate) fn go_on(&mut self, place: &Place, answer: &Answer, s: &Settings) {
+    /// A quarter has been lived under these `conditions`: homes were built and
+    /// fell down, the levy was raised and spent, and it may have become
+    /// something else.
+    pub(crate) fn go_on(&mut self, place: &Place, conditions: &Conditions, answer: &Answer, s: &Settings) {
         self.people = place.people.len() as u32;
         // (Homes left in this quarter can be had from the next one on.)
         self.lived_in = place.households + answer.new_homes;
@@ -215,18 +299,63 @@ impl Settlement {
         self.homes -= fall;
         self.fallen += fall;
 
-        self.build(grown, s);
+        if !self.site.deposits.is_empty() {
+            let work = self.work_in(place.workers[CRAFTS], s);
+            self.site.deposits.iter_mut().for_each(|d| d.dug += work[d.industry as usize]);
+        }
+        self.known_for = self.main_industry(grown, s);
+
+        self.levy(answer.earned, conditions.pay[CRAFTS], s);
+        self.build(grown * s.hands + craftsmen * s.craftsmen_for_hire, s);
         self.judge(s);
     }
 
-    /// Neighbours keep up what they need, and then build what they lack, one
-    /// thing at a time. What they no longer need falls into ruin.
-    fn build(&mut self, grown: f32, s: &Settings) {
-        let most = grown * s.common_work;
+    /// The levy on what was `earned` (which is what was left after it).
+    fn levy(&mut self, earned: i64, craftsmans: f32, s: &Settings) {
+        let purse = &mut self.purse;
+        let kept = 1.0 - purse.levy as f64;
+        let due = earned as f64 * purse.levy as f64 / kept + purse.owed;
+        purse.owed = due.fract();
+        purse.raise(due as i64);
+        let (paid, wage) = ((earned as f64 / kept) as f32, craftsmans / kept as f32);
+        purse.paid += (paid - purse.paid) * s.remembers;
+        purse.wage += (wage - purse.wage) * s.remembers;
+    }
+
+    /// Workers' quarters it takes each quarter to keep up what is needed.
+    pub fn upkeep(&self, s: &Settings) -> f32 {
+        let of = |what: Building| self.stands[what as usize].min(self.needed(what, s)) * s.plan(what).cost;
+        Building::ALL.map(of).iter().sum::<f32>() * s.wear
+    }
+
+    /// Workers' quarters it would take to build all that is lacking.
+    pub fn lacking(&self, s: &Settings) -> f32 {
+        let of = |what: Building| (self.needed(what, s) - self.stands[what as usize]).max(0.0) * s.plan(what).cost;
+        Building::ALL.map(of).iter().sum::<f32>()
+    }
+
+    /// Once a year: the levy is what upkeep takes, and enough to have what is
+    /// lacking in some years, with something in reserve; and no more. (Until
+    /// there is a council to settle it.)
+    pub(crate) fn settle_levy(&mut self, s: &Settings) {
+        let (upkeep, lacking) = (self.upkeep(s), self.lacking(s));
+        let purse = &mut self.purse;
+        let short = s.reserve * upkeep * purse.wage - purse.coins as f32;
+        let wanted = (upkeep + lacking / s.catches_up) * purse.wage + short / 4.0;
+        let levy = if purse.paid > 0.0 { wanted / purse.paid } else { 0.0 };
+        purse.levy = purse.held.unwrap_or(levy.clamp(0.0, s.levy_most));
+    }
+
+    /// The purse pays for upkeep, and then for what is lacking most, one thing
+    /// at a time, as far as its coins and the `hands` for hire go. What is no
+    /// longer needed falls into ruin.
+    fn build(&mut self, hands: f32, s: &Settings) {
+        let wage = self.purse.wage.max(1.0);
+        let affords = |coins: i64| (coins.max(0) as f32 / wage).min(hands);
         let needed = Building::ALL.map(|what| self.needed(what, s));
-        let upkeep = |b: usize, stands: &[f32; BUILDINGS]| stands[b].min(needed[b]) * s.plans[b].cost * s.wear;
-        let all: f32 = (0..BUILDINGS).map(|b| upkeep(b, &self.stands)).sum();
-        let kept_up = if all > most { most / all } else { 1.0 };
+        let all = self.upkeep(s);
+        let upkeep = all.min(affords(self.purse.coins));
+        let kept_up = if all > 0.0 { upkeep / all } else { 1.0 };
         for b in 0..BUILDINGS {
             let worn = self.stands[b] - self.stands[b].min(needed[b]) * kept_up;
             self.stands[b] = (self.stands[b] - worn * s.wear).max(0.0);
@@ -235,14 +364,18 @@ impl Settlement {
                 self.stands[b] = 0.0;
             }
         }
-        let mut time = most - all * kept_up;
+        self.purse.spend(((upkeep * wage) as i64).min(self.purse.coins));
+
+        // (Half of the reserve is kept for upkeep in bad times.)
+        let spare = self.purse.coins - (0.5 * s.reserve * all * wage) as i64;
+        let most = affords(spare).min(hands - upkeep).max(0.0);
+        let mut time = most;
         while time > 0.0 {
             // (what is no longer needed is left unfinished)
             let on = self.work.filter(|w| needed[w.what as usize] > self.stands[w.what as usize]);
-            let next = || Building::ALL.into_iter().find(|&w| self.lacks(w, needed[w as usize]));
             let begin =
                 |what: Building| Work { what, left: s.plan(what).cost * self.missing(what, needed[what as usize]) };
-            let Some(mut work) = on.or_else(|| next().map(begin)) else {
+            let Some(mut work) = on.or_else(|| self.greatest_lack(s).map(begin)) else {
                 self.work = None;
                 break;
             };
@@ -256,11 +389,31 @@ impl Settlement {
                 self.work = None;
             }
         }
-        self.common_work = if grown > 0.0 { (most - time) / grown } else { 0.0 };
+        self.purse.spend((((most - time) * wage) as i64).min(self.purse.coins));
+        (self.purse.upkeep, self.purse.works) = (upkeep, most - time);
     }
 
-    fn lacks(&self, what: Building, needed: f32) -> bool {
-        self.stands[what as usize] < needed - 0.01
+    /// The share of what people need of a building that is missing. Of streets:
+    /// of the plots there should be to spare.
+    pub fn lack(&self, what: Building, s: &Settings) -> f32 {
+        let needed = self.needed(what, s);
+        if self.stands[what as usize] >= needed - 0.01 {
+            return 0.0;
+        }
+        match what {
+            Building::Street => {
+                let spare = self.plots(s) - self.lived_in as f32;
+                1.0 - (spare / self.spare_plots(s)).clamp(0.0, 1.0)
+            }
+            Building::MarketPlace | Building::Road => 1.0 - self.stands[what as usize],
+            _ => 1.0 - self.share(what, s),
+        }
+    }
+
+    /// (Of several as great, the first in the list.)
+    fn greatest_lack(&self, s: &Settings) -> Option<Building> {
+        let lacks = Building::ALL.map(|what| (what, self.lack(what, s)));
+        lacks.into_iter().filter(|(_, lack)| *lack > 0.0).reduce(|a, b| if b.1 > a.1 { b } else { a }).map(|(w, _)| w)
     }
 
     /// The part of one building that is missing: all of it, or what upkeep left
@@ -278,7 +431,7 @@ impl Settlement {
         let has = |what: Building| self.share(what, s) >= s.enough;
         self.people as f32 >= s.people_from[kind as usize] as f32 * share
             && (kind < Kind::Hamlet || has(Building::Well))
-            && (kind < Kind::Town || (self.has_market() && has(Building::Drains)))
+            && (kind < Kind::Town || ((self.has_market() || self.known_for.is_some()) && has(Building::Drains)))
             && (kind < Kind::City || has(Building::Hospital))
     }
 
@@ -371,42 +524,99 @@ mod tests {
         assert_eq!(x.kind, Kind::RoadsideHouse, "somebody has settled there again");
     }
 
+    /// Lives so many quarters in which people are paid `paid` farthings.
+    fn levy_and_build(x: &mut Settlement, quarters: usize, paid: f32, s: &Settings) {
+        for quarter in 0..quarters {
+            if quarter % 4 == 0 {
+                x.settle_levy(s);
+            }
+            let kept = 1.0 - x.purse.levy;
+            x.levy((paid * kept) as i64, 200.0 * kept, s);
+            x.build(20.0, s);
+            assert_eq!(x.purse.coins, x.purse.raised - x.purse.spent);
+            assert!(x.purse.coins >= 0 && (0.0..=s.levy_most).contains(&x.purse.levy));
+        }
+    }
+
     #[test]
-    fn neighbours_build_what_they_lack_and_keep_it_up() {
+    fn a_purse_builds_what_is_lacking_and_then_only_keeps_it_up() {
         let s = Settings::default();
         let mut x = bare(Kind::Village, 500);
         x.to_market = 2.0;
-        let grown = 330.0;
-        let mut worked = 0.0;
-        for _ in 0..200 {
-            x.build(grown, &s);
-            assert!(x.common_work <= s.common_work * 1.0001);
-            worked += x.common_work * grown;
-        }
+        let paid = 330.0 * 190.0;
+        x.purse = Purse { paid, wage: 200.0, ..Purse::default() };
+        levy_and_build(&mut x, 4, paid, &s);
+        assert!(x.purse.levy > 0.02, "a levy of {} for all there is to build", x.purse.levy);
+        levy_and_build(&mut x, 200, paid, &s);
         let needed = Building::ALL.map(|what| x.needed(what, &s));
         for what in Building::ALL {
             let b = what as usize;
             assert!((x.stands[b] - needed[b]).abs() < 0.02, "{}: {} of {}", what.name(), x.stands[b], needed[b]);
         }
-        let cost: f32 = (0..BUILDINGS).map(|b| needed[b] * s.plans[b].cost).sum();
-        assert!(worked > cost, "{worked} quarters of work for what takes {cost}");
-        // Once all of it stands, only the upkeep is left to do.
-        assert!((x.common_work * grown - cost * s.wear).abs() < 0.05 * cost * s.wear);
+        assert_eq!(x.purse.works, 0.0);
+        let upkeep = x.upkeep(&s) * 200.0;
+        assert!((x.purse.levy * paid / upkeep - 1.0).abs() < 0.05, "a levy of {} for {upkeep}", x.purse.levy);
+        assert!((x.purse.coins as f32 / upkeep - s.reserve).abs() < 0.5, "{} in the purse", x.purse.coins);
     }
 
     #[test]
-    fn what_nobody_keeps_up_falls_into_ruin() {
+    fn what_is_lacking_most_is_built_first() {
         let s = Settings::default();
-        let mut x = complete(Kind::Town, 2500, &s);
-        let before = x.stands;
-        // (a tenth of the people are left, too few to keep up a town)
-        x.people = 250;
-        x.lived_in = 90;
-        (0..80).for_each(|_| x.build(170.0, &s));
-        for what in [Building::Drains, Building::Well, Building::Hospital, Building::Street] {
-            let share = x.stands[what as usize] / before[what as usize];
-            assert!((0.05..0.65).contains(&share), "{share} of the {}s stand", what.name());
-        }
+        let mut x = complete(Kind::Village, 1000, &s);
+        x.stands[Building::Well as usize] *= 0.6;
+        x.stands[Building::School as usize] *= 0.3;
+        x.purse = Purse { wage: 200.0, ..Purse::default() };
+        x.purse.raise(1_000_000);
+        x.build(5.0, &s);
+        assert_eq!(x.work.map(|w| w.what), Some(Building::School));
+        // Upkeep comes before anything new, and hands are as scarce as coins.
+        let upkeep = x.upkeep(&s);
+        x.build(0.5 * upkeep, &s);
+        assert_eq!(x.purse.works, 0.0);
+        assert!(x.purse.upkeep <= 0.5 * upkeep * 1.0001);
+    }
+
+    #[test]
+    fn a_small_levy_is_raised_in_full_in_the_end() {
+        let s = Settings::default();
+        let mut x = Settlement { purse: Purse { levy: 0.001, ..Purse::default() }, ..bare(Kind::Hamlet, 40) };
+        // (a farthing in four quarters)
+        (0..400).for_each(|_| x.levy(250, 200.0, &s));
+        assert!((99..=101).contains(&x.purse.raised), "{} farthings", x.purse.raised);
+    }
+
+    #[test]
+    fn what_is_not_kept_up_or_no_longer_needed_falls_into_ruin() {
+        let s = Settings::default();
+        let after = |people: u32, coins: i64| {
+            let mut x = complete(Kind::Town, 2500, &s);
+            let before = x.stands;
+            (x.people, x.lived_in) = (people, people * 9 / 25);
+            x.purse = Purse { wage: 200.0, ..Purse::default() };
+            x.purse.raise(coins);
+            (0..80).for_each(|_| x.build(1000.0, &s));
+            [Building::Drains, Building::Well, Building::Hospital, Building::Street]
+                .map(|what| x.stands[what as usize] / before[what as usize])
+        };
+        assert!(after(2500, 100_000_000).iter().all(|&share| share > 0.99));
+        assert!(after(2500, 0).iter().all(|share| (0.3..0.45).contains(share)), "nobody pays for it");
+        assert!(after(250, 100_000_000).iter().all(|share| (0.3..0.5).contains(share)), "few are left to use it");
+    }
+
+    #[test]
+    fn a_place_is_known_for_what_gives_it_a_good_part_of_its_living() {
+        let s = Settings::default();
+        let known = |coal: f32, iron: f32| {
+            let mut x = Settlement { fields: 100.0, ..complete(Kind::Village, 300, &s) };
+            x.jobs[Industry::Coal as usize] = coal;
+            x.jobs[Industry::Iron as usize] = iron;
+            x.main_industry(200.0, &s)
+        };
+        assert_eq!(known(0.0, 0.0), None);
+        assert_eq!(known(5.0, 0.0), None);
+        assert_eq!(known(40.0, 20.0), Some(Industry::Coal));
+        assert_eq!(known(20.0, 40.0), Some(Industry::Iron));
+        assert_eq!(bare(Kind::Empty, 0).main_industry(0.0, &s), None);
     }
 
     #[test]

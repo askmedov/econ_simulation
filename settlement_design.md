@@ -1,13 +1,14 @@
 # Settlements that grow, build and govern themselves: a design
 
-Status: **step 1 of 7 is built** (`rust/econ-settlements`, December 2026): the
-places themselves, with nobody governing them yet. Section 16 has what it does
-and what came of it. The rest is still a design.
+Status: **steps 1 and 2 of 7 are built** (`rust/econ-settlements`, December
+2026): the places themselves, the industries they stand by, and a purse that
+builds and repairs. Nobody governs them yet. Sections 16 and 17 have what each
+step does and what came of it. The rest is still a design.
 
 - **Decided** marks what the user has settled. The rest is proposed, and open
   to change.
 - Every number is a starting guess to calibrate, except those said to be
-  measured (sections 11, 12 and 16).
+  measured (sections 11, 12, 16 and 17).
 - The people are designed and built apart from this, in `econ_agent_design.md`
   and the crate `rust/econ-agents`, by another session. "The agents" below
   means them.
@@ -37,6 +38,8 @@ them: a council whose only care is life in their own place.
    democracy and others can be tried.
 8. What a council aims at depends on who governs.
 9. A council may turn people away.
+10. **Settlements are tied to the major industries.** At least some stand where
+    the farming, the coal mining or other production is done.
 
 ## 2. The kinds
 
@@ -63,21 +66,59 @@ only keep as many as it has a living for:
 
 | Living | How much of it there is |
 |---|---|
-| **Land** | The fields within an hour's walk. Past that number of farmers, each earns less |
+| **Land** | The fields within an hour's walk, sheep, woods, and fish by the sea. Past the number it feeds, each earns less |
+| **Industries** | What the country wants dug, boiled, fired or woven, where that is done best (below) |
 | **Crafts for the place itself** | 1 job for every 25 people living there (smith, baker, alewife) |
-| **Crafts for the market area** | 1 job for every 18 people whose nearest market this is |
+| **Crafts for the market area** | 1 job for every 22 people whose nearest market this is |
 | **Fine crafts and trade** | 1 job for every 63 people in the towns that look to this city |
 | **The road** | A keeper's job for so many travellers passing |
 | **The purse** | Those the council pays: builders, healer, teacher, watchmen |
 
-Together the three kinds of crafts employ 17% of workers, as the agents' test
+Together the crafts and industries employ 17% of workers, as the agents' test
 country does now. Where they sit is what differs:
 
-- A town with 24 villages around it has about 900 craft jobs, a living for
-  1,350 people beside its farmers.
+- A town with 24 villages around it has about 900 craft jobs, its weavers
+  among them: a living for 1,350 people beside its farmers.
 - In a country of a million, one city would have about 16,000 fine craft jobs,
   a living for some 24,000 people. A country has few cities because each needs
   so many people around it.
+
+### Industries, and the land they need
+
+Every place lies in one kind of country, and some have something in the ground.
+Both are laid out before anybody lives there, in ranges, rivers and patches,
+with the same names and much the same shares as in the older engine
+(`econ-core`). That way the two can be joined later.
+
+| Country | Share of places | Of those who settle there, it feeds | Villages |
+|---|---|---|---|
+| Plain | 6 in 10 | 78% by fields | Usual |
+| River valley | 1 in 20 | 88% by fields | Larger |
+| Hills | 1 in 5 | 50% by fields, 24% by sheep | Smaller |
+| Forest | 1 in 10 | 60% by fields, 20% by woods | Smaller |
+| Coast | 1 in 45 | 66% by fields, 14% by fishing | Somewhat smaller |
+
+(The shares are those of a country of a million.)
+
+| Industry | Where | One worker makes enough for | Runs down |
+|---|---|---|---|
+| **Coal** | 1 in 10 places in the hills | 800 people | Slowly |
+| **Iron** | 1 in 10 places in the hills | 600 | Yes |
+| **Lead** | 1 in 20 places in the hills | 1,200 | Yes |
+| **Salt** | 1 in 100 elsewhere, at brine springs | 400 | No |
+| **Pottery** | 1 in 20 on plains and in valleys, where there is clay | 500 | No |
+| **Cloth** | Market towns, by the sheep of the villages around | 75 | No |
+
+- **The country wants only so much of each,** so an industry is a living for a
+  few places and not for all. More of the work goes to where a day of it brings
+  more: twice as good a seam gets four times the orders, as in the older engine.
+- **Deeper pits bring less,** so work slowly spreads from the richest mines to
+  others. No mine is ever quite exhausted.
+- **Farming is the largest industry of all,** and most settlements are farming
+  villages because of it. Rich valleys have the largest.
+- **A place can be a town for its industry alone,** without a market others come
+  to, if it has the people and buildings. Salt towns come about that way now and
+  then (section 17).
 
 **A new market mustn't ruin another.** A village may lay out a market place only
 if 10,000 people would be nearer to it than to any other, and as many stay with
@@ -147,6 +188,9 @@ the people already feel; what would only be decoration is left out.
 Coins come in from a levy on pay (0 to 10%, set by the council), and later from
 tolls and market dues. They go out on upkeep first, then on people the council
 pays, then on new works, then on relief.
+
+Built in step 2: the levy, upkeep and new works, by a fixed rule instead of a
+council (section 17). Not yet: people it pays, relief, tolls and dues.
 
 From the trial's earnings (125 to 131 farthings a head each quarter):
 
@@ -307,7 +351,7 @@ My pick of what adds most for its cost comes first.
 | Idea | What it adds | When |
 |---|---|---|
 | **A chronicle for each place** | "1312: Alice, a weaver's widow, opened an inn at the ford. 1340: a market. 1349: half died." People have names and dates, so this is nearly free | Early |
-| **Known for something** | A place with many weavers gets better at weaving, and draws more. Towns stop being alike | Early |
+| **Known for something** | A place with many weavers gets better at weaving, and draws more. Towns stop being alike. (Step 2 has the first half: places are known for what they live off, but don't get better at it) | Early |
 | **Fire** | Crowded wooden towns burn. Afterwards the council chooses: cheap again, or stone | Middle |
 | **Exiles** | Those who lose a struggle leave, with their coins and their grudges, and have family in the next town | Middle |
 | **What a place remembers** | A rising, a good ruler, a famine nobody prepared for: it colours what people there put up with, for a generation | Middle |
@@ -511,7 +555,8 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 1. **The place itself:** land, homes, buildings, kinds, livings, crowding. No
    council yet. Growth and decline over a century. **Built (section 16).**
 2. **The purse:** levy, upkeep and works, by a fixed rule ("upkeep, then the
-   greatest lack"). It is the yardstick for councils.
+   greatest lack"). It is the yardstick for councils. With it, the industries
+   settlements live by. **Built (section 17).**
 3. **Who has a say:** councils of real people, seats and votes, guards, seizing
    power and rising up, leaning and holding. Owners of mills and taverns. The
    chronicle.
@@ -531,7 +576,14 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    village once in several generations, and about one place in ten under one
    ruler.
 
+3. **What the country wants made.** For now a fixed amount a head. The older
+   engine works out prices, exports, and coal taking over as woods run short.
+   Joining the two would let those decide which towns rise.
+
 ## 16. Step 1 as built (December 2026)
+
+(As it was then. Step 2 replaced the unpaid work and gave places their land, so
+a run today comes out a little differently.)
 
 The crate `rust/econ-settlements` puts a settlement around each of the agents'
 places. It takes the place of the agents' stand-in and leaves their crate as it
@@ -556,7 +608,7 @@ cargo run --release -p econ-settlements -- time
 
 **Who builds, with no council?** The neighbours, by a fixed rule: each gives at
 most 2% of their days, unpaid, first to upkeep and then to the first thing
-lacking in the order above. Step 2 replaces this with a purse.
+lacking in the order above. (Step 2 has replaced this with a purse.)
 
 **Left for later:** taverns, churches, greens and walls, since nothing the agents
 feel would change yet. So a village needs only its well for now, and a city
@@ -633,3 +685,119 @@ every quarter of every run, and a run comes out the same on one core and on four
 - **An emptied place fills again** while its homes still stand: in six trials it
   held 19 to 132 people five years after everybody had died.
 - **Places lie on a square grid,** as the agents have it.
+
+## 17. Step 2 as built (December 2026)
+
+```
+cargo run --release -p econ-settlements -- run --people 1m --years 200 --map
+cargo run --release -p econ-settlements -- run --levy 0.5
+cargo run --release -p econ-settlements -- run --people 300k --wanted "coal 10"
+```
+
+`--map` now also draws the land and what is in it. `--levy` holds the levy at so
+many percent everywhere. `--wanted` changes how much the country wants of what an
+industry makes.
+
+### What the purse does
+
+| | Rule |
+|---|---|
+| **Levy** | Set once a year: what upkeep takes, a fifth of what is lacking, and what fills the reserve. Never over 5% of pay |
+| **Reserve** | A year's upkeep. New works may use half of it |
+| **Upkeep** | First. What isn't paid for wears down by 5% a year |
+| **New works** | One thing at a time, whatever is lacking most. Of streets, that is plots to spare |
+| **Hands** | Paid at what craftsmen earn there. At most a fifth of the craftsmen's time and 2% of everybody's can be hired in a quarter |
+| **Coins** | Every farthing is with somebody, in a purse or outside. Checked every quarter; a purse never goes into debt |
+
+Industries work as in section 3. Their workers count as craftsmen, since the
+agents have no trade for mining yet.
+
+### What came of it
+
+**The levy settles at 0.83% of pay,** and 99% of what is needed stands. A hamlet takes about 0.4%, a town 1%. Holding it at something else, for a
+century (100,000 people, 4 runs each):
+
+| Levy | People | Live in towns | In the purses, farthings a head |
+|---|---|---|---|
+| **By the rule (0.83%)** | 118,800 | 21% | 4 |
+| None | 66,500 | 0% | 0 |
+| 0.5% | 96,300 | 0% | 2 |
+| 1% | 116,600 | 21% | 80 |
+| 2% | 116,600 | 21% | 510 |
+| 5% | 110,700 | 21% | 1,880 |
+| 10% | 100,900 | 19% | 4,420 |
+
+- **A third of a percent too little costs more than four percent too much.**
+  Without drains and wells there are no towns at all.
+- **Above 1% the coins pile up,** since there is nothing else to spend them on
+  yet. That is room for what councils will want: taverns, churches, guards.
+- Catching up in ten years instead of five made no difference.
+
+**Neighbours with and without:** every other village raises no levy, in the same
+country (8 runs, 40 years). Those without lose 2 to 4% of their people. Those
+with one grow by 13 to 19%.
+
+**Industries** in a country of a million, after 200 years:
+
+| | Places that have work in it | Workers | Known for it | People in those, on average |
+|---|---|---|---|---|
+| Iron | 36 | 2,010 | 31 | 480 |
+| Lead | 18 | 990 | 12 | 420 |
+| Coal | 36 | 1,500 | 25 | 380 |
+| Salt | 13 | 3,040 | 13 | 1,350 |
+| Pottery | 65 | 2,430 | 30 | 550 |
+| Cloth | 85 | 16,200 | 29 | 2,860 |
+
+"Known for it" means that it is a tenth of a place's living or more, and its
+largest industry.
+
+- **When nobody wants what is dug** (4 pairs of runs, 40 years): the 11 to 15
+  places known for a mine have 10 to 19% fewer people than with the mines
+  working, and four fifths fewer craftsmen. Most miners go back to the land
+  rather than leave.
+- **When ten times the coal is wanted** (300,000 people, 60 years): the places
+  known for coal hold 1,050 people on average, not 300. A market town on a seam
+  grows to 3,500 instead of 2,600 and lives off coal more than anything else.
+- **Salt makes towns of its own.** In 2 of 4 runs of 300,000 people over a
+  century, one or two villages by a spring became towns without a market. In all
+  four the largest place without one, of 1,300 to 1,600 people, lived off salt.
+- **Mines run down slowly.** In a country of 200,000 the five largest have 44 to
+  57% of all work in mines at first and 30 to 47% after 200 years.
+
+**Left alone for 200 years,** a million people come to much the same as in step
+1: 1,262,000 people, 2 major cities of up to 20,100, 84 towns, 1,493 villages, 298
+hamlets and 25 roadside houses. The cities still stand where most markets look
+to them, not on a mine.
+
+**When pay halves for three years** (200,000 people) births fall by half, the
+levy hardly moves, since builders' pay falls as well, and the country has as many
+people as before ten years after it began.
+
+**Speed:** the settlements add 1.8% to the agents' time at 500,000 people and
+4.2% at ten million. That is close to the 5% aimed at. They still use one core
+only, so there is room to spread the work before councils add to it.
+
+### Tests
+
+23, run with `cargo test -p econ-settlements`.
+
+### Set right on the way
+
+1. **Every mine ran down at the same pace.** Rich seams were given more coal in
+   step with how fast they were dug, so nothing ever moved. Now a rich seam holds
+   no more than a poor one, and wanes first.
+2. **A river could run over a small country's only forest.** Rivers and coast are
+   now laid first.
+
+### Worth knowing
+
+- **What the country wants is fixed,** at so much a head. Bad years, war or dear
+  firewood don't change it yet (section 15).
+- **People don't see the levy,** only lower pay, since that is all the agents take
+  in so far. Their design proposes to hand it in by itself, so that people can
+  hold it against those who govern them (`econ_agent_design.md`, section 12,
+  steps 7 to 9 there). Our step 3 needs that.
+- **Mining is no more dangerous than other work** so far. That needs danger by
+  trade from the agents' session, as a mining trade of its own would.
+- **What is made isn't carried anywhere.** Coal is as good far from a river as
+  beside one until roads and rivers matter, in step 5.

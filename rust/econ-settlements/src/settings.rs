@@ -2,7 +2,9 @@
 //! where the design says they were measured.
 
 use crate::building::{Building, BUILDINGS};
+use crate::industry::{self, Found, Industry, INDUSTRIES};
 use crate::kind::{Kind, KINDS};
+use crate::land::{Country, Terrain, TERRAINS};
 use econ_agents::founding::Founding;
 
 /// What one of a building takes, and whom it is for.
@@ -22,11 +24,21 @@ pub struct Settings {
     /// How the first people are spread over the places.
     pub founding: Founding,
 
+    // --- The country ---
+    /// The share of places in the hills, and of the rest in forests; how many
+    /// steps across a range of hills is, and from one river to the next; and
+    /// whether the sea is in the east.
+    pub hills: f32,
+    pub forest: f32,
+    pub range_across: f32,
+    pub river_every: f32,
+    pub coast: bool,
+    /// What each kind of it gives a living to.
+    pub country: [Country; TERRAINS],
+    /// What is made for all of it.
+    pub industries: [industry::Plan; INDUSTRIES],
+
     // --- Land ---
-    /// Fields give a usual living to this share of the grown people a place is
-    /// founded with, and woods to this share.
-    pub fields: f32,
-    pub woods: f32,
     /// Nobody walks more than about an hour to a field: beyond so many grown
     /// people a place has no more land than others.
     pub fields_most: f32,
@@ -78,16 +90,32 @@ pub struct Settings {
     pub raised_by_craftsmen: f32,
     /// The share of empty homes that fall down in a quarter.
     pub empty_fall: f32,
-    /// Homes that need no street.
+    /// Homes that need no street, and the share of homes there should be plots
+    /// for beside those lived in.
     pub plots_by_the_road: f32,
+    pub spare_plots: f32,
 
     // --- Other buildings ---
     pub plans: [Plan; BUILDINGS],
     /// The share of its cost a building wears by in a quarter.
     pub wear: f32,
-    /// The most of their days people give to building and upkeep, for which
-    /// nobody pays them. (Until there is a purse.)
-    pub common_work: f32,
+    /// The share of grown people, and of craftsmen, who can be hired for it.
+    pub hands: f32,
+    pub craftsmen_for_hire: f32,
+
+    // --- The purse ---
+    /// The most that is levied on pay; and what the levy is held at everywhere,
+    /// if it is (for a trial).
+    pub levy_most: f32,
+    pub levy_held: Option<f32>,
+    /// Quarters in which a place means to have what it lacks, and quarters'
+    /// upkeep it means to have in its purse.
+    pub catches_up: f32,
+    pub reserve: f32,
+    /// How much the last quarter weighs in what people are thought to earn.
+    pub remembers: f32,
+
+    // --- What buildings do ---
     /// How much less illness there is with wells, drains and hospital beds for
     /// all; and how much cheaper mills make food.
     pub wells_help: f32,
@@ -109,6 +137,9 @@ pub struct Settings {
     pub road_helps: f32,
 
     // --- Kinds ---
+    /// The share of all livings an industry must give for a place to be known
+    /// for it. Such a place can be a town without a market others come to.
+    pub known_from: f32,
     /// The people each kind takes.
     pub people_from: [u32; KINDS],
     /// Quarters it must have had the people and buildings of the next kind; and
@@ -124,22 +155,55 @@ impl Settings {
     pub fn plan(&self, what: Building) -> &Plan {
         &self.plans[what as usize]
     }
+
+    pub fn industry(&self, which: Industry) -> &industry::Plan {
+        &self.industries[which as usize]
+    }
 }
 
 impl Default for Settings {
     fn default() -> Settings {
         let plan = |cost, serves, from| Plan { cost, serves, from };
         const ONE: f32 = f32::INFINITY;
+        let mined = |feeds, share, lasts| industry::Plan {
+            feeds,
+            found: Some(Found { terrains: &[Terrain::Hills], share, patch: 8.0, richest: 5.0, lasts, spread: 4.0 }),
+        };
+        let made_at = |feeds, terrains, share| industry::Plan {
+            feeds,
+            found: Some(Found { terrains, share, patch: 4.0, richest: 3.0, lasts: f32::INFINITY, spread: 1.0 }),
+        };
         Settings {
             founding: Founding { village: (10, 890), town: 2500, town_every: 25, ..Founding::default() },
-            fields: 0.8,
-            woods: 0.084,
+            hills: 0.2,
+            forest: 0.15,
+            range_across: 14.0,
+            river_every: 25.0,
+            coast: true,
+            // (in the order of `Terrain::ALL`)
+            country: [
+                Country { fields: 0.78, sheep: 0.03, fishing: 0.0, woods: 0.075, size: 1.0 },
+                Country { fields: 0.88, sheep: 0.04, fishing: 0.0, woods: 0.06, size: 1.3 },
+                Country { fields: 0.50, sheep: 0.24, fishing: 0.0, woods: 0.07, size: 0.6 },
+                Country { fields: 0.60, sheep: 0.04, fishing: 0.0, woods: 0.20, size: 0.7 },
+                Country { fields: 0.66, sheep: 0.03, fishing: 0.14, woods: 0.06, size: 0.9 },
+            ],
+            // (in the order of `Industry::ALL`)
+            industries: [
+                mined(600.0, 0.1, 10_000.0),
+                mined(1200.0, 0.05, 10_000.0),
+                // (the older engine's `easy_coal`, under a village of 60 plots)
+                mined(800.0, 0.1, 20_000.0),
+                made_at(400.0, &[Terrain::Plain, Terrain::Valley, Terrain::Coast], 0.01),
+                made_at(500.0, &[Terrain::Plain, Terrain::Valley], 0.05),
+                industry::Plan { feeds: 75.0, found: None },
+            ],
             fields_most: 400.0,
             uneven: 0.25,
             crowded_land: 0.4,
             land_most: 1.3,
             home_custom: 25.0,
-            market_custom: 18.0,
+            market_custom: 22.0,
             city_custom: 63.0,
             shared_custom: 0.5,
             custom_most: 1.5,
@@ -157,6 +221,7 @@ impl Default for Settings {
             raised_by_craftsmen: 0.05,
             empty_fall: 0.05,
             plots_by_the_road: 5.0,
+            spare_plots: 0.05,
             // (in the order of `Building::ALL`)
             plans: [
                 plan(5.0, 20.0, Kind::RoadsideHouse),
@@ -170,7 +235,13 @@ impl Default for Settings {
                 plan(5.0, 100.0, Kind::Town),
             ],
             wear: 0.0125,
-            common_work: 0.02,
+            hands: 0.02,
+            craftsmen_for_hire: 0.2,
+            levy_most: 0.05,
+            levy_held: None,
+            catches_up: 20.0,
+            reserve: 4.0,
+            remembers: 0.25,
             wells_help: 0.1,
             drains_help: 0.2,
             hospital_helps: 0.1,
@@ -181,6 +252,7 @@ impl Default for Settings {
             food_from_afar: 0.04,
             goods_from_afar: 0.04,
             road_helps: 0.5,
+            known_from: 0.1,
             people_from: [0, 1, 30, 200, 1_500, 15_000],
             earned_after: 4,
             lost_after: 20,

@@ -1,7 +1,9 @@
 //! All the settlements of a country, and how they depend on each other.
 
 use crate::building::Building;
+use crate::industry::{Industry, INDUSTRIES};
 use crate::kind::{Kind, KINDS};
+use crate::land::{self, Site};
 use crate::reach::{new_markets, Areas, Cities, Map};
 use crate::settings::Settings;
 use crate::settlement::{Settlement, CRAFTS};
@@ -18,6 +20,9 @@ pub struct Settlements {
     pub map: Map,
     pub areas: Areas,
     pub cities: Cities,
+    /// How much the country wants of what each industry makes, against the
+    /// usual. (The economy's to say, once there is one.)
+    pub wanted: [f32; INDUSTRIES],
     pub settings: Settings,
     /// Quarters since the start.
     quarter: i32,
@@ -35,6 +40,12 @@ pub struct Census {
     /// Homes built and fallen down since the start.
     pub built: u64,
     pub fallen: u64,
+    /// The share of all pay that is levied.
+    pub levied: f64,
+    /// Farthings in all purses, and raised and spent since the start.
+    pub purses: i64,
+    pub raised: i64,
+    pub spent: i64,
 }
 
 impl Census {
@@ -53,25 +64,29 @@ impl Settlements {
     /// Settles the places of a country that has just been founded: gives each
     /// its land and what stands there, and its people the trades there is a
     /// living for.
-    pub fn around(country: &mut Country, settings: Settings, seed: u64) -> Settlements {
+    pub fn around(country: &mut Country, usual: &Conditions, settings: Settings, seed: u64) -> Settlements {
         assert_eq!(country.quarter, 0, "the country has only just been founded");
         // (a quarter that never comes, and not the one its people were drawn in)
         let luck = Luck::new(seed, i32::MIN + 1);
         let draw = |number: usize, which: u32| luck.draw(number as u32, Ask::Founding, which);
-        let places = country.places.iter().enumerate();
-        let found = |(number, place)| Settlement::found(place, [draw(number, 0), draw(number, 1)], &settings);
-        let list: Vec<Settlement> = places.map(found).collect();
-        let map = Map::new(list.len());
+        let map = Map::new(country.places.len());
+        let sites = land::lay_out(&map, country.places.len(), &luck, &settings);
+        settle_where_it_is_best(&mut country.places, &sites);
+        let both = country.places.iter().zip(sites).enumerate();
+        let found =
+            |(number, (place, site))| Settlement::found(place, site, [draw(number, 0), draw(number, 1)], &settings);
+        let list: Vec<Settlement> = both.map(found).collect();
         let (areas, cities) = (Areas::default(), Cities::default());
-        let mut all = Settlements { list, map, areas, cities, settings, quarter: 0 };
+        let mut all = Settlements { list, map, areas, cities, wanted: [1.0; INDUSTRIES], settings, quarter: 0 };
         all.look_around();
         // (Only now is it known how far each one's market is.)
         for settlement in &mut all.list {
             settlement.stands[Building::Road as usize] = settlement.needed(Building::Road, &all.settings);
         }
-        for (place, settlement) in country.places.iter_mut().zip(&all.list) {
+        for (place, settlement) in country.places.iter_mut().zip(&mut all.list) {
             let grown = place.workers.iter().sum::<u32>() as f32;
             fit_trades(place, settlement.livings(grown, &all.settings));
+            settlement.found_purse(place, usual, &all.settings);
             place.town = settlement.kind >= Kind::Town;
         }
         all
@@ -84,17 +99,20 @@ impl Settlements {
         both.map(|(settlement, place)| settlement.conditions(place, usual, &self.settings)).collect()
     }
 
-    /// Takes in what a quarter's living has made of each place.
-    pub fn go_on(&mut self, country: &mut Country) {
+    /// Takes in what a quarter's living under these `conditions` has made of
+    /// each place.
+    pub fn go_on(&mut self, country: &mut Country, conditions: &[Conditions]) {
         self.quarter += 1;
         assert_eq!(self.quarter, country.quarter, "settlements and people live the same quarters");
-        for ((settlement, place), answer) in self.list.iter_mut().zip(&mut country.places).zip(&country.answers) {
-            settlement.go_on(place, answer, &self.settings);
+        let both = country.places.iter_mut().zip(&country.answers);
+        for ((settlement, (place, answer)), conditions) in self.list.iter_mut().zip(both).zip(conditions) {
+            settlement.go_on(place, conditions, answer, &self.settings);
             place.town = settlement.kind >= Kind::Town;
         }
         let year_is_over = self.quarter % 4 == 0;
         if year_is_over {
             self.look_around();
+            self.list.iter_mut().for_each(|settlement| settlement.settle_levy(&self.settings));
         }
         // (The agents make up whom they have heard of as they live the first quarter.)
         if year_is_over || self.quarter == 1 {
@@ -121,6 +139,32 @@ impl Settlements {
             settlement.city_people = self.cities.custom[place];
             settlement.market_wanted = new.contains(&place) || planned[place] && areas.custom[place] >= s.market_keeps;
         }
+        self.share_out_work();
+    }
+
+    /// What the country wants made goes to those who make it best: at the
+    /// richest mines, and in the market towns with the most sheep around.
+    fn share_out_work(&mut self) {
+        let plans = &self.settings.industries;
+        let mut draws = vec![[0.0f32; INDUSTRIES]; self.list.len()];
+        for (place, settlement) in self.list.iter().enumerate() {
+            for deposit in &settlement.site.deposits {
+                // (nobody digs beside an empty site)
+                let worked = (settlement.people > 0) as u32 as f32;
+                draws[place][deposit.industry as usize] = worked * deposit.draws(plans);
+            }
+            if let Some(market) = draws.get_mut(self.areas.market[place] as usize) {
+                market[Industry::Cloth as usize] += settlement.sheep;
+            }
+        }
+        let people = self.list.iter().map(|x| x.people as u64).sum::<u64>() as f32;
+        for industry in Industry::ALL.map(|i| i as usize) {
+            let all: f32 = draws.iter().map(|draws| draws[industry]).sum();
+            let work = people * self.wanted[industry] / plans[industry].feeds;
+            for (settlement, draws) in self.list.iter_mut().zip(&draws) {
+                settlement.jobs[industry] = if all > 0.0 { work * draws[industry] / all } else { 0.0 };
+            }
+        }
     }
 
     /// People hear of the town they trade in, and those of a market town of the
@@ -142,6 +186,7 @@ impl Settlements {
 
     pub fn census(&self) -> Census {
         let mut census = Census::default();
+        let paid: f64 = self.list.iter().map(|x| x.purse.paid as f64).sum();
         for (number, x) in self.list.iter().enumerate() {
             census.settlements[x.kind as usize] += 1;
             census.people[x.kind as usize] += x.people as u64;
@@ -152,9 +197,24 @@ impl Settlements {
             census.lived_in += x.lived_in as u64;
             census.built += x.built as u64;
             census.fallen += x.fallen as u64;
+            census.levied += (x.purse.levy * x.purse.paid) as f64 / paid.max(1.0);
+            census.purses += x.purse.coins;
+            census.raised += x.purse.raised;
+            census.spent += x.purse.spent;
         }
         census
     }
+}
+
+/// The agents' first villages are as large as luck has it, wherever they lie.
+/// Moves the largest to the best sites. (Towns stay where they are, spread
+/// evenly. Nobody has lived a day yet, so it is only a matter of numbering.)
+fn settle_where_it_is_best(places: &mut [Place], sites: &[Site]) {
+    let mut best: Vec<usize> = (0..places.len()).filter(|&number| !places[number].town).collect();
+    let mut villages: Vec<Place> = best.iter().map(|&number| std::mem::take(&mut places[number])).collect();
+    best.sort_by(|&a, &b| sites[b].worth.total_cmp(&sites[a].worth).then(a.cmp(&b)));
+    villages.sort_by_key(|village| std::cmp::Reverse(village.people.len()));
+    best.into_iter().zip(villages).for_each(|(number, village)| places[number] = village);
 }
 
 /// The agents' first people have the same trades everywhere. Gives those of
