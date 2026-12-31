@@ -13,11 +13,13 @@
 
 use crate::conditions::{Answer, Conditions};
 use crate::decide::{Around, Weighing};
+use crate::finding::Named;
 use crate::life::{Moment, Notes};
 use crate::luck::{Ask, Luck};
 use crate::person::{Person, Words, FARMING, NOBODY, NOTHING, TRADES};
 use crate::place::{Home, Place, MOST_HOMES};
 use crate::settings::Settings;
+use std::collections::HashSet;
 
 /// How many places one has heard of. The first few are neighbours, then
 /// comes the nearest town, then those far off.
@@ -238,10 +240,11 @@ pub(crate) fn ask(place: &mut Place, moment: &Moment, notes: &mut Notes, answer:
     let at_home = people.iter().enumerate().filter(|(_, p)| marked[p.home as usize]);
     asking.members.extend(at_home.map(|(number, p)| (number as u32, *p)));
 
+    let mut asked = HashSet::new();
     for &number in &notes.asking_move {
         let p = people[number as usize];
         // (a couple asks once, for whichever of them comes first)
-        if p.spouse != NOBODY && asking.requests.iter().any(|r| r.person == p.spouse) {
+        if asked.contains(&p.spouse) {
             continue;
         }
         let slot = (p.mind - MOVES) as usize;
@@ -251,7 +254,7 @@ pub(crate) fn ask(place: &mut Place, moment: &Moment, notes: &mut Notes, answer:
             continue;
         }
         if p.spouse != NOBODY {
-            let mut with = asking.members.iter().map(|m| &m.1);
+            let mut with = notes.at_home.of(p.home).map(|other| &people[other]);
             let spouse = with.find(|q| q.id == p.spouse).expect("couples live together");
             let words = Words::<f32>::of(std::slice::from_ref(spouse));
             let weighing = Weighing::of(&words, &notes.homes[p.home as usize], weighed, &place.usual, moment);
@@ -266,6 +269,7 @@ pub(crate) fn ask(place: &mut Place, moment: &Moment, notes: &mut Notes, answer:
             }
         }
         let to = place.heard[slot];
+        asked.insert(p.id);
         asking.requests.push(Request {
             person: p.id,
             spouse: p.spouse,
@@ -288,37 +292,46 @@ impl Asking {
     /// of what the home holds.
     fn going(&self, quarter: i32, s: &Settings) -> (Vec<(&Request, Party)>, Vec<u32>) {
         let is_grown = |p: &Person| p.age(quarter) >= s.grown * 4;
-        let mut parties: Vec<(&Request, Party)> = Vec::new();
-        let mut all_go = Vec::new();
-        for request in self.requests.iter().filter(|r| r.granted) {
-            // If no grown person would be left at home, nobody is.
-            let gone: u16 = parties.iter().filter(|(r, _)| r.from == request.from).map(|(r, _)| r.grown()).sum();
-            all_go.push(request.home.grown == gone + request.grown());
-            parties.push((request, Party::default()));
+        let requests = self.requests.iter().filter(|r| r.granted);
+        let mut parties: Vec<(&Request, Party)> = requests.map(|r| (r, Party::default())).collect();
+        // Those who leave the same home, side by side in the order they asked.
+        let mut by_home: Vec<(u16, usize)> = parties.iter().enumerate().map(|(i, (r, _))| (r.from, i)).collect();
+        by_home.sort_unstable();
+        let mut all_go = vec![false; parties.len()];
+        for of_home in by_home.chunk_by(|a, b| a.0 == b.0) {
+            let mut gone = 0;
+            for &(_, i) in of_home {
+                // If no grown person would be left at home, nobody is.
+                gone += parties[i].0.grown();
+                all_go[i] = parties[i].0.home.grown == gone;
+            }
         }
         let mut numbers = Vec::new();
         for (number, p) in &self.members {
-            let with = parties.iter().zip(&all_go).position(|((r, _), all)| {
+            let of_home = &by_home[by_home.partition_point(|x| x.0 < p.home)..];
+            let with = of_home.iter().take_while(|x| x.0 == p.home).map(|x| x.1).find(|&i| {
+                let r = parties[i].0;
                 let theirs = |id: u32| id != NOBODY && (id == r.person || id == r.spouse);
-                p.home == r.from && (*all || theirs(p.id) || (!is_grown(p) && (theirs(p.mother) || theirs(p.father))))
+                all_go[i] || theirs(p.id) || (!is_grown(p) && (theirs(p.mother) || theirs(p.father)))
             });
             if let Some(with) = with {
                 parties[with].1.people.push(*p);
                 numbers.push(*number);
             }
         }
-        for i in 0..parties.len() {
-            let (earlier, rest) = parties.split_at_mut(i);
-            let (request, party) = &mut rest[0];
-            let mut left = request.home;
-            earlier.iter().filter(|(r, _)| r.from == request.from).for_each(|(_, party)| party.take_from(&mut left));
-            let (n, of) = (party.people.len() as i64, left.members as i64);
-            let share = |x: i64| x * n / of;
-            party.coins = share(left.coins);
-            party.food = share(left.food as i64) as u32;
-            party.goods = share(left.goods as i64) as u32;
-            // (Another who goes may leave them a farthing short.)
-            party.journey = (request.journey * n).min(party.coins);
+        for of_home in by_home.chunk_by(|a, b| a.0 == b.0) {
+            let mut left = parties[of_home[0].1].0.home;
+            for &(_, i) in of_home {
+                let (request, party) = &mut parties[i];
+                let (n, of) = (party.people.len() as i64, left.members as i64);
+                let share = |x: i64| x * n / of;
+                party.coins = share(left.coins);
+                party.food = share(left.food as i64) as u32;
+                party.goods = share(left.goods as i64) as u32;
+                // (Another who goes may leave them a farthing short.)
+                party.journey = (request.journey * n).min(party.coins);
+                party.take_from(&mut left);
+            }
         }
         (parties, numbers)
     }
@@ -395,6 +408,7 @@ pub(crate) fn come_and_go(
     place: &mut Place,
     conditions: &Conditions,
     moment: &Moment,
+    named: &mut Named,
     answer: &mut Answer,
 ) -> [u32; TRADES] {
     let mut openings = conditions.openings;
@@ -449,62 +463,36 @@ pub(crate) fn come_and_go(
     // People count the children who live in their place: those who left no
     // longer, and those who came from now on.
     let (stayed, came) = place.people.split_at_mut(staying);
+    let names = |p: &Person| [p.id, p.mother, p.father];
     let gone: Vec<&Person> = parties.iter().flat_map(|(_, party)| &party.people).collect();
-    let (kin_gone, kin_came) = (Kin::of(gone.iter().copied()), Kin::of(came.iter()));
+    named.fill_with_kin(gone.iter().map(|p| names(p)));
+    for p in stayed.iter_mut().filter(|_| !gone.is_empty()) {
+        p.children -= named.noted(p.id).filter(|&i| child_of(gone[i], p)).count() as u8;
+    }
+    if came.is_empty() {
+        return openings;
+    }
+    named.fill_with_kin(came.iter().map(names));
     for p in stayed {
-        if kin_gone.may_have(p) {
-            p.children -= gone.iter().filter(|q| child_of(q, p)).count() as u8;
-        }
-        if kin_came.may_have(p) {
-            came.iter_mut().for_each(|q| count_child(q, p));
+        if named.may_have_any(names(p)) {
+            let theirs = named.noted(p.id).filter(|&i| child_of(&came[i], p)).count();
+            p.children = p.children.saturating_add(theirs as u8);
+            for parent in [p.mother, p.father] {
+                for i in named.noted(parent) {
+                    came[i].children = came[i].children.saturating_add((came[i].id == parent) as u8);
+                }
+            }
         }
     }
-    for i in 1..came.len() {
-        let (earlier, p) = came.split_at_mut(i);
-        earlier.iter_mut().for_each(|q| count_child(q, &mut p[0]));
+    for at in 0..came.len() {
+        let theirs = named.noted(came[at].id).filter(|&i| child_of(&came[i], &came[at])).count();
+        came[at].children = came[at].children.saturating_add(theirs as u8);
     }
     openings
 }
 
-/// Tells at a glance of most people that they are neither parent nor child of
-/// any of a few: under the last bits of a number, whether one whose number
-/// ends so is among them, or has a child among them. (As when people die, see
-/// `kin::deaths`.)
-struct Kin([u8; Kin::MARKS]);
-
-impl Kin {
-    const MARKS: usize = 1024;
-    const THERE: u8 = 1;
-    const CHILD_THERE: u8 = 2;
-
-    fn mark(id: u32) -> usize {
-        id as usize % Kin::MARKS
-    }
-
-    fn of<'a>(few: impl Iterator<Item = &'a Person>) -> Kin {
-        let mut marks = [0u8; Kin::MARKS];
-        for p in few {
-            marks[Kin::mark(p.id)] |= Kin::THERE;
-            marks[Kin::mark(p.mother)] |= Kin::CHILD_THERE;
-            marks[Kin::mark(p.father)] |= Kin::CHILD_THERE;
-        }
-        Kin(marks)
-    }
-
-    fn may_have(&self, p: &Person) -> bool {
-        let parents = self.0[Kin::mark(p.mother)] | self.0[Kin::mark(p.father)];
-        (parents & Kin::THERE) | (self.0[Kin::mark(p.id)] & Kin::CHILD_THERE) != 0
-    }
-}
-
 fn child_of(child: &Person, p: &Person) -> bool {
     child.mother == p.id || child.father == p.id
-}
-
-/// If one of these two is the other's child, they count one more.
-fn count_child(a: &mut Person, b: &mut Person) {
-    b.children = b.children.saturating_add(child_of(a, b) as u8);
-    a.children = a.children.saturating_add(child_of(b, a) as u8);
 }
 
 #[cfg(test)]

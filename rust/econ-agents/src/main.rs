@@ -65,6 +65,9 @@ enum Command {
         /// Quarters timed, after two that aren't
         #[arg(long, default_value_t = 6)]
         quarters: usize,
+        /// Have so many people live in every place, to see how large ones fare
+        #[arg(long, value_name = "PEOPLE", value_parser = count)]
+        a_place: Option<usize>,
     },
 }
 
@@ -122,9 +125,12 @@ fn count(text: &str) -> Result<usize, String> {
 }
 
 fn found(people: usize, seed: u64, how: &How) -> Country {
+    found_as(people, &Founding::default(), seed, how)
+}
+
+fn found_as(people: usize, founding: &Founding, seed: u64, how: &How) -> Country {
     let cores = how.cores.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
-    let (founding, conditions) = (Founding::default(), Conditions::default());
-    let mut country = Country::found(people, &founding, Settings::default(), &conditions, seed, cores);
+    let mut country = Country::found(people, founding, Settings::default(), &Conditions::default(), seed, cores);
     country.eight &= !how.one_at_a_time;
     country
 }
@@ -138,8 +144,8 @@ fn main() -> ExitCode {
             let years = years.unwrap_or(script.settles() as usize / YEAR + 10);
             compare_runs(|n| found(people, seed + n, &how), times.max(1), &script, years, follow)
         }),
-        Command::Time { how, people, quarters } => {
-            time(&people, quarters.max(1), &how);
+        Command::Time { how, people, quarters, a_place } => {
+            time(&people, quarters.max(1), a_place, &how);
             Ok(())
         }
     };
@@ -259,15 +265,19 @@ fn compare_runs(
     Ok(())
 }
 
-fn time(sizes: &[usize], quarters: usize, how: &How) {
+fn time(sizes: &[usize], quarters: usize, a_place: Option<usize>, how: &How) {
+    let mut founding = Founding::default();
+    if let Some(n) = a_place {
+        founding = Founding { village: (n, n + 1), town: n, ..founding };
+    }
     println!(
         "{:>11} {:>6} {:>12} {:>24} {:>16} {:>12}",
         "people", "cores", "a quarter", "a person's, on one core", "founding them", "most memory"
     );
     for &people in sizes {
         let start = Instant::now();
-        let mut country = found(people, 1, how);
-        let founding = start.elapsed().as_secs_f64();
+        let mut country = found_as(people, &founding, 1, how);
+        let took_founding = start.elapsed().as_secs_f64();
         let around = StandIn::default();
         let mut quarter = || {
             let conditions = around.for_all(&country);
@@ -279,7 +289,7 @@ fn time(sizes: &[usize], quarters: usize, how: &How) {
         let lived: u64 = (0..quarters).map(|_| quarter()).sum();
         let took = start.elapsed().as_secs_f64();
         println!(
-            "{people:>11} {:>6} {:>10.4} s {:>21.1} ns {founding:>14.2} s {:>12}",
+            "{people:>11} {:>6} {:>10.4} s {:>21.1} ns {took_founding:>14.2} s {:>12}",
             country.cores,
             took / quarters as f64,
             took * 1e9 * country.cores as f64 / lived as f64,

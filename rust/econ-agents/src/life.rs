@@ -8,6 +8,7 @@
 
 use crate::conditions::{Answer, Conditions};
 use crate::decide::{self, Around, Weighed};
+use crate::finding::AtHome;
 use crate::kin;
 use crate::lanes::{self, Lanes, Wholes};
 use crate::luck::{Ask, Luck};
@@ -68,6 +69,8 @@ pub(crate) struct Notes {
     pub weighed: Option<Weighed>,
     /// What this quarter's homes hold, on average.
     pub usual: Usual,
+    /// Who lives where, from the time the dead have been seen to.
+    pub at_home: AtHome,
     pub kin: kin::Lists,
     pub singles: marrying::Lists,
 }
@@ -83,7 +86,7 @@ pub(crate) fn live_a_quarter(
     totals: &mut Totals,
 ) -> Answer {
     let mut answer = Answer::default();
-    let openings = moving::come_and_go(place, conditions, moment, &mut answer);
+    let openings = moving::come_and_go(place, conditions, moment, &mut notes.kin.named, &mut answer);
     let conditions = &Conditions { openings, ..conditions.clone() };
     for_everybody(Step::Live, eight, place, conditions, moment, notes, &mut answer, totals);
     settle::hear_of_pay(place, conditions, moment.settings);

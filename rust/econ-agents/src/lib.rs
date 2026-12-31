@@ -17,6 +17,7 @@ pub mod compare;
 pub mod conditions;
 pub mod country;
 mod decide;
+mod finding;
 pub mod founding;
 mod kin;
 mod lanes;

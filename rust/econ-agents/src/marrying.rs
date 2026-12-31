@@ -7,6 +7,7 @@
 
 use crate::conditions::{Answer, Conditions};
 use crate::decide::{Match, Weighing};
+use crate::finding::AtHome;
 use crate::lanes::{Lanes, MOST};
 use crate::life::{homes_of, HomeRow, Moment, Notes};
 use crate::luck::Ask;
@@ -161,6 +162,8 @@ pub(crate) fn weddings(
     let Lists { sides, proposals, .. } = &mut notes.singles;
     let weighed = notes.weighed.as_ref().expect("the place has been looked at");
     proposals.sort_unstable();
+    // (Every home before this one is lived in.)
+    let mut lived_in = 0;
     for proposal in proposals.iter() {
         let side = proposal.side as usize;
         let (asks, asked) = (&sides[side][proposal.asks as usize], &sides[1 - side][proposal.asked as usize]);
@@ -202,7 +205,10 @@ pub(crate) fn weddings(
                     answer.no_home_to_marry += 1;
                     continue;
                 }
-                let empty = place.homes.iter().position(|home| home.members == 0);
+                while place.homes.get(lived_in).is_some_and(|home| home.members > 0) {
+                    lived_in += 1;
+                }
+                let empty = (lived_in < place.homes.len()).then_some(lived_in);
                 if empty.is_none() && place.homes.len() == MOST_HOMES {
                     continue;
                 }
@@ -212,7 +218,11 @@ pub(crate) fn weddings(
         };
         let new = place.homes[home as usize].members == 0;
         for number in numbers {
-            move_in(place, number, home, moment);
+            let from = place.people[number].home as usize;
+            move_in(place, number, home, &mut notes.at_home, moment);
+            if place.homes[from].members == 0 {
+                lived_in = lived_in.min(from);
+            }
         }
         if new {
             place.homes[home as usize].coins -= s.setting_up;
@@ -230,7 +240,7 @@ pub(crate) fn weddings(
 /// Somebody moves to another home of the place with their small children, and
 /// their share of what the one they leave holds. If they were the only grown
 /// person there, everybody comes.
-fn move_in(place: &mut Place, number: usize, to: u16, moment: &Moment) {
+fn move_in(place: &mut Place, number: usize, to: u16, at_home: &mut AtHome, moment: &Moment) {
     let p = place.people[number];
     let from = p.home;
     if from == to {
@@ -239,16 +249,16 @@ fn move_in(place: &mut Place, number: usize, to: u16, moment: &Moment) {
     let home = place.homes[from as usize];
     let from_age = moment.settings.grown * 4;
     let everybody = home.grown == 1;
-    let mut moved = 1;
-    place.people[number].home = to;
-    if home.members > 1 && (everybody || p.children > 0) {
-        for q in place.people.iter_mut().filter(|q| q.home == from) {
-            let theirs = q.age(moment.quarter) < from_age && (q.mother == p.id || q.father == p.id);
-            if everybody || theirs {
-                q.home = to;
-                moved += 1;
-            }
-        }
+    let goes = |&other: &usize| {
+        let q = &place.people[other];
+        let theirs = q.age(moment.quarter) < from_age && (q.mother == p.id || q.father == p.id);
+        other == number || everybody || theirs
+    };
+    let go: Vec<usize> = at_home.of(from).filter(goes).collect();
+    let moved = go.len() as i64;
+    for other in go {
+        place.people[other].home = to;
+        at_home.moves(other, from, to);
     }
     let share = |x: i64| x * moved / home.members as i64;
     let (coins, food, goods) = (share(home.coins), share(home.food as i64) as u32, share(home.goods as i64) as u32);
