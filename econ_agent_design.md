@@ -3,7 +3,8 @@
 Status: **all 6 steps built** (section 11): people live, and decide
 on healers, saving, their trade, where to live, whom to marry, whether to have
 children, school, and how much to rest. The code is in
-`rust/econ-agents`. Written December 2026.
+`rust/econ-agents`. Three more steps, for living in settlements, are proposed
+in section 12 and not built. Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
@@ -462,7 +463,8 @@ change.
 6. **Changing conditions** by a script, and paired runs with and without
    them. Built; results below.
 
-With these six the agents' part is done. **Handled separately:** an economy
+With these six the agents stand on their own. What they need to live in
+settlements is proposed in section 12. **Handled separately:** an economy
 around the agents, with land and workshops, and dealings between agents, such
 as lending, contacts and rumours.
 
@@ -941,8 +943,146 @@ years takes 26 s and 4.8 GB.
   those with land enough did well when grain was dear. That comes with an
   economy, and with land.
 
-## 12. Still open
+## 12. Living in settlements (proposed, not built)
+
+Another session designs and builds settlements: places that grow by building
+and are run by councils of these people (`settlement_design.md` and
+`rust/econ-settlements`, on the branch `claude/bold-edison-ctva3k`). Its first
+step already runs around the agents. This section is about what the agents need
+to live there well.
+
+**Where the line runs:** what a person feels, knows and chooses for themselves
+and their family is the agents'. Votes, risings, ownership, levies and what is
+built are the settlements'.
+
+### What works as it is
+
+Homes, jobs and pay by trade, prices, illness, danger, room with the healer and
+at school, and fees are all handed in for each place. Who is old, rich,
+schooled or bold can be read from the people.
+
+### What doesn't
+
+**People choose where to live by pay, prices and whether a home is free.
+Nothing else a place offers draws anybody or drives them away.** Tried with
+`compare` (100,000 people, 4 pairs, the same people ten years on):
+
+| Change from year 5 on | What people did |
+|---|---|
+| Illness doubled in towns | 1.6% of townspeople had moved, against 1.5% |
+| Danger of 5% a quarter in towns | 90% of townspeople died, and 0.6% moved, against 1.5% |
+| No new homes in half the places | A sixth fewer weddings, and nobody more moved to where there were homes |
+| Farm pay doubled in towns, with homes | 5.7% of villagers moved, against 2.0% |
+| Crafts pay doubled in towns, with homes | 2.1% of villagers moved, against 2.0%. (Townspeople took the few openings) |
+
+**And they look elsewhere only for work in their own trade, or on the land.** A
+farmer can't go to town to become a weaver. Around the real settlements it
+shows: in a country of a million after a century, the two cities have 9,700 and
+9,500 craftsmen for 11,300 livings each, though they pay a third more than
+villages do. Around 1300 towns lived on people from the country.
+
+### Step 7: choosing a place to live
+
+| | Now | Proposed |
+|---|---|---|
+| **Health and danger** | Not weighed, here or elsewhere | In the same question as everything else: how satisfied would I be there? More illness lowers the health they expect, danger the chance of living to enjoy it. No new weight to make up |
+| **Work** | Own trade, or farming | Also the best paid trade with an opening there, as a beginner. Learned trades only for those who read, as at home. The opening is promised with the home |
+| **A home to marry in** | No reason to move | Singles who wish to marry, where no home is to be had, count part of what marrying would give them for places that have one |
+| **Who may come** | One number of homes for local couples and strangers. Turning strangers away would also stop the young of the place from marrying | A second number: how many newcomers are let in. Unlimited unless told |
+| **Those who come alone** | Each takes a whole home | They take a room, a third of a home, until they marry. They keep a purse of their own. The place is told how many live so |
+| **What they have heard of** | Neighbours fixed at the start. The settlements write in the nearest town and city themselves | The settlements hand in where places lie and what is new, so that people hear of a new hamlet or inn |
+
+**What to expect:**
+
+- **Health will seldom move people by itself.** The settlements' trial puts
+  illness doubled at 0.018 less satisfaction on offer, while moving asks for an
+  urge of about 0.054. It should tip the choice between places, and move the
+  decisive.
+- **Danger will.** At 5% a quarter, with nine quarters in mind, somebody
+  expects to be dead by then in more than a third of all cases. Most should flee
+  within a quarter or two, if there are homes elsewhere. That they may carry
+  a plague along is for whoever hands in the danger.
+- **The settlements must be tuned again.** They let scarce craftsmen earn up to
+  1.5 times the usual so that enough would come. With people from the country
+  coming too, less will do.
+
+**Large places, too.** Two things take longer the more people live in one place:
+each birth looks for the father among everybody, and each mourner is checked
+against all who died. With two cities of 16,000 a quarter is not noticeably
+slower. By the code I expect a person's quarter to take several times as long at
+80,000. To be measured first, then mended by looking people up in a sorted list.
+A place's people are gone over by one core, so a great city needs quarters in
+the end.
+
+### Step 8: people who are governed, and who govern
+
+Every record has two bytes left. They would go to these two, so it stays at 64
+bytes. After that there is no more room.
+
+| | What it is | What it does |
+|---|---|---|
+| **Office** (1 byte) | None, on the council, guard, captain, ruler. The settlement gives and takes it | Takes some of their days, as school does. Adds to standing. Makes them slower to leave. Ends with death or moving away, and the settlement is told |
+| **Grievance** (1 byte) | How they feel about being governed | Grows with the share of their pay that is taken, faster if they are hungry or worse off than they are used to, slower if they hold office. Fades over about two years. Makes leaving likelier |
+
+- **Why not use satisfaction?** People take for granted what everybody has. In the
+  settlements' trial a levy of 10% with nothing in return cost 0.0002. That is
+  how people are, and it shouldn't be bent to make councils look
+  important. A grievance stands beside satisfaction and isn't part of it.
+- **The levy is handed in by itself,** not hidden in lower pay. Otherwise nobody
+  could tell a levy from bad times.
+- **What people do about it together** (whom they back, refusing to pay, rising
+  up) is the settlements' affair. They read the grievance and the traits.
+- **What life offers here.** Councils judge a work by how much better it makes
+  life on offer, for each person. The agents know how to reckon that: the same
+  function people decide with, without what they are used to and without the
+  neighbours. They should offer it for a person, their home and any conditions,
+  so that it isn't worked out twice in two ways.
+
+### Step 9: what buildings and owners need
+
+| Needed for | Handed in |
+|---|---|
+| Owners of mills, taverns and houses; what rulers take | Coins to or from the home of a named person. Never more than it holds; what couldn't be paid is told. Counted, so that coins still add up |
+| Almshouse | Portions of food for those who can't buy it, the hungriest first; how many were used is told |
+| Tavern, green, bathhouse, feast days | How much a day's rest gives |
+| Church | How fast grief passes, and the same for rest |
+| Builders, innkeepers, guards | Up to three more trades. The tables have room for eight, and five are used |
+
+Better rest pleases those who live there for a few years at most, until they are
+used to it. With step 7 it also draws newcomers, for whom it is new. So it is a
+reason to come more than a reason to be happy.
+
+### How we would know it works
+
+| Test | What should happen |
+|---|---|
+| Nothing new handed in | Steps 8 and 9 change no result |
+| Illness doubled in towns | Fewer come and a few more leave, the decisive first |
+| Danger in towns | Most who can pay the journey flee while it lasts, and people come back after |
+| Openings in crafts in a town, none on the land | Farmers come from the villages, start as beginners, and stop coming once it is full |
+| No homes in half the places | The young marry elsewhere; weddings fall by less than now |
+| Newcomers turned away | Nobody comes, and local couples marry as before |
+| A century with settlements | Cities fill most of their livings. No swinging back and forth |
+| A levy with nothing in return | Grievance rises, most among the poor; it fades once the levy ends |
+| On the council | They work less and leave less often |
+| Coins to one home, food for the poor | Every coin and portion accounted for; only the needy fed |
+| Speed | One place of 2,500, 20,000, 80,000 and 200,000 people: a person's quarter within a fifth of the same. Ten million people below 300 ns |
+
+### In what order
+
+**Step 7 first.** Whether places grow hangs on it, whatever kind of council they
+have, and the settlements' next steps are being tuned against how people move.
+Step 8 is needed for the settlements' step 3 (who has a say). Of step 9, coins to
+single homes are needed by then too; relief, rest and grief by their step 4; more
+trades only once a building needs them. Each step is built when the user says
+so.
+
+## 13. Still open
 
 1. **Land.** Owning it matters much around 1300, but adds buying, selling and
    inheriting. Until then a farmer is simply paid what is handed in.
    (It belongs with the economy, which is handled separately.)
+2. **Should people hold a grievance** against those who govern them (step 8)?
+   (Proposed: yes, beside satisfaction and not part of it.)
+3. **More trades?** Builders, innkeepers and guards could stay within crafts.
+   (Proposed: wait until a building needs them.)
