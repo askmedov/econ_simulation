@@ -1,15 +1,16 @@
 # Settlements that grow, build and govern themselves: a design
 
-Status: **a design, nothing built.** Written December 2026; who governs worked
-out anew after the user's answers (section 6).
+Status: **step 1 of 7 is built** (`rust/econ-settlements`, December 2026): the
+places themselves, with nobody governing them yet. Section 16 has what it does
+and what came of it. The rest is still a design.
 
 - **Decided** marks what the user has settled. The rest is proposed, and open
   to change.
 - Every number is a starting guess to calibrate, except those said to be
-  measured (sections 11 and 12).
+  measured (sections 11, 12 and 16).
 - The people are designed and built apart from this, in `econ_agent_design.md`
-  and the crate `rust/econ-agents`, on the branch
-  `claude/intelligent-fermat-k95cmd`. "The agents" below means them.
+  and the crate `rust/econ-agents`, by another session. "The agents" below
+  means them.
 
 ## 1. The idea
 
@@ -77,6 +78,11 @@ country does now. Where they sit is what differs:
 - In a country of a million, one city would have about 16,000 fine craft jobs,
   a living for some 24,000 people. A country has few cities because each needs
   so many people around it.
+
+**A new market mustn't ruin another.** A village may lay out a market place only
+if 10,000 people would be nearer to it than to any other, and as many stay with
+each market it takes them from. Around 1300 the law said much the same. The same
+goes for cities, at half a million. (Found necessary in step 1, section 16.)
 
 **Size also costs,** and this is what councils are up against:
 
@@ -338,7 +344,7 @@ and leaves it as it is, but for the few small things listed below.
 
 | Needed | Why | By step |
 |---|---|---|
-| Found a country from a list of sizes, empty sites included | Now it makes only villages of 300 to 700 and towns of 2,500. (Step 1 can begin with those) | 1 |
+| Found a country with empty sites in it | It makes places of any size but none that is empty. (Step 1 does without) | 5 |
 | How much a day's rest gives, by place | Entertainment. One number a place; no new field in a person | 4 |
 | Coins paid into or taken from one home | So that owners earn from mills, taverns and rented homes, and rulers from the purse. Without it nobody can grow rich (section 12) | 3 |
 | Movers hear of health, healers, rest and danger, not only pay, prices and homes | In the trial 30% less illness drew nobody, and nobody flees a plague | 4 |
@@ -503,7 +509,7 @@ years):
 Each step ends with results and waits for a go-ahead, as with the agents.
 
 1. **The place itself:** land, homes, buildings, kinds, livings, crowding. No
-   council yet. Growth and decline over a century.
+   council yet. Growth and decline over a century. **Built (section 16).**
 2. **The purse:** levy, upkeep and works, by a fixed rule ("upkeep, then the
    greatest lack"). It is the yardstick for councils.
 3. **Who has a say:** councils of real people, seats and votes, guards, seizing
@@ -524,3 +530,106 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 2. **How often should people rise up?** Proposed, as a mark to calibrate by: a
    village once in several generations, and about one place in ten under one
    ruler.
+
+## 16. Step 1 as built (December 2026)
+
+The crate `rust/econ-settlements` puts a settlement around each of the agents'
+places. It takes the place of the agents' stand-in and leaves their crate as it
+is.
+
+```
+cargo run --release -p econ-settlements -- run --people 1m --years 200 --map
+cargo run --release -p econ-settlements -- run --event "year 20: danger 12%"
+cargo run --release -p econ-settlements -- time
+```
+
+### What it does
+
+| | Rule |
+|---|---|
+| **Land** | Fields for 80% of the grown people a place begins with, up to 400 of them, and up to a quarter better or worse by luck. With twice the farmers on it each earns about 24% less |
+| **Livings** | Crafts as in section 3. Too few craftsmen for the custom earn up to half as much again, too many earn less. Healers and teachers need houses to work in |
+| **Homes** | New ones need a plot on a street and people with time to build. Of those empty, 5% fall down each quarter |
+| **Buildings** | Streets, wells, market place, drains, healers' houses, mills, a road to the market, schools, hospital |
+| **Kinds** | Earned after a year with the people and the buildings, lost after five years without |
+| **Size** | Illness, dearer food and dearer goods far from a market, as in section 3 |
+
+**Who builds, with no council?** The neighbours, by a fixed rule: each gives at
+most 2% of their days, unpaid, first to upkeep and then to the first thing
+lacking in the order above. Step 2 replaces this with a purse.
+
+**Left for later:** taverns, churches, greens and walls, since nothing the agents
+feel would change yet. So a village needs only its well for now, and a city
+neither walls nor a great work. Roadside houses exist from the start but live off
+a little land; travellers come in step 5.
+
+### What came of it
+
+**Left alone,** a country of a million over 200 years:
+
+| Year | People | Roadside houses | Hamlets | Villages | Towns | Major cities | Largest | Live in towns |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1,000,000 | 43 | 359 | 1,424 | 76 | 0 | 2,500 | 19.0% |
+| 50 | 1,134,000 | 31 | 315 | 1,479 | 77 | 0 | 13,200 | 18.5% |
+| 100 | 1,170,000 | 31 | 306 | 1,486 | 77 | 2 | 16,600 | 19.9% |
+| 200 | 1,236,000 | 29 | 290 | 1,502 | 79 | 2 | 19,500 | 20.3% |
+
+Both cities began as towns of 2,500. They are the ones the other markets look
+to. In a country of 200,000 the largest reaches 8,700 in a century and stays a
+town.
+
+**A great dying** (country of 200,000, a plague in years 20 and 21 that begins in
+the towns; same luck otherwise):
+
+| | Year 10 | Year 30 | Year 100 | Year 100 without it |
+|---|---|---|---|---|
+| People | 207,700 | 130,900 | 162,300 | 238,200 |
+| Towns | 15 | 12 | 12 | 16 |
+| The largest | 4,400 | 2,700 | 4,600 | 8,700 |
+| Homes standing empty | 1.5% | 9.7% | 1.2% | 1.1% |
+| Live in towns | 17.7% | 11.8% | 14.4% | 20.2% |
+
+**A market place** given to the village farthest from any other, against the same
+village without (8 runs, 40 years): 54% more people, from 43% to 77%. None of the
+eight became a town in that time.
+
+**What building is worth** (100,000 people, 100 years, 4 runs):
+
+| | People | Towns | Deaths per 1,000 |
+|---|---|---|---|
+| As built (it takes 0.6% of all days) | 117,100 | 9 | 38.4 |
+| At most 0.4% of their days | 94,700 | 0 | 39.0 |
+| Nobody builds or repairs, but plots are free | 83,600 | 0 | 42.0 |
+| Nobody builds or repairs anything | 65,400 | 0 | 42.5 |
+
+Building costs little and decides nearly everything. That is good news for
+councils: whether the common work gets done will matter a great deal.
+
+**Speed:** the settlements add 1.2% to the agents' time at 500,000 people and
+3.1% at ten million (a quarter there takes 0.26 s on 4 cores). The aim was under
+5%.
+
+### Tests
+
+15, run with `cargo test -p econ-settlements`. People, coins and homes add up in
+every quarter of every run, and a run comes out the same on one core and on four.
+
+### Set right on the way
+
+1. **Upstart markets ruined old ones.** At first only distance counted. In two
+   runs of 700,000 people over 200 years, 50 and 57 markets closed for want of
+   customers, most within 20 years; and in a country of a million a city of 20,000
+   lost its custom to a town of 3,000. With the rule in section 3 none closed in
+   the same two runs.
+2. **Cities hardly grew.** Scarce craftsmen could earn only 1.2 times the usual,
+   so few moved. More homes made no difference. At 1.5 times, the largest town of
+   500,000 people has 16,700 after a century, not 10,800.
+
+### Worth knowing
+
+- **People still grow in number** after two centuries, by about 0.05% a year.
+- **Few places change their kind,** and hamlets stay hamlets, since land is given
+  out by the size a place begins with. New land and new sites come in step 5.
+- **An emptied place fills again** while its homes still stand: in six trials it
+  held 19 to 132 people five years after everybody had died.
+- **Places lie on a square grid,** as the agents have it.

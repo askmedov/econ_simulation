@@ -1,5 +1,5 @@
 [workspace]
-members = ["econ-core", "econ-cli", "econ-agents"]
+members = ["econ-core", "econ-cli", "econ-agents", "econ-settlements"]
 resolver = "2"
 
 [workspace.package]
