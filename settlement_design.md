@@ -1,11 +1,12 @@
 # Settlements that grow, build and govern themselves: a design
 
-Status: **a design, nothing built.** Written December 2026.
+Status: **a design, nothing built.** Written December 2026; who governs worked
+out anew after the user's answers (section 6).
 
 - **Decided** marks what the user has settled. The rest is proposed, and open
   to change.
 - Every number is a starting guess to calibrate, except those said to be
-  measured (section 11).
+  measured (sections 11 and 12).
 - The people are designed and built apart from this, in `econ_agent_design.md`
   and the crate `rust/econ-agents`, on the branch
   `claude/intelligent-fermat-k95cmd`. "The agents" below means them.
@@ -23,30 +24,35 @@ them: a council whose only care is life in their own place.
 **Decided:**
 
 1. Settlements come in kinds, from a **roadside house** with a tavern through
-   **village** and **town** to **major city**.
+   **hamlet**, **village** and **town** to **major city**.
 2. They **house the people** who live there.
 3. They **grow by building:** houses, infrastructure, entertainment and so on.
 4. They have **councils staffed by the agents** themselves.
 5. A council works to improve life **locally, and only locally.** It isn't
    concerned with other settlements.
 6. This work covers the settlements. The people are another session's work.
+7. **Who governs comes about naturally.** It isn't one of a list to select, but
+   it can be leaned one way or held, so that dictatorship, aristocracy,
+   democracy and others can be tried.
+8. What a council aims at depends on who governs.
+9. A council may turn people away.
 
 ## 2. The kinds
 
-| Kind | People, about | Lives off | Has to have | Run by |
+| Kind | People, about | Lives off | Has to have | Seats |
 |---|---|---|---|---|
-| Roadside house | Up to 30 | Travellers | A tavern | Its keeper |
-| Hamlet (added) | 30 to 200 | Land | A well | An elder |
-| Village | 200 to 1,500 | Land, a few crafts | Wells, a church or green | A council of 5 |
-| Town | 1,500 to 15,000 | A market others come to | Market place, paved streets | A council of 12 |
-| Major city | Over 15,000 | Many towns' custom, and government | Walls, a hospital, one great work | A council of 24 |
+| Roadside house | Up to 30 | Travellers | A tavern | None: its keeper decides |
+| Hamlet | 30 to 200 | Land | A well | 1, an elder |
+| Village | 200 to 1,500 | Land, a few crafts | Wells, a church or green | 5 |
+| Town | 1,500 to 15,000 | A market others come to | Market place, paved streets | 12 |
+| Major city | Over 15,000 | Many towns' custom, and government | Walls, a hospital, one great work | 24 |
 
 - **A kind is earned.** A settlement moves up once it has had the people *and*
   the buildings for a year. People without a market are only a big village.
 - **It can be lost.** It moves down after five years with less than two thirds
   of the people it takes. Buildings nobody keeps up fall down.
-- **What a kind changes:** what may be built there, how it is run, and what it
-  is called. Nothing else is tied to it. A town doesn't pay better because it
+- **What a kind changes:** what may be built there, how many sit on its council,
+  and what it is called. Nothing else is tied to it. A town doesn't pay better because it
   is a town, but because of its market.
 
 ## 3. Why some grow and most don't
@@ -122,8 +128,9 @@ the people already feel; what would only be decoration is left out.
 | Cathedral, university, great hall | 1,000 to 5,000 | City | Fame, travellers, work for decades |
 
 - **Who builds:** homes, taverns, mills and workshops are private. Somebody
-  pays for them because they will use or earn from them. The rest is the
-  council's.
+  pays for them, owns them and earns from them; their children inherit. That is
+  also how some become rich enough to have more of a say (section 6). The rest
+  is the council's.
 - **Building takes hands.** It is done by the place's own craftsmen, so only so
   much can go up in a year. For now builders and innkeepers count as crafts.
 - **Great works outlast their builders.** A cathedral is begun by one council
@@ -151,75 +158,126 @@ cathedral takes a city's whole 2% levy for five years, or a fifth of it for 25.
 Every coin is in one of three hands: people's, a purse's, or the world outside.
 They must add up every quarter, as the agents' coins do now.
 
-## 6. The council
+## 6. Who runs it
 
-**Who sits.** Grown people of 25 or more who have lived there for five years.
-Each spring, those who want to serve (the ambitious and the attached) come
-forward, and the neighbours choose. Standing, schooling and years in the place
-count for a candidate, and so does how life went under those who sat before.
-They are real people of the simulation: they age, fall ill, move and die in
-office.
+**Decided:** who governs is not a choice from a list. It should come about
+naturally, and still be something one can lean or hold (below). What a council
+aims at follows from who governs.
 
-**How it decides.** Nobody decides for a group, so there is no "council mind".
-Each quarter:
+So **nothing in a settlement stores what kind of government it has.** There is
+only this: everybody grown has a **say**, some more than others. "Democracy" and
+"dictatorship" are names for how the say happens to be spread.
 
-1. Each councillor looks at what the place lacks and what the purse allows.
-2. Each scores the possible works: **how much better would life here be, for
-   its cost, over the years I care about?**
-3. Each puts forward their best one. They vote, and the work with most votes
-   is begun if more than half back it. One large work at a time.
+### Where a say comes from
 
-**Who sits changes what gets built,** through traits the agents already have:
+| Source | Who gets it | Grows when | Fades when |
+|---|---|---|---|
+| **Heads** | Everybody alike | The place is small enough to meet; people have risen up within memory | It grows too large to meet; one ruler stops the meetings |
+| **Wealth** | By what they own | Wealth gathers in few hands; the purse borrows from them | Fortunes are split or lost |
+| **Learning** | By schooling | There is more to write down: a larger place, a fuller purse | Few can read |
+| **Family** | Those who have sat, and half of it to their children | The same families keep sitting | They lose their seats (over about 30 years) |
+| **Force** | Whoever commands the armed men | Guards are hired: in a war, against raiders, or against neighbours | Guards are sent home, or thrown out |
 
-| A councillor who is | Leans to |
-|---|---|
-| Patient | Drains, schools, a cathedral |
-| Impatient | Relief, a fair, a lower levy |
-| Cautious | Granary, walls, coins in hand |
-| Thrifty | Low levy, upkeep, nothing grand |
-| Ambitious | Great works, and becoming a town |
-| Schooled | Judges well what a work will bring; the others can be 30% out |
-| A farmer, a craftsman | Mill and road; market place |
+Each source is as strong as what stands behind it in the simulation: how many
+meet, who owns what, who sat when, how many guards are paid. A person's say is
+their part of each, added up. So it moves whenever life does, with nobody
+turning a dial.
 
-Four fifths of their score is for the place, one fifth for their own home. That
-is enough for a council of craftsmen to build a market before a mill, without
-anybody being a villain.
+### What we call it
 
-**Locally only.** A councillor sees the numbers of their own place and scores
-only the lives of those who live there. What it does to neighbours never enters.
-So these should appear by themselves, with no rule for them:
+Read off the result, for reports and the chronicle:
+
+| Half of all the say is held by | And it comes mostly from | We call it |
+|---|---|---|
+| One person | Force | Dictatorship |
+| One person | Family | A lordship that passes to the heir |
+| A few | Family | Aristocracy |
+| A few | Wealth | Rule by merchants |
+| A few | Learning | Rule by clerks or clergy |
+| Many | Heads | Democracy: a village meeting, or an elected council |
+
+Most places will be a mixture, and drift between these. A name changes only once
+the new state has lasted five years.
+
+### What it aims at
+
+**A council serves those who have a say, in proportion to it.** Each work is
+scored by how much better it makes life for each person here, times that
+person's say. One rule gives all of these:
+
+- Where **one** rules: a high levy, guards, a hall for themselves. Also enough
+  wells to keep the people who pay the levy.
+- Where **a few** rule: what suits their families and trades.
+- Where **many** rule: wells, homes, a granary, a low levy.
+
+It does matter who decides. Measured on the agents (section 11): a levy costs
+the poorest fifth about eight times what it costs the richest, and a granary in
+a famine saves hardly anybody but the poor. Clean water is good for all alike.
+
+**Still locally only.** Nobody elsewhere has a say here, so nobody elsewhere
+counts. These should appear by themselves:
 
 - A town draws the craftsmen away from the next one.
 - A toll on the bridge pays for the town's drains and makes grain dearer
   upriver.
-- In a famine or plague the gates are shut to strangers.
+- **Strangers are turned away** in a famine or plague (**decided:** a council
+  may do so).
 - A full granary isn't shared with a hungry neighbour.
 
-**What keeps a council honest:** its members pay the levy and drink from the
-same well; they can be voted out; and people can leave (section 11: a levy of
-10% with nothing in return cost villages 8% of their people in ten years).
+"Better life" means **what life in the place offers**, not how satisfied people
+say they are. The agents soon take for granted what everybody has. In the first
+trial a better tavern pleased for under four years, and a 10% levy with nothing
+in return cost almost no satisfaction (0.0002): a council going by that could
+take everything and see no harm. How people *feel* counts elsewhere: in whom
+they back, and whether they have had enough.
 
-### What a council should aim at
+### How it decides
 
-This needs care. **It can't be how satisfied people say they are.** The agents
-judge security, family, standing and rest half against their own past and half
-against their neighbours. What everybody gets is soon taken for granted. In the
-trial:
+1. **Seats:** one elder in a hamlet, 5 in a village, 12 in a town, 24 in a city.
+   Each spring those who want to sit come forward (25 or older, five years in
+   the place; mostly the ambitious and the attached). People back whom they
+   think well of, each with the weight of their say.
+2. **Each councillor** puts forward the work that scores best to them. Traits
+   the agents already have make them differ: the patient lean to drains and
+   schools, the cautious to granaries and walls, the thrifty to a low levy, the
+   ambitious to great works. The unschooled can be 30% out in what a work will
+   bring.
+3. **They vote** with the weight of the say behind them. A work needs more than
+   half. Whoever has over half alone needs nobody else: a dictator is not a
+   special case.
 
-- A **better tavern** pleases at once, half as much after three quarters, and
-  not at all after four years. Closing it again hurts for longer than that.
-- A **10% levy with nothing in return** costs almost no satisfaction (0.0002).
-  A council steering by it could take everything and see no harm.
+They are real people of the simulation. They age, move and die in office.
 
-**Proposed:** councils aim at **what life in the place offers**: the same parts,
-in the same weights, before people get used to them, and counting lives saved.
-On that measure the levy shows over ten times as strongly, homes nine times, and
-the tavern lasts.
+### How it changes hands
 
-How satisfied people *feel* still matters, but at the election. Neighbours vote
-by it. So they thank a council for what is new, forget what is old, and don't
-forgive a loss for years. That should make councils readier to build than to
-close anything, and to put off raising the levy until they must.
+By what people do. Each of these is some person's own decision, with their own
+traits and some luck in it:
+
+| What somebody does | What it leads to |
+|---|---|
+| **Keeps the guards** once the danger is past. The captain chooses: the bold and ambitious do, most send them home | Rule by one |
+| **Hands it on.** A ruler dies; is there an heir as bold? | A dynasty, or the end of it |
+| **Sits again,** and their children after them | Rule by a few families, slowly |
+| **Has had enough:** much taken, little given back, no say. Joining feels riskier the more guards there are, and safer the more neighbours join | A rising. The guard is overcome, or it isn't. If it is, every head counts for a generation |
+| **Gives way.** A council that hears grumbling lowers the levy, or lets more people in | A slow widening |
+| **Leaves** for a place that is better run | The purse shrinks, whoever rules |
+| **Refuses the levy** where they have no say | Rulers who want to build must share the say |
+
+### Leaning it, and holding it
+
+Each source has a weight in the settings, for the country or for one place:
+
+| Setting | What it does |
+|---|---|
+| All at 1 (as it comes) | **Free:** places find their own way |
+| One raised, say family at 3 | **Leaning:** most become aristocracies, some don't, and they still change |
+| Only one above 0 | **Held:** democracy with only heads, dictatorship with only force, and so on, for good |
+
+So "what if this town were a dictatorship?" is a paired run: the same people and
+the same luck, once held and once free. Ready names (`democracy`,
+`aristocracy`, `dictatorship`, `merchants`, `clergy`) are only shorthand for
+these five numbers. (A place held as a dictatorship is given a captain and a few
+guards to begin with, since in peace nobody would command any.)
 
 ## 7. How settlements begin and end
 
@@ -245,11 +303,11 @@ My pick of what adds most for its cost comes first.
 | **A chronicle for each place** | "1312: Alice, a weaver's widow, opened an inn at the ford. 1340: a market. 1349: half died." People have names and dates, so this is nearly free | Early |
 | **Known for something** | A place with many weavers gets better at weaving, and draws more. Towns stop being alike | Early |
 | **Fire** | Crowded wooden towns burn. Afterwards the council chooses: cheap again, or stone | Middle |
-| **Shutting the gates** | In a plague: fewer die, trade stops. A real dilemma for a council | Middle |
-| **Trust in the council** | Falls when the levy rises and nothing comes of it. Very low: riot, and a new council | Middle |
+| **Exiles** | Those who lose a struggle leave, with their coins and their grudges, and have family in the next town | Middle |
+| **What a place remembers** | A rising, a good ruler, a famine nobody prepared for: it colours what people there put up with, for a generation | Middle |
 | **Borrowing** | A council borrows from its rich to build now. Their children collect | Middle |
 | **Quarters of a city** | Rich and poor quarters, each with its own well, illness and voice on the council | With cities |
-| **Rivalry** | A town that sees a neighbour's cathedral wants one. This bends "locally only", so it is a question for you | Later |
+| **Rivalry** | A town that sees a neighbour's cathedral wants one. This bends "locally only", so only if you want it | Later |
 | **Pilgrims and students** | A shrine or university gives a poor site a living | Later |
 | **Lords and charters** | The land has an owner; a town buys its freedom | Later |
 
@@ -273,7 +331,8 @@ and leaves it as it is, but for the few small things listed below.
 | Roads, mill, granary | Prices |
 | Healer, hospital, school | Room and fees; the council pays the difference |
 | Levy | Pay after the levy |
-| Who sits on the council | Read from the people of the place |
+| Who has a say, and who sits | Read from the people of the place |
+| War, raiders, walls | Danger (new in the agents' step 6) |
 
 **Would need something small from the agents' session:**
 
@@ -281,8 +340,8 @@ and leaves it as it is, but for the few small things listed below.
 |---|---|---|
 | Found a country from a list of sizes, empty sites included | Now it makes only villages of 300 to 700 and towns of 2,500. (Step 1 can begin with those) | 1 |
 | How much a day's rest gives, by place | Entertainment. One number a place; no new field in a person | 4 |
-| How safe a place is | Watch, walls, fire | 4 |
-| Movers hear of health, healers, rest and safety, not only pay, prices and homes | In the trial 30% less illness drew nobody | 4 |
+| Coins paid into or taken from one home | So that owners earn from mills, taverns and rented homes, and rulers from the purse. Without it nobody can grow rich (section 12) | 3 |
+| Movers hear of health, healers, rest and danger, not only pay, prices and homes | In the trial 30% less illness drew nobody, and nobody flees a plague | 4 |
 | Where places lie, handed in | Now a square grid. Roads and rivers need a real map | 5 |
 
 Two limits to know of: one place holds at most 65,536 homes, about 220,000
@@ -292,16 +351,17 @@ their own.
 
 ## 10. Keeping it fast
 
-The agents take 115 billionths of a second for one person's quarter. A
+The agents take 115 to 140 billionths of a second for one person's quarter. A
 settlement's own work is done once a place, not once a person, and just after
 its people were gone over, while they are still at hand. A council of 5 weighing
-a dozen works makes 60 small sums, for 500 people.
+a dozen works makes 60 small sums, for 500 people. Adding up everybody's say is
+one more pass over the place, and once a year is enough.
 
 **The aim is under 5% on top of the agents' time.** That is an estimate, to be
 measured at every step. Since a council reads only its own place, places can be
 shared out among cores and give the same result on any number of them.
 
-## 11. What the trial showed (December 2026)
+## 11. First trial: what a council can change (December 2026)
 
 Throwaway code around the agents' real crate (as of step 5), 100,000 people. For
 the first table: 20 years as usual, then 20 with the change in every place;
@@ -351,7 +411,74 @@ villages unchanged):
 Differences of a percent or so in people, or 0.001 in satisfaction, may be
 chance.
 
-## 12. How we would know it works
+**Do rich and poor want the same?** The same people followed for five years, by
+how well off they were when the change began (3 runs, the agents as of step 6).
+What life offers them:
+
+| Change | Poorest fifth | Middle | Richest fifth |
+|---|---|---|---|
+| Illness down 30% | +0.0045 | +0.0043 | +0.0044 |
+| Levy of 5%, nothing for it | -0.0017 | -0.0010 | -0.0002 |
+| Food 10% cheaper | +0.0030 | +0.0013 | +0.0010 |
+| Homes for twice the households | +0.0011 | +0.0005 | +0.0003 |
+| Famine: food three times as dear for two years | -0.0152 | -0.0075 | -0.0019 |
+| The same with a granary: twice as dear | -0.0062 | -0.0018 | -0.0001 |
+
+In the famine 13.6% of the poorest died within five years, 10.6% with the
+granary, and 10.3% with no famine at all. The richest died no more often in any
+of them.
+
+## 12. Second trial: does government come about by itself? (December 2026)
+
+A rough version of section 6 around the agents' real people: 104 places, 60,000
+people, 150 years, twice. The people, their coins, schooling, traits, children
+and deaths are the agents' own. Refusing the levy isn't in it. **How strongly
+each source counts, and how angry people get, are made up.** So this shows what
+can happen and what it hangs on, not how often it would.
+
+| | One rules | A few | Many |
+|---|---|---|---|
+| **Free:** share of places after 100 years | 10% | 71% | 20% |
+| Levy (this row and on: years 21 to 150) | 10.6% | 4.8% | 3.9% |
+| Of the purse, spent on guards and themselves | 63% | 23% | 15% |
+| A spell lasts (half of them longer) | 16 years | 28 years | 24 years |
+
+Of 208 places, 65 saw all three in 130 years, 108 saw two, and 35 stayed as they
+were. Those who seized power kept it for 13 years in the middle case, and 83 in
+the longest.
+
+**Leaning and holding** (with people quicker to anger than above; after 100
+years):
+
+| Weights | One rules | A few | Many |
+|---|---|---|---|
+| Free | 0% | 55% | 45% |
+| Family at 3 | 0% | 96% | 4% |
+| Force at 3 | 26% | 13% | 61% |
+| Heads at 3 | 2% | 4% | 94% |
+| Held: heads only | 0% | 0% | 100% |
+
+**What it taught:**
+
+1. **Variety hangs on choices, not on weights.** In the first versions, left
+   free, nobody ever ruled alone. Making guards count for more only brought more
+   risings. Two choices were missing: a captain who may *keep* the guards, and
+   neighbours who *fear* them. Both are now in section 6.
+2. **Anger is the number that matters most.** With people quick to anger every
+   ruler fell within the year; at a quarter of that anger a tenth of places had
+   one ruler. It has to be set against history, not guessed. The agents' own
+   satisfaction can't supply it, since they hardly feel a levy.
+3. **Villages drift toward a few families** unless something shakes them up.
+   War does, and so does a rising.
+4. **Wealth and learning never led.** The agents are too alike: the richest
+   tenth hold 15 to 17% of all coins and goods. Giving some of them estates
+   didn't change that in the trial. Rule by merchants needs mills, taverns and
+   houses that people own and earn from (section 4).
+5. **It can't say which government is better to live under.** Its only public
+   work was water, which nearly every place could afford, so deaths hardly
+   differed (37 to 38 per 1,000 a year in all).
+
+## 13. How we would know it works
 
 | Test | What should happen |
 |---|---|
@@ -363,11 +490,15 @@ chance.
 | Council against none | People live longer and the place grows more, after paying the levy |
 | Council against a fixed rule ("upkeep, then the greatest lack") | Not much worse on average, and more varied |
 | Patient and impatient councils | Build different things in the same place |
+| Left free for a century | One, few and many all occur, places change from one to another, and no form takes over everywhere |
+| Held | Stays what it was set to; leaned, it only becomes likelier |
+| One ruler against many, the same place | A higher levy and more guards; fewer people in the end |
+| A famine under few and under many | More granaries, and fewer deaths among the poor, where many rule |
 | Locally only | A change in one place alters nothing another council reads, except through people and trade |
 | Great dying | Towns shrink, some hamlets are left empty, councils cut works |
 | Speed | Under 5% on top of the agents' time |
 
-## 13. Order of work, once agreed
+## 14. Order of work, once agreed
 
 Each step ends with results and waits for a go-ahead, as with the agents.
 
@@ -375,19 +506,21 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    council yet. Growth and decline over a century.
 2. **The purse:** levy, upkeep and works, by a fixed rule ("upkeep, then the
    greatest lack"). It is the yardstick for councils.
-3. **Councils** of real people, with elections and votes. The chronicle.
-4. **Entertainment and safety,** and movers who hear of them.
+3. **Who has a say:** councils of real people, seats and votes, guards, seizing
+   power and rising up, leaning and holding. Owners of mills and taverns. The
+   chronicle.
+4. **Entertainment, war and safety,** and movers who hear of them.
 5. **New settlements:** roads and travellers, roadside houses, hamlets, ruins.
+   Turning people away.
 6. **Cities:** fine crafts, great works, quarters.
 7. **From the list of ideas,** as you choose.
 
-## 14. Questions for you
+## 15. Still open
 
-1. **What should a council aim at?** Proposed: what life in the place offers,
-   with people's feelings deciding elections (section 6).
-2. **Who chooses the council?** Proposed: the neighbours, each spring. The other
-   way is truer to 1300: in towns the richest families choose among themselves,
-   and look after themselves more.
-3. **May a council turn people away?** Proposed: yes, from step 5. It follows
-   from "locally only", and will look harsh in a famine.
-4. **Hamlets** are added between roadside house and village. Keep them?
+1. **Owning things.** Rule by the rich needs people to own what earns: mills,
+   taverns, rented houses, in time land. The buildings can come with step 3, but
+   coins must then reach single homes, which needs the agents' session. Land is
+   already on that session's list of open questions.
+2. **How often should people rise up?** Proposed, as a mark to calibrate by: a
+   village once in several generations, and about one place in ten under one
+   ruler.
