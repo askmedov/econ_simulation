@@ -1,6 +1,6 @@
 # People who each decide for themselves: a design
 
-Status: **steps 1 to 5 of 6 built** (section 11): people live, and decide
+Status: **all 6 steps built** (section 11): people live, and decide
 on healers, saving, their trade, where to live, whom to marry, whether to have
 children, school, and how much to rest. The code is in
 `rust/econ-agents`. Written December 2026.
@@ -281,7 +281,7 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 | Openings in each trade, and what a master asks | How many wanted in, how many got in, and how many were apprenticed |
 | Room with the healer and the teacher, and their fees | How many came, and the fees paid |
 | Homes to be had | Who came and who left |
-| Illness about, danger | Births and deaths |
+| How much illness is about, and danger: the share a plague or a war kills in the quarter | Births and deaths |
 
 - **Five trades:** farming, woodcutting, crafts, healing, teaching.
 - **Coins** come in as pay and go out as spending. The agents account for
@@ -291,9 +291,11 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 - **What the agents don't work out:** harvests, prices, pay, how many
   openings there are, events.
 
-**For testing, a stand-in** hands in fixed numbers, or numbers that change by
-a script (pay in crafts halves in year 5). It has no market in it. A real
-economy, the existing engine or a new one, can take its place later.
+**For testing, a stand-in** hands in fixed numbers. It has no market in it. A
+real economy, the existing engine or a new one, can take its place later.
+
+**A script** changes what is handed in, whoever hands it in: "year 5: food
+x3" (section 11, step 6).
 
 Without a council nobody pays for the poorest, so everyone pays the healer's
 fee for now.
@@ -422,7 +424,7 @@ give the one and take the other can hold them, the existing engine included.
 | Decisiveness | Given the same chance, the decisive act quarters earlier, and small gains move only them |
 | A village that does well | People come in a wave over several quarters, the decisive first |
 | Food dear for a year | Many more move, the best off least (the poorest can't all pay the journey); marriages and births fall, then recover |
-| Many die, and pay is raised | Survivors marry and move into empty places |
+| Many die, and pay is raised | The widowed marry again, and people have more children. (Empty homes alone draw few: see step 6) |
 | Pay in crafts halved | Craftsmen change trade over some quarters, not at once |
 | Speed | Timed at 500,000, 10 and 30 million people at every step; a step that slows a person's quarter past 300 ns is not done |
 
@@ -456,7 +458,7 @@ change.
 5. **Study and apprenticeship,** with the time budget and rest. Built;
    results below.
 6. **Changing conditions** by a script, and paired runs with and without
-   them.
+   them. Built; results below.
 7. **Later, and apart from this work:** an economy around the agents.
    Owning land, lending, workshops, contacts and rumours.
 
@@ -465,7 +467,7 @@ change.
 To run it, and to time it (from `rust/`):
 
 ```bash
-cargo run --release -p econ-agents -- run --people 500k --years 20 --dear-food 10
+cargo run --release -p econ-agents -- run --people 500k --years 20 --event "year 10: food x3"
 ```
 
 ```bash
@@ -839,6 +841,101 @@ So all of it adds about 14 ns. The target was 100 and the limit is 300.
   economy around them its pay would rise until enough took it up.
 - **Apprentices live at home.** Around 1300 they lived with their master, so
   a move to town as an apprentice isn't there yet.
+
+### Step 6: what was built and measured (December 2026)
+
+**A script** has a change on each line: when, where (everywhere unless told),
+and what is multiplied by how much.
+
+```text
+# a bad harvest, then a plague that begins in the towns
+years 5-6: food x3, firewood x1.5
+year 8 quarters 3-4, in towns: danger 15%, illness x3
+year 9 quarter 1 to year 9 quarter 3: danger 15%
+from year 10: pay x1.3, pay in crafts x0.8
+year 12, within 2 of place 60: food x4
+```
+
+- **Where:** in towns, in villages, in place 3, in places 3-20, within 5 of
+  place 40, in 30% of places.
+- **What:** food, firewood, goods, illness, pay, openings (either also in
+  one trade), homes, healer room, healer fee, seats, school fee, apprentice
+  fee. Danger is given as it is, since there usually is none.
+- It changes what is handed in and nothing else, so it will work with any
+  economy put around the people.
+- Four are ready in `rust/econ-agents/scripts`: `famine`, `plague`, `crafts`
+  and `local`.
+
+**Danger** is new. The healthy survive most illnesses, so even with everybody
+ill in every quarter of a year only about 15% more die. A plague that takes
+four in ten couldn't be told that way.
+
+**Paired runs** live the same country with and without the script (from
+`rust/`):
+
+```bash
+cargo run --release -p econ-agents -- compare --script econ-agents/scripts/famine.txt
+```
+
+```bash
+cargo run --release -p econ-agents -- compare --event "from year 5: pay in crafts x0.5" --times 8
+```
+
+- Both have the same people and the same luck. They are one run up to the
+  year the script begins, which also saves the time of a second.
+- It is done four times, each time with luck of its own. A difference that may
+  be chance stands in brackets: less than three standard errors.
+- **The same people are followed for five years in both,** by how well off
+  they were, by trade, by where they lived and by age.
+- A single village's goods a tenth dearer for a quarter make no difference
+  that shows in any column in ten years: little is left to chance.
+
+**What changes do** (100,000 people, on average over 4 or 8 pairs; each is
+also a test, with fewer people):
+
+| Change | What follows |
+|---|---|
+| **Famine:** food three times as dear for two years, half as dear again in the third | People 12% fewer after three years, 9% after thirteen. In the first year they live on their savings; most deaths come in the second. Weddings fall by more than half and then catch up |
+| **Plague:** danger 15% a quarter, two quarters in towns and then three everywhere; then pay up by 30% | People 43% fewer, and still 40% after 35 years. The widowed marry at once (67 more weddings per 1,000 people that year). Better paid, they have 1 to 3 more children per 1,000 people a year |
+| **Pay in crafts halved** for good | Of the craftsmen 20% have another trade five years on, against 0.1%. The most go in the second year, then ever fewer. Only they are less satisfied (0.427 against 0.450) |
+| **A bad year around one place** (13 of 175 places) | A third fewer people there by the end of the next year, and 2.5% more elsewhere |
+
+**The famine, by how well off people were as it began:**
+
+| | Died within five years, without and with | Moved | Satisfaction of the survivors |
+|---|---|---|---|
+| Poorest fifth | 11% and 31% | 4% and 9% | 0.443 and 0.336 |
+| Second | 12% and 16% | 1% and 12% | 0.448 and 0.406 |
+| Third | 13% and 14% | 1% and 11% | 0.448 and 0.432 |
+| Fourth | 13% and 13% | 0% and 10% | 0.448 and 0.446 |
+| Richest | 15% and 15% | 0% and 7% | 0.447 and 0.459 |
+
+(The old hold more than most, hence the deaths among the richest without a
+famine.) The plague
+kills rich and poor alike: 48% and 52%.
+
+**Nothing swings back and forth.** Seven years after a famine the gap in
+satisfaction is all but gone (0.004 at the most from then on). The gaps in weddings and moves shrink year by year.
+
+**Speed.** A person's quarter takes as long as in step 5: taking turns on the
+same machine, slower that day, 133 to 139 ns against 135 to 139. Four pairs
+of 100,000 people over 17 years take 2.3 s. One pair of 10 million over 7
+years takes 26 s and 4.8 GB.
+
+**Worth knowing:**
+
+- **In a famine the richest fifth are more satisfied than without it.** Half of
+  what people compare themselves with is their neighbours, and those have
+  become poorer. For the same reason, and because people have got used to
+  less, satisfaction is a little above the usual for some years after.
+- **Empty homes alone draw few people.** After the plague the towns stay
+  emptier than the villages, since pay is the same in every place whoever is
+  left. With an economy around them, places short of hands would pay more.
+- **Nobody flees a plague.** People see pay, prices and homes elsewhere, not
+  danger.
+- **Food is dear for farmers too,** as they are paid in coins. Around 1300
+  those with land enough did well when grain was dear. That comes with an
+  economy, and with land.
 
 ## 12. Still open
 

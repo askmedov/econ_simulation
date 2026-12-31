@@ -1,9 +1,13 @@
 //! Command line: run a country of people, or time it.
 
 use clap::{Args, Parser, Subcommand};
+use econ_agents::compare::{compare, live_a_year, Gap};
 use econ_agents::founding::Founding;
 use econ_agents::person::{TRADES, TRADE_NAMES};
-use econ_agents::{Conditions, Country, Settings, StandIn, Totals};
+use econ_agents::year::{COLUMNS, YEAR};
+use econ_agents::{Conditions, Country, Script, Settings, StandIn};
+use std::path::PathBuf;
+use std::process::ExitCode;
 use std::time::Instant;
 
 #[derive(Parser)]
@@ -15,23 +19,42 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run a country under conditions that hardly change, and report each year
+    /// Run a country and report each year
     Run {
         #[command(flatten)]
         how: How,
+        #[command(flatten)]
+        changes: Changes,
         /// People at the start
         #[arg(long, default_value = "100k", value_parser = count)]
         people: usize,
         #[arg(long, default_value_t = 10)]
-        years: i32,
+        years: usize,
         #[arg(long, default_value_t = 1)]
         seed: u64,
-        /// Make food three times as dear in this year, to see what it does
-        #[arg(long, value_name = "YEAR")]
-        dear_food: Option<i32>,
-        /// Halve pay in crafts from this year on
-        #[arg(long, value_name = "YEAR")]
-        poor_crafts: Option<i32>,
+    },
+    /// Run the same country with and without some changes, and report the
+    /// difference they make
+    Compare {
+        #[command(flatten)]
+        how: How,
+        #[command(flatten)]
+        changes: Changes,
+        /// People at the start
+        #[arg(long, default_value = "100k", value_parser = count)]
+        people: usize,
+        /// Years to run (unless told, until ten years after the last change)
+        #[arg(long)]
+        years: Option<usize>,
+        /// Do it so many times, each time with luck of its own
+        #[arg(long, default_value_t = 4)]
+        times: u64,
+        /// The luck of the first of them
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Follow the people who live as the changes begin for so many years
+        #[arg(long, value_name = "YEARS", default_value_t = 5)]
+        follow: usize,
     },
     /// Time a quarter at several sizes
     Time {
@@ -43,6 +66,33 @@ enum Command {
         #[arg(long, default_value_t = 6)]
         quarters: usize,
     },
+}
+
+/// Changes to what is handed in. Without any, conditions hardly change.
+#[derive(Args)]
+struct Changes {
+    /// A file with a change on each line, such as "year 5: food x3" (see
+    /// `scripts/` for examples)
+    #[arg(long, value_name = "FILE")]
+    script: Option<PathBuf>,
+    /// A change such as "years 5-6, in towns: illness x20, pay x1.5"; may be
+    /// given several times
+    #[arg(long, value_name = "CHANGE")]
+    event: Vec<String>,
+}
+
+impl Changes {
+    fn read(&self) -> Result<Script, String> {
+        let mut script = Script::default();
+        if let Some(path) = &self.script {
+            let text = std::fs::read_to_string(path).map_err(|wrong| format!("{}: {wrong}", path.display()))?;
+            script = Script::read(&text).map_err(|wrong| format!("{}, {wrong}", path.display()))?;
+        }
+        for event in &self.event {
+            script.changes.extend(Script::read(event)?.changes);
+        }
+        Ok(script)
+    }
 }
 
 /// Ways to run that change the speed and no result.
@@ -79,77 +129,49 @@ fn found(people: usize, seed: u64, how: &How) -> Country {
     country
 }
 
-fn main() {
-    match Cli::parse().command {
-        Command::Run { how, people, years, seed, dear_food, poor_crafts } => {
-            run(found(people, seed, &how), years, dear_food, poor_crafts)
+fn main() -> ExitCode {
+    let done = match Cli::parse().command {
+        Command::Run { how, changes, people, years, seed } => {
+            changes.read().and_then(|script| run(found(people, seed, &how), years, &script))
         }
-        Command::Time { how, people, quarters } => time(&people, quarters.max(1), &how),
+        Command::Compare { how, changes, people, years, times, seed, follow } => changes.read().and_then(|script| {
+            let years = years.unwrap_or(script.settles() as usize / YEAR + 10);
+            compare_runs(|n| found(people, seed + n, &how), times.max(1), &script, years, follow)
+        }),
+        Command::Time { how, people, quarters } => {
+            time(&people, quarters.max(1), &how);
+            Ok(())
+        }
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(wrong) => {
+            eprintln!("{wrong}");
+            ExitCode::FAILURE
+        }
     }
 }
 
-fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Option<i32>) {
+/// One line of the table: what stands first in it, and a cell for each column,
+/// so much wider than usual.
+fn line(first: &str, wider: usize, cell: impl Fn(usize) -> String) -> String {
+    let mut line = format!("{first:>8}");
+    for (c, column) in COLUMNS.iter().enumerate() {
+        line += if column.line { " | " } else { " " };
+        line += &format!("{:>1$}", cell(c), column.wide + wider);
+    }
+    line
+}
+
+fn run(mut country: Country, years: usize, script: &Script) -> Result<(), String> {
+    script.check(&country)?;
+    let around = StandIn::default();
     println!("{} people in {} places", country.people(), country.places.len());
-    println!(
-        "{:>4} {:>11} | {:>15} {:>5} {:>5} {:>6} {:>6} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} {:>5} | {:>7} {:>8}",
-        "",
-        "",
-        "births, deaths",
-        "wed",
-        "ill",
-        "healer",
-        "new",
-        "at",
-        "moved",
-        "hungry",
-        "satis-",
-        "food and",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "coins",
-        "quarters",
-    );
-    println!(
-        "{:>4} {:>11} | {:>15} {:>5} {:>5} {:>6} {:>6} {:>6} {:>6} {:>6} | {:>6} | {:>8} {:>6} {:>8} {:>6} {:>8} {:>5} | {:>7} {:>8}",
-        "year",
-        "people",
-        "per 1,000 a yr",
-        "",
-        "%",
-        "%",
-        "trade%",
-        "school",
-        "%",
-        "%",
-        "faction",
-        "warmth",
-        "health",
-        "security",
-        "family",
-        "standing",
-        "rest",
-        "a head",
-        "kept",
-    );
+    println!("{}", line("year", 0, |c| COLUMNS[c].name.into()));
     let start = Instant::now();
     for year in 1..=years {
-        let mut around = StandIn::default();
-        if dear_food == Some(year) {
-            around.usual.food_price *= 3;
-        }
-        if poor_crafts.is_some_and(|from| year >= from) {
-            around.usual.pay[2] /= 2.0;
-        }
-        let quarters: Vec<Totals> = (0..4)
-            .map(|_| {
-                let conditions = around.for_all(&country);
-                country.live_a_quarter(&conditions)
-            })
-            .collect();
-        report(year, &quarters, &country);
+        let lived = live_a_year(&mut country, &around, script, |_| ());
+        println!("{}", line(&year.to_string(), 0, |c| format!("{:.1$}", lived.0[c], COLUMNS[c].decimals)));
     }
     let mut workers = [0u64; TRADES];
     for place in &country.places {
@@ -161,41 +183,80 @@ fn run(mut country: Country, years: i32, dear_food: Option<i32>, poor_crafts: Op
     let grown = || country.places.iter().flat_map(|p| &p.people).filter(|p| p.years(country.quarter) >= 14);
     let reads = grown().filter(|p| p.reads).count() as f64 * 100.0 / grown().count().max(1) as f64;
     println!("{reads:.1}% of the grown people read");
-    println!("{} quarters in {:.2} s", years * 4, start.elapsed().as_secs_f64());
+    println!("{} quarters in {:.2} s", years * YEAR, start.elapsed().as_secs_f64());
+    Ok(())
 }
 
-/// One line for a year: what happened over it, and averages of its quarters.
-fn report(year: i32, quarters: &[Totals], country: &Country) {
-    let people = quarters.iter().map(|t| t.people).sum::<u64>() as f64 / quarters.len() as f64;
-    let over = |of: fn(&Totals) -> u64| quarters.iter().map(of).sum::<u64>() as f64;
-    let average = |of: fn(&Totals) -> f64| quarters.iter().map(of).sum::<f64>() / quarters.len() as f64;
-    let last = quarters.last().expect("a year has quarters");
-    let share = 100.0 / quarters.len() as f64 / people;
-    // What homes mean to keep, in quarters' living.
-    let homes = || country.places.iter().flat_map(|p| &p.homes).filter(|h| h.grown > 0);
-    let kept = homes().map(|h| h.keeps as f64).sum::<f64>() / homes().count().max(1) as f64;
+fn compare_runs(
+    found: impl Fn(u64) -> Country,
+    times: u64,
+    script: &Script,
+    years: usize,
+    follow: usize,
+) -> Result<(), String> {
+    let begins = script.begins().ok_or("there is nothing to compare: give a --script or an --event")? as usize;
+    let country = found(0);
+    script.check(&country)?;
+    if begins >= years * YEAR {
+        return Err(format!("nothing changes before year {}: run it for longer", begins / YEAR + 1));
+    }
     println!(
-        "{year:>4} {:>11} | {:>7.1} {:>7.1} {:>5.1} {:>5.1} {:>6.1} {:>6.2} {:>6.1} {:>6.2} {:>6.1} | {:>6.3} | {:>8.2} {:>6.2} {:>8.2} {:>6.2} {:>8.2} {:>5.2} | {:>7.0} {:>8.1}",
-        last.people,
-        over(|t| t.births) * 1000.0 / people,
-        over(|t| t.deaths) * 1000.0 / people,
-        over(|t| t.weddings) * 1000.0 / people,
-        over(|t| t.ill) * share,
-        over(|t| t.saw_healer) * share,
-        over(|t| t.changed_trade) * 100.0 / quarters.len() as f64 / average(|t| t.grown as f64),
-        over(|t| t.pupils) * share,
-        over(|t| t.moved) * share,
-        over(|t| t.hungry) * share,
-        average(Totals::average_satisfaction),
-        average(Totals::average_provided),
-        average(Totals::average_health),
-        average(Totals::average_security),
-        average(Totals::average_family),
-        average(Totals::average_standing),
-        average(Totals::average_rest),
-        last.coins_held as f64 / last.people.max(1) as f64,
-        kept,
+        "{} people in {} places, {times} times with and without the changes",
+        country.people(),
+        country.places.len()
     );
+    let start = Instant::now();
+    let countries = std::iter::once(country).chain((1..times).map(&found));
+    let compared = compare(countries, &StandIn::default(), script, years, follow);
+
+    println!("\nThe difference each year (people and coins a head in %; brackets: may be chance; dot: next to none)");
+    println!("{}", line("year", 2, |c| COLUMNS[c].name.into()));
+    let (from, decimals) = (compared.from, |c: usize| COLUMNS[c].decimals.max(COLUMNS[c].in_per_cent as usize));
+    println!("{}", line("without", 2, |c| format!("{:.1$}", compared.without(c, from, years), COLUMNS[c].decimals)));
+    let row = |first: &str, from: usize, to: usize| {
+        let cell = |c: usize| {
+            let Gap { gap, clear } = compared.gap(c, from, to);
+            let text = format!("{gap:+.0$}", decimals(c));
+            if !text.contains(|c| ('1'..='9').contains(&c)) {
+                ".".into()
+            } else if clear {
+                text
+            } else {
+                format!("({text})")
+            }
+        };
+        println!("{}", line(first, 2, cell));
+    };
+    for year in from..years {
+        row(&(year + 1).to_string(), year, year + 1);
+    }
+    row("all", from, years);
+
+    let followed = follow.min(years - from);
+    if followed == 0 {
+        return Ok(());
+    }
+    println!("\nThe same people {followed} years on, without the changes and with them");
+    println!(
+        "{:>14} {:>9} | {:>13} | {:>13} | {:>13} | {:>15} | {:>13}",
+        "", "people", "died %", "moved %", "new trade %", "satisfaction*", "coins a head*"
+    );
+    for group in &compared.fared {
+        let two = |[a, b]: [f64; 2], decimals: usize| format!("{a:.decimals$} {b:>6.decimals$}");
+        println!(
+            "{:>14} {:>9} | {:>13} | {:>13} | {:>13} | {:>15} | {:>13}",
+            group.name,
+            group.people / times,
+            two(group.share(group.died), 1),
+            two(group.share(group.moved), 1),
+            two(group.share(group.changed_trade), 1),
+            if group.in_both > 0 { two(group.satisfaction(), 3) } else { "".into() },
+            if group.in_both > 0 { two(group.coins(), 0) } else { "".into() },
+        );
+    }
+    println!("* of those who were grown and lived through it in both; satisfaction over the whole time");
+    println!("{times} times {years} years in {:.2} s", start.elapsed().as_secs_f64());
+    Ok(())
 }
 
 fn time(sizes: &[usize], quarters: usize, how: &How) {

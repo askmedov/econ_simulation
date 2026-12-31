@@ -451,7 +451,8 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
 
         // Death, likelier the further health is below a sound person's.
         let below = (one - now / sound).max(zero);
-        let dies = luck.draws::<L>(ids, Ask::Dies, 0).below(L::look_up(&tables.death, years) * frailty(below, s));
+        let dying = L::look_up(&tables.death, years) * frailty(below, s) + all(conditions.danger);
+        let dies = luck.draws::<L>(ids, Ask::Dies, 0).below(dying);
 
         // Birth.
         let (none_at, full_at) = s.fertile_health;

@@ -15,6 +15,7 @@ use std::sync::Mutex;
 /// enough that cores seldom wait for each other.
 const AT_A_TIME: usize = 16;
 
+#[derive(Clone)]
 pub struct Country {
     pub places: Vec<Place>,
     /// What each place's people did last quarter.

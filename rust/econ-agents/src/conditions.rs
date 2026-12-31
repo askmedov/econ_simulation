@@ -19,6 +19,9 @@ pub struct Conditions {
     pub goods_price: u32,
     /// How much illness is about (1 = the usual).
     pub illness: f32,
+    /// The chance of being killed this quarter by what doesn't ask how healthy
+    /// one is, a plague or a war (0 = the usual).
+    pub danger: f32,
     /// How many more each trade has room for this quarter: grown people and
     /// apprentices alike.
     pub openings: [u32; TRADES],
@@ -47,6 +50,7 @@ impl Default for Conditions {
             firewood_price: 10,
             goods_price: 12,
             illness: 1.0,
+            danger: 0.0,
             openings: [0; TRADES],
             homes: 0,
             healer_room: 0,
@@ -64,8 +68,8 @@ pub struct Answer {
     /// Grown people in each trade, and apprentices.
     pub workers: [u32; TRADES],
     pub apprentices: [u32; TRADES],
-    /// The work they did (and children helping), in thousandths of a practised worker in full
-    /// health.
+    /// The work they did (and children helping), in thousandths of a practised
+    /// worker in full health.
     pub work: [u64; TRADES],
     /// Farthings they were paid.
     pub earned: i64,

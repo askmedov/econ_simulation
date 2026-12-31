@@ -5,11 +5,15 @@
 //! each place (`Conditions`), and what its people did comes back (`Answer`).
 //! It needs none of the other crates.
 //!
-//! Built so far, steps 1 to 3: people age, work, eat, fall ill, have
-//! children, die and are inherited from, and how satisfied each one is is
-//! worked out. Each decides whether to see a healer, how much to save, and
-//! whether to change trade or move to another place.
+//! People age, work, eat, fall ill, die and are inherited from, and how
+//! satisfied each one is is worked out. Each decides whether to see a healer,
+//! how much to save and to rest, whether to study, to change trade or to move
+//! to another place, whom to marry and whether to have children.
+//!
+//! What is handed in can be changed by a `Script`, and the same country lived
+//! with and without it (`compare`).
 
+pub mod compare;
 pub mod conditions;
 pub mod country;
 mod decide;
@@ -23,15 +27,18 @@ pub mod moving;
 pub mod person;
 pub mod place;
 mod satisfaction;
+pub mod script;
 pub mod settings;
 mod settle;
 pub mod stand_in;
 pub mod totals;
+pub mod year;
 
 pub use conditions::{Answer, Conditions};
 pub use country::Country;
 pub use person::Person;
 pub use place::{Home, Place};
+pub use script::Script;
 pub use settings::Settings;
 pub use stand_in::StandIn;
 pub use totals::Totals;

@@ -1,0 +1,2 @@
+# What crafts pay falls to half and stays there.
+from year 5: pay in crafts x0.5
