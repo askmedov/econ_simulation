@@ -1,0 +1,9 @@
+[package]
+name = "econ-agents"
+description = "People who each live, and later decide, for themselves (see econ_agent_design.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true

@@ -1,0 +1,948 @@
+# People who each decide for themselves: a design
+
+Status: **all 6 steps built** (section 11): people live, and decide
+on healers, saving, their trade, where to live, whom to marry, whether to have
+children, school, and how much to rest. The code is in
+`rust/econ-agents`. Written December 2026.
+
+- **Decided** marks what the user has settled.
+- The rest is proposed, and open to change.
+- Every number is a starting guess to calibrate, except what was measured:
+  the timings in section 9 (a trial with made-up people) and the results in
+  section 11.
+
+An earlier version had families decide, inside the existing engine. It is in
+the git history (commit `f6ebd29`).
+
+## 1. The idea
+
+A small simulation of its own, made of individual people. Each has an age,
+health, schooling, a trade, a place, wealth, a family and a mind. Every
+quarter each grown person looks at their own life, works out how satisfied
+they are, and decides what to do: see a healer, study, change trade, move,
+save or spend, marry, have a child, or carry on.
+
+Nobody decides for a group. How many people leave a village or take up
+weaving is only the sum of what each one chose.
+
+**Decided:**
+
+1. It **stands alone**, independent of the existing engine, for now.
+2. **Each person decides for themselves.** No row stands for several people,
+   and no rate is set for a place and then shared out.
+3. Everyone decides **every quarter**, and it must be quick: hundreds of
+   thousands of people first, then a start with about **10 million** that may
+   grow threefold in a century.
+4. The setting is still an economy of around 1300.
+5. No divorces for now.
+6. People pay healers a small fee.
+7. People judge security, family and standing half against their own past
+   and half against their neighbours.
+8. Rest waited until there was a time budget. It came with schooling, in
+   step 5.
+9. Married couples share one purse, and both must agree on moving and on
+   children.
+10. **Decisions take time, and people differ in how long.** Each person is
+    born more or less decisive: the decisive jump at a chance, the hesitant
+    need a bigger gain or a few quarters. Chance plays a part.
+11. Herding is allowed: people do rush to the same good place.
+12. **This work covers the agents only.** Prices, pay, openings, harvests and
+    events come from outside. The agents take them as given and answer with
+    what they want. The economy, and interactions between agents, are
+    separate work.
+13. **Goods count toward standing,** beside what a person holds. Otherwise
+    nobody would have a reason to buy any.
+
+## 2. What differs from the existing engine
+
+| | Existing engine | This one |
+|---|---|---|
+| Who decides | Rules for a whole place, or a family | Each grown person |
+| A row of people | Can stand for many (`count`) | Always one person |
+| How many leave | A rate for the place, shared out | The sum of personal choices |
+| Changing trade | Workers let go and placed by chance | A person applies for an opening |
+| Step | A month | A quarter |
+| World around | Lords, credit, councils, towns, crafts | None: conditions are handed in (section 8) |
+| Answers | What an event does to a region | How people's own choices add up |
+
+It shares no code with the existing engine and changes none of its results.
+If it works well, the two can be joined later through the narrow door in
+section 9.
+
+## 3. One person
+
+| | What is held | Changes by |
+|---|---|---|
+| Age | In quarters | Time |
+| Health | 0 to 1 | Food, warmth, illness, age, healers |
+| Schooling | Quarters taught, and whether they read | Study |
+| Days | How they divide them between work, rest and school | Their decisions |
+| Trade | Which one, or none | Choice, if there is an opening |
+| Experience | Quarters in the present trade | Work; starts again on changing |
+| Place | Where they live | Moving |
+| Wealth | Coins, a store of food, and goods, which wear out | Pay, spending, gifts, inheritance |
+| Family | Spouse, mother, father, children at home | Marriage, birth, death |
+| Traits | Decisiveness, caution, patience, thrift, attachment, ambition | Drawn at birth, near the parents' |
+| Expectations | What they are used to, by part of satisfaction | Slowly, with experience |
+| Hopes of pay | What they think each trade pays (the same for all in a place: it is common talk) | What they see, over some quarters |
+| Saving | How many quarters' living they would keep; a home keeps the average of its grown people's | Their decisions |
+| On their mind | The change they are thinking of, and how strong the urge is | Each quarter's thinking (section 6) |
+| Plan | A course begun, or a pause after a big change | Their decisions |
+| Satisfaction | By part | Worked out each quarter, never set |
+
+**Children** under 14 don't decide. Their parents feed them and choose
+whether they help at home, go to school (from 7) or are apprenticed (from
+12). From 14 they decide for themselves, and may leave home.
+
+**Couples** are two people with two minds.
+
+- They share one purse, one store of food and one home.
+- What touches both (moving, having a child, a small child's schooling)
+  needs both. One proposes once their own mind is made up; the other agrees
+  unless it leaves them clearly worse off.
+- Everything else (trade, study, the healer) each decides alone.
+- Small children go where their parents go.
+
+## 4. Satisfaction
+
+| Part | Measured by |
+|---|---|
+| Food and warmth | Share of need met this quarter |
+| Health | Own health |
+| Security | Quarters they could live on what they hold |
+| Family | Married or not, children living, recent deaths |
+| Standing | Wealth (what they hold and the goods they own), trade and schooling against neighbours |
+| Rest | The share of their days they rest |
+
+Each part runs from 0 to 1. Needs come first, so they multiply the rest:
+
+> satisfaction = food and warmth x health x (weighted average of the other
+> parts)
+
+- Food, warmth and health are judged against need: nobody gets used to
+  starving. The others are judged half against the person's own past, half
+  against people of their place.
+- What people are used to rises faster (about a year) than it falls (about
+  three), so a loss hurts for longer than a gain pleases.
+- Traits tilt the weights: the thrifty care more for security, the ambitious
+  for standing.
+
+## 5. How a person decides
+
+One question answers every choice: **"how satisfied would I be if I did
+this?"** The same small function scores every option, with only what the
+option changes put in: other pay, another place, fewer coins, better health.
+That keeps choices comparable, new ones easy to add, and the whole thing
+fast.
+
+> score = satisfaction expected over the years ahead that I care about
+>         - what it costs me now - the risk, as I feel it
+
+Patience sets how many years count, caution how much risk weighs, attachment
+the cost of leaving.
+
+Each quarter, a person:
+
+1. **Looks** at their own state and at what their place shows: prices, pay,
+   openings, the healer, the school.
+2. **Lists** at most about a dozen options they can really take:
+
+| Choice | What they weigh | Costs | Can be refused because |
+|---|---|---|---|
+| Carry on | Life as it is | Nothing | Never |
+| See a healer | Better health | A fee | No healer, or the healer has no time left |
+| Study | Standing, better work and better trades later | A fee, and pay (or a child's help) lost now | No seat left, or a parent says no |
+| Rest more or less | Rest against pay | Pay, or rest | Never |
+| Apprentice a child | A better trade, learned by 14 | A master's fee, and the child's help | No opening, or a parent says no |
+| Change trade | The best one or two trades open here | Experience | More want it than there is room |
+| Move | About three places they have heard of | The journey, kin, experience | No home there |
+| Save more or less | Safety later against comfort now | Comfort, or safety | Nothing spare |
+| Marry | Three people they have met | Setting up a home | The other says no, no home, too little saved |
+| Have a child | Family against food and coins | Food | Spouse unwilling, age, health |
+
+3. **Scores** each option.
+4. **Thinks it over.** The best option, with a little chance in how each
+   looks that day, is what they have on their mind. Whether they act on it
+   now, later or never is section 6.
+
+**One big change at a time** (trade, place, a course of study), then a pause
+of about two quarters. Healer, saving, marriage and children can come beside
+it.
+
+**Nobody knows everything.** People hear of a few places and meet a few
+people, not all of them. That is truer to life, and it keeps each person's
+work small however large the country.
+
+## 6. Making up one's mind
+
+Being dissatisfied is not yet deciding. Each person carries an **urge** to
+make the change on their mind, and acts once it passes their **threshold**.
+
+> urge = 0.7 x last quarter's urge + the gain they see now + a little chance
+>
+> they act when: urge > their threshold x how big a step it is
+
+**Decisiveness sets the threshold.** It is drawn when a person is made: near
+the parents' for a child, from the whole range for the first people. A
+typical threshold is 0.036 (in points of satisfaction, 0 to 1), set in step 2
+to suit the gains people really see: a trade that pays 40% more is worth
+about 0.02 to them. Four people in five have between half and about double
+that. It is a trait of its own,
+apart from caution: one can fear risk and still decide quickly.
+
+**Bigger steps need more:**
+
+| Step | Size |
+|---|---|
+| Save more or less, rest more or less | 0.1 |
+| See a healer | 0.2 |
+| Change trade, apprentice a child | 1 |
+| Study | 1.25 |
+| Move, marry | 1.5 |
+
+Children are different: they come unless a couple hold back, which either of
+the two does if another child would leave them worse off by a tenth of their
+threshold (section 11, step 4).
+
+The small steps are decided on the spot: if the gain passes the
+threshold this quarter, they do it, whatever else is on their mind. Only the
+big ones build up an urge, one at a time. The wish to marry is an urge of its
+own beside it.
+
+**What this gives**, for changing trade and leaving chance aside:
+
+| Gain they see | Decisive (threshold 0.02) | Typical (0.04) | Hesitant (0.08) |
+|---|---|---|---|
+| Small: 0.008 | Fourth quarter | Never | Never |
+| Fair: 0.03 | At once | Second quarter | Fifth quarter |
+| Great: 0.09 | At once | At once | At once |
+
+- **A small gain never moves most people.** The urge fades by itself, so it
+  levels off at about three times the gain. That is habit.
+- **A great need moves everyone.** In a famine even the hesitant leave within
+  a quarter or two.
+- **Chance** nudges the urge up or down each quarter, so two people alike in
+  everything may act in different quarters, and somebody near the edge
+  sometimes jumps.
+- **Second thoughts.** If life improves, the gain shrinks and the urge fades.
+  If the chance is gone (the opening filled, the person married), or another
+  option looks better, half the urge carries over to the new one: they are
+  still restless.
+- **What is on their mind stays on their list.** A place someone is thinking
+  of moving to is weighed again next quarter, along with newly heard ones.
+
+**Herds come in waves.** When a village does well, the decisive arrive first.
+The rest follow over the next quarters, or find the openings filled and the
+pay fallen, and think again. That is how a rush looks in life, so nothing
+is done to prevent it.
+
+It costs almost nothing: two small numbers a person (the change on their
+mind and the urge) and one comparison.
+
+## 7. A quarter
+
+One place at a time, each core taking a place of its own:
+
+| Step | What happens |
+|---|---|
+| 1. Live | Its people work, are paid, eat, fall ill, are born and die |
+| 2. Sum up | The averages of the place's people, for judging against neighbours |
+| 3. Decide | Everyone there looks, scores and puts in a request |
+| 4. Settle | Requests are granted as far as the openings given allow, and carried out |
+
+Then, once, between places: homes are promised to those who asked to move.
+They set out as the next quarter begins. The conditions for the next quarter
+come from outside (section 8).
+
+**Deciding only reads; settling only writes.** While a place's people decide,
+nobody changes anything, so the order they are taken in can't matter. They
+see their own place as it stands and **other places as they were last
+quarter**. News takes time to travel, and so no place has to wait for
+another. In settling:
+
+- **Openings, healers and school places** go to those they suit best (most
+  experienced, most ill, longest waiting), and chance breaks ties. The rest
+  stay as they are and may try again next quarter.
+- **Marriage** needs both to say yes, and a home. Homes go to new couples
+  first, and what they leave to newcomers.
+- **Moves** are settled last, between places. If a place has no home
+  left, the last to be taken stay where they were.
+
+Refusals matter: a trade everybody wants fills up, so the next person thinks
+again.
+
+## 8. What is handed in, and what comes back
+
+The agents are a part, not a whole economy. Each quarter, for each place:
+
+| Handed in | Comes back |
+|---|---|
+| Price of food, firewood and goods | How much of each was bought, and the coins spent |
+| Pay in each trade | Who worked in each trade, and how well |
+| Openings in each trade, and what a master asks | How many wanted in, how many got in, and how many were apprenticed |
+| Room with the healer and the teacher, and their fees | How many came, and the fees paid |
+| Homes to be had | Who came and who left |
+| How much illness is about, and danger: the share a plague or a war kills in the quarter | Births and deaths |
+
+- **Five trades:** farming, woodcutting, crafts, healing, teaching.
+- **Coins** come in as pay and go out as spending. The agents account for
+  every one; where they go next is not their affair.
+- **A person's own family is built here:** marriage, children, sharing a
+  purse, inheriting, moving house. Any other dealings between agents (trade,
+  hiring, lending, passing on news) are separate work.
+- **What the agents don't work out:** harvests, prices, pay, how many
+  openings there are, events.
+
+**For testing, a stand-in** hands in fixed numbers. It has no market in it. A
+real economy, the existing engine or a new one, can take its place later.
+
+**A script** changes what is handed in, whoever hands it in: "year 5: food
+x3" (section 11, step 6).
+
+Without a council nobody pays for the poorest, so everyone pays the healer's
+fee for now.
+
+## 9. Making it fast
+
+### What it has to do
+
+Starting from 10 million people and growing to 30 million over a century is
+about 20 million people on average, for 400 quarters: **8 billion
+decisions.** The time to beat is 300 ns for one person's quarter on one core
+(a century in 10 minutes on 4 cores), and the target 100 ns (3.5 minutes). A
+nanosecond, ns, is a billionth of a second.
+
+### The trial (December 2026)
+
+Throwaway code with made-up people of the real size (64 bytes) and made-up
+rules of about the real weight. Each quarter everybody worked, ate, aged,
+fell ill, gave birth, died, and scored 13 options, each now and in the years
+ahead. About 0.9% changed trade and 0.9% moved a quarter. On 4 cores of a
+2.1 GHz Xeon. Every way of doing it gave the **same results to the last
+bit**, so they did the same work.
+
+**How people lie in memory** (10 million, 4 cores; ns for one person's
+quarter on one core):
+
+| | One person at a time | 16 at once |
+|---|---|---|
+| Scattered about, found by pointers | 207 | 108 |
+| **One record a person, side by side** | 140 | **69** |
+| Blocks of 16 people | 141 | 72 |
+| A column for each attribute | 145 | 79 |
+
+(Here only those with a reason weighed their options: see below.)
+
+**How the scoring is done** (30 million, everybody weighing everything):
+
+| | ns | A quarter | A century, growing from 10 to 30 million |
+|---|---|---|---|
+| One person at a time | 210 | 1.6 s | 7.0 min |
+| 16 at once, left to the compiler | 136 | 1.0 s | 4.5 min |
+| **8 at once, by vector instructions** | **94** | **0.71 s** | **3.1 min** |
+| 16 at once, by vector instructions | 98 | 0.74 s | 3.3 min |
+
+(The century is reckoned from the quarter, not run.)
+
+**The rest:**
+
+| Question | Answer |
+|---|---|
+| 500,000 people? | 0.012 s a quarter |
+| Only those with a reason weigh everything? | 67 ns against 98: a third less |
+| One place at a time, or step by step over everybody? | 98 against 105 ns at 30 million; 69 against 88 at 10 million |
+| More cores? | 4 cores do 3.7 times the work of one |
+| Rules twice as heavy (25 options)? | 163 ns, 8 at once; 383 ns one at a time |
+| Memory at 30 million? | 2.8 GB a run, so a pair fits in this machine's 15 GB |
+| Does it slow as people are born, die and shuffle? | No: 85 ns after 100 years at 500,000 (but see "Room to grow" below) |
+
+Timings repeat to within about a tenth, so gaps smaller than that, such as
+records against blocks, mean nothing.
+
+**What it can't say.** The rules were made up, and there was little of the
+market in it. The real ones may well be heavier; the trial shows there is
+room for about twice the weight before the 300 ns limit comes near.
+
+### What it settles
+
+1. **Rust**, in a crate of its own (`rust/econ-agents`), needing none of the
+   others.
+2. **One record of 64 bytes a person, side by side**, by place and by home.
+   It is the simplest way and none was faster. The blocks of 16 proposed
+   before are dropped.
+3. **Everybody weighs everything, every quarter.** It fits the target, so
+   nobody has to be passed over. Letting only those with a reason weigh
+   everything is kept in reserve, for a third more speed.
+4. **Eight people scored at once.** Each rule is written once and used for
+   one person or eight, with the same results: one for finding mistakes,
+   eight for running. Ordinary PCs have these instructions; sixteen at once
+   was no faster.
+5. **No assembly.** Vectors twice as wide gained nothing, so the arithmetic
+   is no longer what holds it back, and arithmetic is all that assembly
+   could speed up. It wasn't tried.
+6. **No graphics card for now** (this machine has none to try).
+7. **One place at a time, start to finish.** A small gain now, larger as
+   steps are added, since each step would go over everybody again.
+
+And, as before:
+
+- **Homes hold the family.** The purse, the food store, the couple and their
+  small children belong to a home. No searching memory for a spouse.
+- **Dates in place of counters** (born in quarter 812), and small whole
+  numbers where they are enough (traits, the parts of satisfaction).
+- **Shared work once a place:** pay by trade, averages, the places heard of.
+- **Whole numbers for coins and totals**, so that sums come out the same on
+  any number of cores.
+
+**Room to grow.** The trial gave each place a fixed room, a quarter more than
+its people. Over a century places filled up and moving stopped. The real one
+must let places grow: each takes room in small lots (of 64 people, say) and
+asks for another when it is full.
+
+**Rules are written for one person, away from the layout.** A rule says "I,
+with my coins and my fears"; how people lie in memory is hidden behind it.
+The trial ran one set of rules on four layouts this way, so either can still
+be changed without the other.
+
+**Luck of their own.** Each person's chance comes from the run's seed, who
+they are, the quarter and the question asked. So a run gives the same result
+on one core or eight, and two runs with and without an event share all their
+luck until the event touches someone.
+
+**The narrow door.** People see the world only through what is handed in, and
+touch it only through what comes back (section 8). So any economy that can
+give the one and take the other can hold them, the existing engine included.
+
+## 10. How we would know it works
+
+| Test | What should happen |
+|---|---|
+| One person, fixed conditions | The ill and well-off see a healer; the poor put it off; the young study and the old don't; the hungry move |
+| Alone or in a crowd | A person decides the same whatever order people are taken in |
+| Cores | The same result on one core and on four |
+| Coins and people | Every coin that comes in is held or spent; people add up |
+| Steady conditions | People, trades and satisfaction settle and don't drift for 100 years |
+| Variety | People in the same spot with different traits choose differently |
+| Decisiveness | Given the same chance, the decisive act quarters earlier, and small gains move only them |
+| A village that does well | People come in a wave over several quarters, the decisive first |
+| Food dear for a year | Many more move, the best off least (the poorest can't all pay the journey); marriages and births fall, then recover |
+| Many die, and pay is raised | The widowed marry again, and people have more children. (Empty homes alone draw few: see step 6) |
+| Pay in crafts halved | Craftsmen change trade over some quarters, not at once |
+| Speed | Timed at 500,000, 10 and 30 million people at every step; a step that slows a person's quarter past 300 ns is not done |
+
+**Herding is expected, but should look like life.** A rush should build up and
+die down over several quarters. What would be wrong is a whole country
+swinging back and forth in step, year after year, and never settling. If the
+100-year run shows that, the first things to look at are how far
+decisiveness differs, how fast the urge fades, and the pause after a big
+change.
+
+## 11. Order of work, once agreed
+
+0. **The trial** (section 9). Done.
+1. **People and time.** Built; results below. Nobody decides anything yet.
+   - The person, the home, and places that can grow (sections 3 and 9).
+   - A quarter of life: ageing, earning and eating at the pay and prices
+     handed in, health, illness, births to couples, deaths, inheriting.
+   - Satisfaction by part, and what people are used to (section 4).
+   - A stand-in with fixed conditions, and a report: people, ages, health,
+     satisfaction, coins.
+   - Checks: people and coins add up, the same results on one core and on
+     four, deaths by age as set, a hungry quarter lowers health and
+     satisfaction. Timed at 500,000, 10 and 30 million.
+   - No new marriages yet, so births fall off as couples age: it can be
+     judged over some years, not a century.
+2. **Making up one's mind.** Built; results below. The scoring, the urge and the threshold, with
+   the healer, saving and changing trade. Timed again.
+3. **Moving.** Built; results below.
+4. **Marriage and children.** Built; results below. From here on a century
+   can be judged.
+5. **Study and apprenticeship,** with the time budget and rest. Built;
+   results below.
+6. **Changing conditions** by a script, and paired runs with and without
+   them. Built; results below.
+
+With these six the agents' part is done. **Handled separately:** an economy
+around the agents, with land and workshops, and dealings between agents, such
+as lending, contacts and rumours.
+
+### Step 1: what was built and measured (December 2026)
+
+To run it, and to time it (from `rust/`):
+
+```bash
+cargo run --release -p econ-agents -- run --people 500k --years 20 --event "year 10: food x3"
+```
+
+```bash
+cargo run --release -p econ-agents -- time
+```
+
+**Speed** (4 cores of a 2.1 GHz Xeon):
+
+| People | A quarter | One person's quarter, on one core | Memory |
+|---|---|---|---|
+| 500,000 | 0.005 to 0.006 s | 42 to 48 ns | 44 MB |
+| 10 million | 0.11 s | 42 to 43 ns | 0.8 GB |
+| 30 million | 0.30 to 0.31 s | 39 to 41 ns | 2.4 GB |
+
+One person at a time in place of eight takes 78 ns. The target is 100 ns with
+everything in, so about 60 are left for deciding, moving and marrying. In
+the trial scoring alone took much of its 94, so this will need watching.
+
+**Checks**, all passing (`cargo test -p econ-agents`):
+
+| Check | Result |
+|---|---|
+| People, families, homes and coins add up | Every quarter for 20 years; every run also stops if people or coins don't |
+| The same result on 1, 3 or 4 cores, by ones or by eights | To the last bit, in good times and bad |
+| Deaths by age | 99.5% of the table's over all ages; each age group within a tenth |
+| Births | 96% of what wives in good health would have |
+| A long hunger | Health falls below half and satisfaction to almost nothing, over three times as many die, births halve; health is back within six quarters |
+| Used to it | Most of a gain is got used to in 4 quarters, of a loss in 12 |
+| Places | Grow past what they were founded with, and can die out |
+
+**A run of 500,000 for 20 years** with food three times as dear in year 10:
+satisfaction holds at 0.43, falls to 0.37 in the dear year, rises to 0.44 the
+year after and settles again. Only 2% go hungry that year, because homes live
+on their savings, which fall by two fifths. As foreseen, births dwindle (51 to
+9 per 1,000 a year) for want of new marriages.
+
+**Settled while building:**
+
+- **Learning a trade** takes six quarters, from three fifths of a practised
+  worker's output. For now a child takes up its mother's trade or its
+  father's at 14, and stays at home.
+- **Homes** buy the food they lack, then firewood, then a quarter's food to
+  keep, and spend on goods half of what they hold beyond a year's living.
+  This stands in for the choice to save or spend, which comes in step 2.
+- **Inheriting.** What a home holds stays with whoever is left in it. From
+  an emptied home it goes in equal shares to the children living in the
+  place. With none, it goes out of the agents' hands and is reported.
+- **Orphans** go to a grown brother or sister in the place, or else to a home
+  that luck picks, with what their own home held.
+- **Grief** for a spouse or small child is full, for a grown child or by a
+  grown child half, and fades by a fifth a quarter.
+
+### Step 2: what was built and measured (December 2026)
+
+**How each option is scored.** A person looks 2 to 16 quarters ahead, the
+patient furthest. One rule reckons what they would then earn, hold, own and
+how healthy they would be, and how satisfied that would leave them on
+average; each option changes only its own numbers in it. It counts the
+chance of dying, which is why the ill go to a healer, and the quarters as a
+beginner, which is why the impatient seldom change trade.
+
+- **Healer:** makes good half of the health that is missing, for 20
+  farthings (a third of a quarter's food). For a child the same sum is done
+  on its behalf.
+- **Saving:** keep a quarter's living more, or less.
+- **Trade:** all trades with an opening are weighed. Teaching asks that one
+  reads. The unknown in a new trade counts against it, most for the cautious.
+- **Openings** go to those they suit: in healing and teaching the most
+  taught first, then by luck; elsewhere by luck.
+
+**The stand-in** now has work for a fixed share of a place's people in each
+trade, on the land for all, and gives healers time for 15 people each. It
+still has no market.
+
+**Speed** (4 cores of a 2.1 GHz Xeon):
+
+| People | A quarter | One person's quarter, on one core | Memory |
+|---|---|---|---|
+| 500,000 | 0.009 to 0.010 s | 67 to 76 ns | 42 MB |
+| 10 million | 0.17 to 0.18 s | 68 to 72 ns | 0.8 GB |
+| 30 million | 0.51 to 0.53 s | 67 to 70 ns | 2.3 GB |
+
+About 30 ns are left of the 100 for moving, marriage and study. The first
+version took 92. Gathering people's details one by one cost more than the
+scoring, so now eight records are fetched together and turned round, rows
+into columns, and what a home tells its people is prepared once a home. One
+person at a time takes 220 to 260 ns, so taking eight is now worth more than
+three times the speed.
+
+**What people do** (each is a test, `cargo test -p econ-agents`):
+
+| Case | Result |
+|---|---|
+| Pay in crafts is halved | Of 11,600 craftsmen 10 leave in the first quarter and 96 in the second; then most, about 590 a quarter, in the fourth and fifth, dying down over five years. The decisive go first (0.72 on average for the first year, 0.54 for the later ones, 0.42 for those who stay) |
+| A trade pays 40% more, open to all | A tenth of the farmers go within two years, the decisive ones |
+| It pays four times as much | 83% go |
+| It pays the same | Nobody goes |
+| Falling ill | The healer sees people of health 0.68 on average, the others have 0.94; with little room, only the worst (0.58); when the fee is out of most people's reach, a sixth as many |
+| With healers and without | 6% fewer die with them |
+| Saving | The thrifty would keep 9 quarters' living, the least thrifty 7; five years later still so |
+| Openings | Never more get in than there is room for; the rest stay and may ask again |
+
+**Run for 20 years** with food three times as dear in year 10: people live on
+their savings (which fall by a third), go to the healer less, and changes of
+trade rise from almost none to 0.3% a quarter. Within three years all is as
+before.
+
+**Set again:** the chance of dying, now that healers save lives, so that
+deaths still match the table (99.7%). Children's traits may now differ more
+from their parents' (0.35 in place of 0.125), or people would grow more and
+more alike with each generation.
+
+**Worth knowing:**
+
+- **More pay satisfies only a little.** Half as much again for craftsmen
+  lifts their satisfaction by 0.012. Once fed and warm people compare
+  themselves, and what everybody gets lifts nobody. That follows from what
+  was decided (half own past, half neighbours).
+- **People save much:** about two years' living on average. It brings them
+  both security and standing, and nothing threatens it yet (no theft, tax or
+  bad harvests).
+- **In quiet times hardly anyone changes trade** (about 0.01% a quarter):
+  children take up a parent's trade, so healing and teaching stay full.
+  (Step 5 changed that.)
+
+### Step 3: what was built and measured (December 2026)
+
+**Places heard of.** Each place knows eight others: its four nearest
+neighbours, the nearest town, and three far off, one of which changes every
+other quarter with the news (larger places are talked of more). Each quarter
+a person weighs three of the eight, always including the one on their mind.
+
+**What they weigh.** The same rule as for a trade, with pay, prices and
+openings there as they were last quarter, and:
+
+- **The journey:** 8 farthings a head for each step on the map, 120 at most.
+- **Kin and habit:** up to 0.03 of satisfaction for the most attached, in full
+  after ten years in a place.
+- **The unknown:** up to 0.03 for the most cautious, more the farther off.
+- **Their trade:** kept if there is an opening in it, or else they farm.
+- **Who goes:** a couple or a single person, with their small children and
+  their share of the purse, food and goods. Grown children stay behind and
+  keep theirs. So people reckon with what *they* would earn and hold there.
+
+**Couples.** One asks once their mind is made up. The other says no if it
+would lose them more than a quarter of what they need to see to act
+themselves. The one who asked then keeps half the urge.
+
+**Leaving.** Homes are promised as the quarter ends, by luck if too many ask,
+and people set out as the next begins. No big change is weighed for two
+quarters after.
+
+**The stand-in** now makes places differ: land pays up to a fifth more or
+less, towns pay a fifth more in the other trades, and food there is a tenth
+dearer. A place has homes for 1.3 times the households it was founded with,
+and takes in 3% a quarter at most.
+
+**Speed** (4 cores of a 2.1 GHz Xeon; it varies by about a tenth from run to
+run):
+
+| People | A quarter | One person's quarter, on one core | Memory |
+|---|---|---|---|
+| 500,000 | 0.011 to 0.012 s | 88 to 96 ns | 0.05 GB |
+| 10 million | 0.22 to 0.26 s | 88 to 103 ns | 0.9 GB |
+| 30 million | 0.69 to 0.77 s | 92 to 102 ns | 2.7 GB |
+
+The higher figures are from the first two years, when many move. Side by side
+with step 2, moving adds about 15 to 20 ns, of which weighing the places is
+about 12. **So the target of 100 ns is nearly used up,** with marriage and
+study still to come. The limit of 300 is far off.
+
+At first carrying out the moves took longer than weighing them: every place
+was read again, twice, for the few who move, long after it had left the
+core's own memory. That is why people now set out as the next quarter begins,
+when their place is read anyway.
+
+**What people do** (each is a test, `cargo test -p econ-agents`):
+
+| Case | Result |
+|---|---|
+| Pay in one town falls by 60% | Of 1,637 grown people 1, 103, 178, 187, 155… leave each quarter, two thirds within three years. The decisive go first (0.57 on average for the first ones, 0.47 later, 0.44 for those who stay), and the attached stay (0.53 against 0.49) |
+| Pay in one village doubles | To 377 people come 0, 2, 6, 16, 51, 72, 81… a quarter |
+| Better land and worse | In a country of 100,000, villages on good land gain 5,300 in six years, those on poor land lose 4,400 |
+| Every place alike | 0.05% move a quarter, by chance |
+| No homes to be had | Nobody moves |
+| Couples | 78 times in two years one kept the other from moving, against 418 married people who moved; if one always objects, no couple moves |
+| Food three times as dear for a year | Ten times as many move. Of the best-off fifth fewest go; the poorest go no more often than the middle, since they must pay the journey |
+| Left alone | It settles: 0.15% move a quarter after five years, hardly anyone more than twice in six years, and no swinging back and forth |
+| Adding up | Everyone who leaves arrives, with their family and coins, and no place takes in more than it has homes for |
+
+**Set right on the way:** people who died were counted in their trade until
+the next quarter, so their openings came up a quarter late.
+
+**Worth knowing:**
+
+- **Stale news can drive people.** When food turns dear everywhere at once,
+  people first hear of other places as they were, cheap, so the rush comes
+  in the first months, and many arrive to find it as dear there.
+- **In quiet times few move:** about 0.6% a year. Around 1300 many moved to
+  marry or to serve in another home. People still look for a wife or husband
+  in their own place only.
+- **Kin elsewhere are out of sight.** Children who live in another place are
+  not counted, mourned or left anything. With none in the place, what the
+  dead leave goes out of the agents' hands as before.
+
+### Step 4: what was built and measured (December 2026)
+
+**Meeting.** Each quarter every single person from 15 on looks at three
+others of the other sex in their place, out of the 24 nearest to the age that
+suits them. Parents and children, and brothers and sisters, can't marry.
+
+**What they weigh.** The same rule as for everything else, with two purses,
+two earners, both their small children, and:
+
+- **A family of one's own.** Missing one comes with the years: not at all
+  until 17, in full from 34. Before that the young have the home they were
+  born to.
+- **The child to come,** which will have to be fed, unless she is past 45.
+- **Age:** four years between them, he the older, suits best. Each year more
+  or less takes off 0.006, and so does looking again late in life (0.004 a
+  year past 45).
+- **Liking:** up to 0.02 either way, by chance.
+
+**Asking.** The wish to marry grows and fades as other urges do, and is kept
+apart from them. Past the threshold they ask the one they like best. The
+other says yes only if they gain by it too and their own wish is strong
+enough. If turned down, half the wish is left.
+
+**A home.** Whoever has a home of their own takes the other in. Or else they
+need one of the homes to be had, 200 farthings to set it up and a quarter's
+living to begin with. Each brings their small children and their share of
+the home they leave.
+
+**Children** come by the chances for her age and health, unless the couple
+hold back. Each of the two weighs another child, and it is enough if one of
+them doesn't want it. Holding back works three times in four.
+
+**Speed** (4 cores of a 2.1 GHz Xeon, taking turns with step 3 on the same
+machine; both vary by about a tenth):
+
+| People | Step 3 | Step 4 | A quarter now | Memory |
+|---|---|---|---|---|
+| 500,000 | 91 to 124 ns | 110 to 114 ns | 0.014 s | 0.05 GB |
+| 10 million | 93 to 95 ns | 105 to 115 ns | 0.26 to 0.29 s | 0.9 GB |
+| 30 million | 98 ns | 111 to 116 ns | 0.83 to 0.87 s | 2.7 GB |
+
+(One person's quarter on one core. A first run, just after building, gave 127
+ns at both 500,000 and 30 million.)
+
+So marrying and children add about 15 ns, and **the target of 100 ns is passed
+by a little; the limit is 300.** Most of it is the single looking around (9
+ns for each person in the country, though only a fifth to a quarter are single
+and grown), the rest the weddings and the weighing of children.
+
+**What people do** (each is a test):
+
+| Case | Result |
+|---|---|
+| Left alone, with room for homes | First marriages at 21 for her and 24 for him (half earlier, half later), he 3 years older; 4% of those aged 15 to 19 are married, 93% of those aged 35 to 44 |
+| If women never want to | No weddings, though 575 men ask in the last quarter |
+| No homes to be had | A third fewer marry: only where one has a home already |
+| Food three times as dear for a year | Weddings fall from 9.8 to 2.8 per 1,000 people a year and births from 43 to 14. The year after, 16.5 marry: those who waited. Four years on all is about as before |
+| A great dying (one in six), then pay up by half | Weddings half as many again as in quiet times for two years, and births up from 42 to 49 per 1,000 |
+| **A century alike** | 100,000 people become about 110,000 in 40 years and stay there. Births and deaths settle at 37 to 41 per 1,000 a year, satisfaction at 0.44, moving by less than 0.01 between the last two thirds, and trades keep their shares |
+| Adding up | Coins, people, homes and families, over every quarter; the same on any number of cores |
+
+**Why the century levels off:** places run out of homes, which the stand-in
+limits to 1.3 times those at the founding. Couples then wait, marry later and
+have fewer children. With four times the homes, people grow by about 0.4% a
+year. A threefold growth in a century takes 1.1% a year, so it would need
+fewer deaths or more births than are set now.
+
+**Set right on the way:**
+
+- At first more people married when food was dear, since that got them out of a
+  crowded, hungry home. They now reckon with the child to come, and need
+  something saved to begin with.
+- Then girls married at 15, for the child. The wish for children now comes
+  with the years, like the wish to marry.
+
+**Worth knowing:**
+
+- **Nearly everybody marries,** men a little more than women. Priests, monks,
+  nuns and servants who couldn't marry are not there yet.
+- **They look in their own place only.** In a small village few suit, so
+  close neighbours marrying across places would matter there.
+- **Savings keep growing** for the whole century (from 280 to 810 farthings a
+  head), more slowly each decade. Pay and prices are fixed, so nothing takes
+  it back; an economy around them would.
+
+### Step 5: what was built and measured (December 2026)
+
+**A quarter's days** go to work, rest and school. Pay is for a usual
+quarter, with three days in ten of rest (Sundays and holy days). Each
+quarter every grown person weighs resting 4% of their days more or less, as
+they weigh saving. Rest now counts toward satisfaction beside security,
+family and standing, judged in the same way: half against their own past, half
+against their neighbours.
+
+**Children** help at home from 7, more each year, up to three tenths of a
+practised worker's work at 14. That is what a home gives up when a child goes
+to school or to a master.
+
+**School,** from 7 on and at any age after.
+
+- A pupil needs a seat, and pays 20 farthings a quarter. A grown one also
+  gives up three tenths of their days.
+- What they weigh: standing; more work done in crafts (up to a tenth),
+  healing and teaching (up to a quarter); the hope of a learned trade; the
+  fees; and what isn't earned meanwhile.
+- They think of two years at a time, but weigh it again every quarter and stop
+  when it no longer gains them anything, or they can't pay.
+- After two years they read. Only those who read can teach, and healers and
+  teachers are taken on by how long they were taught.
+- Grown people learn more slowly: at 40 less than a third as much.
+
+**Apprenticeship,** from 12 to 14.
+
+- A master takes a child on if his trade has an opening, for 60 farthings, or
+  for nothing if it is his own child. It earns nothing until 14, and then
+  begins with what it has learned.
+- **Nobody is born to a trade any more.** At 14 the other children take up
+  their mother's or father's if there is still room. If not they farm, where
+  there is always work.
+
+**Parents** choose for a child, with its traits (near theirs) deciding how
+soon. A mother or father can say no to the cost, as a couple can to moving.
+
+**Speed** (4 cores of a 2.1 GHz Xeon, taking turns with step 4 on the same
+machine):
+
+| People | Step 4 | Step 5 | A quarter now | Memory |
+|---|---|---|---|---|
+| 500,000 | 99 to 105 ns | 113 to 124 ns | 0.014 to 0.016 s | 0.05 GB |
+| 10 million | 100 to 101 ns | 114 to 115 ns | 0.29 s | 0.9 GB |
+| 30 million | 108 to 110 ns | 114 to 121 ns | 0.86 to 0.90 s | 2.6 GB |
+
+So all of it adds about 14 ns. The target was 100 and the limit is 300.
+
+**What people do** (each is a test):
+
+| Case | Result |
+|---|---|
+| Who goes to school | 3 to 4% of children from 7 to 13, under 1% from 14 to 24, nobody older. Those who go are more ambitious (0.68 against 0.49) and patient (0.80 against 0.48) |
+| Five times the fee | A ninth as many quarters taught |
+| No teachers | Nobody is taught |
+| Parents who object to any cost | A tenth as many quarters taught |
+| Apprentices | Of 100,000 people 140 children in three years: 76 to crafts, 49 to teaching, 14 to healing |
+| Food three times as dear | People rest 26% of their days in place of 33% |
+| Resting three fifths of one's days | Pay falls by two fifths, as it should |
+| Trades over fifty years | Crafts go from 16% of workers to 15%, healing and teaching stay near 2%, woodcutting falls from 7% to 6% |
+| A century alike | People, births, deaths and satisfaction settle as in step 4. Of the grown, 7% read, as many as at the founding |
+
+**Set right on the way:**
+
+- When children no longer followed their parents at all, crafts fell from 17%
+  of workers to 2%: they pay too little more than farming to draw strangers.
+  Hence the parents' trade at 14, where there is room.
+- A child about to come of age wasn't counted in its trade until the next
+  quarter, so its place could be given out twice.
+- With rest counting too, every other gain weighs a tenth less. The threshold
+  and the costs counted in satisfaction were lowered by as much.
+
+**Worth knowing:**
+
+- **Better pay hardly makes people rest more** (34% of their days either way
+  when pay rises by half for 15 years). Around 1350 many are said to have
+  worked less once pay was up. Here more pay also makes a day's work worth
+  more, and the two about cancel out.
+- **Woodcutting shrinks slowly,** since it pays less than farming. With an
+  economy around them its pay would rise until enough took it up.
+- **Apprentices live at home.** Around 1300 they lived with their master, so
+  a move to town as an apprentice isn't there yet.
+
+### Step 6: what was built and measured (December 2026)
+
+**A script** has a change on each line: when, where (everywhere unless told),
+and what is multiplied by how much.
+
+```text
+# a bad harvest, then a plague that begins in the towns
+years 5-6: food x3, firewood x1.5
+year 8 quarters 3-4, in towns: danger 15%, illness x3
+year 9 quarter 1 to year 9 quarter 3: danger 15%
+from year 10: pay x1.3, pay in crafts x0.8
+year 12, within 2 of place 60: food x4
+```
+
+- **Where:** in towns, in villages, in place 3, in places 3-20, within 5 of
+  place 40, in 30% of places.
+- **What:** food, firewood, goods, illness, pay, openings (either also in
+  one trade), homes, healer room, healer fee, seats, school fee, apprentice
+  fee. Danger is given as it is, since there usually is none.
+- It changes what is handed in and nothing else, so it will work with any
+  economy put around the people.
+- Four are ready in `rust/econ-agents/scripts`: `famine`, `plague`, `crafts`
+  and `local`.
+
+**Danger** is new. The healthy survive most illnesses, so even with everybody
+ill in every quarter of a year only about 15% more die. A plague that takes
+four in ten couldn't be told that way.
+
+**Paired runs** live the same country with and without the script (from
+`rust/`):
+
+```bash
+cargo run --release -p econ-agents -- compare --script econ-agents/scripts/famine.txt
+```
+
+```bash
+cargo run --release -p econ-agents -- compare --event "from year 5: pay in crafts x0.5" --times 8
+```
+
+- Both have the same people and the same luck. They are one run up to the
+  year the script begins, which also saves the time of a second.
+- It is done four times, each time with luck of its own. A difference that may
+  be chance stands in brackets: less than three standard errors.
+- **The same people are followed for five years in both,** by how well off
+  they were, by trade, by where they lived and by age.
+- A single village's goods a tenth dearer for a quarter make no difference
+  that shows in any column in ten years: little is left to chance.
+
+**What changes do** (100,000 people, on average over 4 or 8 pairs; each is
+also a test, with fewer people):
+
+| Change | What follows |
+|---|---|
+| **Famine:** food three times as dear for two years, half as dear again in the third | People 12% fewer after three years, 9% after thirteen. In the first year they live on their savings; most deaths come in the second. Weddings fall by more than half and then catch up |
+| **Plague:** danger 15% a quarter, two quarters in towns and then three everywhere; then pay up by 30% | People 43% fewer, and still 40% after 35 years. The widowed marry at once (67 more weddings per 1,000 people that year). Better paid, they have 1 to 3 more children per 1,000 people a year |
+| **Pay in crafts halved** for good | Of the craftsmen 20% have another trade five years on, against 0.1%. The most go in the second year, then ever fewer. Only they are less satisfied (0.427 against 0.450) |
+| **A bad year around one place** (13 of 175 places) | A third fewer people there by the end of the next year, and 2.5% more elsewhere |
+
+**The famine, by how well off people were as it began:**
+
+| | Died within five years, without and with | Moved | Satisfaction of the survivors |
+|---|---|---|---|
+| Poorest fifth | 11% and 31% | 4% and 9% | 0.443 and 0.336 |
+| Second | 12% and 16% | 1% and 12% | 0.448 and 0.406 |
+| Third | 13% and 14% | 1% and 11% | 0.448 and 0.432 |
+| Fourth | 13% and 13% | 0% and 10% | 0.448 and 0.446 |
+| Richest | 15% and 15% | 0% and 7% | 0.447 and 0.459 |
+
+(The old hold more than most, hence the deaths among the richest without a
+famine.) The plague
+kills rich and poor alike: 48% and 52%.
+
+**Nothing swings back and forth.** Seven years after a famine the gap in
+satisfaction is all but gone (0.004 at the most from then on). The gaps in weddings and moves shrink year by year.
+
+**Speed.** A person's quarter takes as long as in step 5: taking turns on the
+same machine, slower that day, 133 to 139 ns against 135 to 139. Four pairs
+of 100,000 people over 17 years take 2.3 s. One pair of 10 million over 7
+years takes 26 s and 4.8 GB.
+
+**Worth knowing:**
+
+- **In a famine the richest fifth are more satisfied than without it.** Half of
+  what people compare themselves with is their neighbours, and those have
+  become poorer. For the same reason, and because people have got used to
+  less, satisfaction is a little above the usual for some years after.
+- **Empty homes alone draw few people.** After the plague the towns stay
+  emptier than the villages, since pay is the same in every place whoever is
+  left. With an economy around them, places short of hands would pay more.
+- **Nobody flees a plague.** People see pay, prices and homes elsewhere, not
+  danger.
+- **Food is dear for farmers too,** as they are paid in coins. Around 1300
+  those with land enough did well when grain was dear. That comes with an
+  economy, and with land.
+
+## 12. Still open
+
+1. **Land.** Owning it matters much around 1300, but adds buying, selling and
+   inheriting. Until then a farmer is simply paid what is handed in.
+   (It belongs with the economy, which is handled separately.)
