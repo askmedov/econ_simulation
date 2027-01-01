@@ -3,13 +3,14 @@
 Status: **steps 1 to 3 of 7 are built** (`rust/econ-settlements`, December 2026
 and January 2027): the places themselves, the industries they stand by, a purse
 that builds and repairs, and councils of real people. So are crime, guards and
-punishment, with a stand-in for who turns to crime. Sections 16 to 18 and 20 have
-what each step does and what came of it. The rest is still a design.
+punishment, with a stand-in for who turns to crime, and services that are public or
+private as each council decides. Sections 16 to 18, 20 and 22 have what each does and
+what came of it. The rest is still a design.
 
 - **Decided** marks what the user has settled. The rest is proposed, and open
   to change.
 - Every number is a starting guess to calibrate, except those said to be
-  measured (sections 11, 12, 16 to 18, 20 and the trials in 21).
+  measured (sections 11, 12, 16 to 18, 20, 22 and the trials in 21).
 - The people are designed and built apart from this, in `econ_agent_design.md`
   and the crate `rust/econ-agents`, by another session. "The agents" below
   means them.
@@ -50,6 +51,10 @@ them: a council whose only care is life in their own place.
 13. **Harsh rulers have much stronger policing and punishment** (1 January 2027),
     and that must be accounted for by itself (section 20). Who turns to crime is
     the agents' part. Crime is to stay a small thing (as told to their session).
+14. **Each council decides, service by service, what is public and what is private**
+    (1 January 2027), with a granary among the services. Left out with that go-ahead:
+    a watch by turns and a court, and any more work on crime beyond fitting it to the
+    agents' own version.
 
 ## 2. The kinds
 
@@ -164,7 +169,7 @@ the people already feel; what would only be decoration is left out.
 | Road to a neighbour | 30 | Village | Goods and food cheaper, more travellers |
 | Bridge | 60 | Village | Brings the road here, not elsewhere |
 | Mill | 40 | Village | Food 3% cheaper |
-| Granary, and what fills it | 15 | Village | A bad year raises food prices half as much |
+| Granary, and what fills it | What the food costs | Village | Food sold at its usual price in dear years (section 22) |
 | Market place | 25 | Village | Those nearest come here to trade |
 | Drains and paved streets | 1 for 10 people | Town | Illness down 20% |
 | **Care and learning** | | | |
@@ -185,7 +190,8 @@ the people already feel; what would only be decoration is left out.
 - **Who builds:** homes, taverns, mills and workshops are private. Somebody
   pays for them, owns them and earns from them; their children inherit. That is
   also how some become rich enough to have more of a say (section 6). The rest
-  is the council's.
+  is the council's. Built so for mills, healer's houses and schools, in parts, and only
+  where the council leaves them to owners (section 22).
 - **Building takes hands.** It is done by the place's own craftsmen, so only so
   much can go up in a year. For now builders and innkeepers count as crafts.
 - **Great works outlast their builders.** A university is begun by one council
@@ -198,8 +204,8 @@ tolls and market dues. They go out on upkeep first, then on people the council
 pays, then on new works, then on relief.
 
 Built: the levy, upkeep and new works (section 17), and guards and what those
-who govern spend on themselves (section 18). Not yet: pay for people in office,
-relief, tolls and dues.
+who govern spend on themselves (section 18); what healers and teachers ask, food for the
+hungry and a granary (section 22). Not yet: pay for people in office, market dues.
 
 From the trial's earnings (125 to 131 farthings a head each quarter):
 
@@ -402,7 +408,9 @@ and leaves it as it is, but for the few small things listed below.
 |---|---|---|
 | Found a country with empty sites in it | It makes places of any size but none that is empty. (Step 1 does without) | 5 |
 | How much a day's rest gives, by place | Entertainment. One number a place; no new field in a person | 4 |
-| Coins paid into or taken from one home (**there since the agents' step 9;** used for theft, loot and fines) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse. Without it nobody can grow rich (section 12), and rule by merchants doesn't come about (section 18) | 3, left out |
+| Coins paid into or taken from one home (**there since the agents' step 9;** used for theft, loot, fines, and owners' earnings) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse | Owners of mills, healer's houses and schools: built (section 22) |
+| Somebody who earns more puts more by, and not only up to a cushion | Owners spend what they earn. So nobody grows rich, and rule by merchants doesn't come about (section 22) | Whenever you want it |
+| Fees that homes with little don't pay | So that the purse can pay for the poorest only, which costs far less than for all | Whenever you want it |
 | Who robs this quarter, told what it brings and what the risk is; and the death of named people | In place of section 20's stand-in. Designed as the agents' step 10 | Next |
 | Movers hear of health, healers, rest and danger, not only pay, prices and homes | In the trial 30% less illness drew nobody, and nobody flees a plague | 4 |
 | Where places lie, handed in | Now a square grid. Roads and rivers need a real map | 5 |
@@ -576,8 +584,8 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    **Then crime in place of raiders (section 19), with policing and punishment.
    Built here (section 20),** with a stand-in for who turns to crime until the
    agents' step 10.
-   **Proposed next: services (section 21),** public, private or both, as each
-   council decides. Not built.
+   **Then services,** public, private or both, as each council decides (designed in
+   section 21). **Built (section 22).**
 4. **Entertainment:** taverns, greens and feast days, fairs, and movers who hear
    of them. (It was to have churches, war and walls too. See decision 11.)
 5. **New settlements:** roads and travellers, roadside houses, hamlets, ruins.
@@ -592,14 +600,18 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    handed in and no stealing beside robbery. Then `tempted.rs` goes, what section 20
    has for thieves goes or is folded into the rest, and everything there has to be
    measured again, above all whether crime still feeds itself slowly.
-2. **Owning things.** Rule by the rich needs people to own what earns: mills,
-   taverns, rented houses, in time land. Coins must then reach single homes,
-   which the agents' step 9 makes possible. Nothing uses it for this yet.
-3. **More to choose from.** Everything a council can build so far is well worth
-   its cost, so all of them build much the same (section 18). Who pays for
-   services (section 21) should be the first real choice, then step 4's taverns,
-   greens and fairs.
-4. **What the country wants made.** For now a fixed amount a head. The older
+2. **Growing rich.** People can own mills, healer's houses and schools now (section
+   22), and earn from them. They hold hardly more coins for it, since the agents spend
+   what is beyond a cushion. Rule by the rich needs them to put it by. Taverns, rented
+   houses and land aren't owned yet.
+3. **More to choose from.** Everything a council can build is well worth its cost, so
+   all of them build much the same (section 18). Who pays for services is the first
+   real choice (section 22), but so far only a single ruler chooses differently. Step
+   4's taverns, greens and fairs should add to it.
+4. **More rulers in the long run.** With services twice as many places end up under one
+   ruler after 150 years (section 22). It works through crime, so it is to be measured
+   again with the agents' step 10.
+5. **What the country wants made.** For now a fixed amount a head. The older
    engine works out prices, exports, and coal taking over as woods run short.
    Joining the two would let those decide which towns rise.
 
@@ -1285,8 +1297,10 @@ with those that robbers carry home.
 ## 21. Services: public, private or both (a design, January 2027)
 
 **Asked:** what a city has to offer its people (police and whatever else restrains
-crime, healthcare, water, infrastructure), and whether it should be private. All of
-this section is proposed. Nothing of it is built but what the table says.
+crime, healthcare, water, infrastructure), and whether it should be private. This
+section is the proposal, as it was made. You gave the go-ahead for it without a watch by
+turns and a court. Section 22 has what was built and what came of it, which differs here
+and there.
 
 **In short:**
 
@@ -1297,8 +1311,9 @@ this section is proposed. Nothing of it is built but what the table says.
 - **Each council decides, service by service,** as it does with works and the levy. So it
   comes about naturally, and differs between places. It can also be held all private or
   all public, to compare the two on the same people.
-- **The cheapest police is a full granary.** In the trial it did far more against theft in a
-  famine than guards did, and left fewer captains in power.
+- ~~The cheapest police is a full granary.~~ **This was wrong.** In the trial it did far more
+  against theft in a famine than guards did, but the trial took a granary that halves the
+  rise in price and costs nothing. Once it has to be paid for it doesn't (section 22).
 
 ### What a place has to see to
 
@@ -1427,7 +1442,8 @@ little more than half of the people and no towns (section 17).
 - **Guards stop robbers, hardly thieves,** and leave three villages in ten under a captain.
 
 What is said of crime here rests on the stand-in for who turns to it, and has to be
-measured again with the agents' step 10. What filling the granary costs isn't counted.
+measured again with the agents' step 10. **What filling the granary costs isn't counted,
+and it turned out to matter most** (section 22).
 
 ### How it would be built
 
@@ -1456,3 +1472,181 @@ It should come before step 4's taverns: they are then just one more private serv
 
 Fire and rules against thatch; inspectors of weights, bread and ale; prisons; an orphans'
 home; guards that the rich hire for themselves.
+
+## 22. Services as built (January 2027)
+
+```
+cargo run --release -p econ-settlements -- run --people 250k --years 150
+cargo run --release -p econ-settlements -- run --services private
+cargo run --release -p econ-settlements -- run --services "public in place 12" --chronicle 12
+```
+
+A run ends with a table of what places offer, who has it and who pays. In the settings,
+`services` has the rest. Code: `services.rs`, and `payments.rs` for the coins that go to or
+come from single homes.
+
+### Who owns what
+
+- **Streets, drains, wells and guards** are the purse's, or there are none. Nobody can be
+  charged for them.
+- **Mills, healer's houses and schools** can be the purse's or people's own. Anybody with
+  coins to spare can take a part: an eighth of a mill, or half of a healer's house or a
+  school. In a village the richest home has about 6,000 farthings and a mill costs 8,000,
+  so hardly anybody could have a whole one.
+- **Owners get what the others pay,** once the building is kept up, each quarter, as coins
+  in their home. They leave it to their wife or husband, else to their eldest child there,
+  else to the purse. So does who moves away.
+- **At the founding** the mills and healer's houses belong to the homes that have most.
+
+### What it costs
+
+| | The user pays | At most |
+|---|---|---|
+| **Mill** | A toll on food | What the mill saves them, 3% of what food costs |
+| **Healer** | The healer's 20 farthings, and something for the house if it is private | 6 more |
+| **School** | The teacher's 20 farthings, and something for the school if it is private | 40 more |
+
+- **Who has the only one asks the most people will bear.** With more of them the price
+  comes down.
+- **The council may cap it,** at a tenth more than what keeps the building up and brings the
+  owner the usual return, 2.5% of its cost a quarter.
+
+### What each council decides, every spring
+
+| | Each who sits weighs |
+|---|---|
+| **Leave it to owners, or not** | The price they would pay against their part of the levy. A levy goes by what one earns and a price doesn't, so who earns little would rather pay the levy. The impatient would rather not tie up the coins |
+| **How much of the healer's and the teacher's fee the purse pays,** from nothing to all | The same, and that some go without because of the price. The patient count that for more with schools |
+| **A cap** | Nearly everybody is for one, but those who own much of it and speak for few others |
+| **Food laid in** | How often food has been dear, as far as people remember, against what it costs to fill and what spoils, 2% a quarter |
+| **Food for the hungry** | How attached they are to the place |
+
+- **A farthing levied counts for more than a farthing,** the more so the more people
+  grumble and the more is levied already. 15% of what the purse pays out on fees and food
+  goes to clerks, or astray.
+- **They would rather leave things as they are:** something else must be a quarter better.
+- **The granary** buys food while it costs the usual, and sells a third of what it has each
+  quarter at the usual price when food is a quarter dearer.
+
+All of these numbers are guesses.
+
+### What came of it
+
+**Councils decide, or held one way** (4 runs each of 50,000 people, the last 30 of 60
+years):
+
+| | Councils decide | All private | All public |
+|---|---|---|---|
+| People | 57,100 | 56,300 | 54,900 |
+| Seen by a healer, of 1,000 a year | 312 | 310 | 317 |
+| Grown who read | 9.7% | 4.0% | 10.6% |
+| Who read, among the poorest fifth of 14 to 29 | 3.8% | 0.6% | 4.2% |
+| Levy | 1.6% | 0.8% | 4.8% |
+| Villages and towns under one ruler | 2% | 1% | 24% |
+| Mills, and healer's houses, that are private | 86%, 85% | 97%, 95% | 0%, 0% |
+
+- **Left to decide, councils mix it:** private mills and healer's houses, and free schools. The
+  purse pays 82% of what teachers ask and 28% of what healers do. That is close to what
+  section 21's trials said was worth it, though no council is told so.
+- **Either extreme is worse.** All private, few of the poor read. All public, the levy is
+  three times as high, and a quarter of the places end up under one ruler.
+
+**By who decides** (left free; 4 countries of 100,000, years 30 to 70):
+
+| | The purse pays, of healing | Of schooling | Given to the hungry at most, of pay | Levy |
+|---|---|---|---|---|
+| Many | 28% | 81% | 0.8% | 1.6% |
+| A few | 25% | 82% | 0.9% | 1.7% |
+| One | 15% | 40% | 0.4% | 4.5% |
+
+- **One ruler pays for half as much as the others,** and takes nearly three times the levy.
+- **Between many and a few there is hardly a difference.** Those with a say earn about the same
+  as the others, so they have no other interest. Left free, that is. Held for 40 years, a few
+  pay for 66% of schooling and many for 80%.
+
+**In the long run** (2 countries of 200,000, after 150 years):
+
+| | People | Levy | Many | A few | One |
+|---|---|---|---|---|---|
+| Before services | 240,500 | 1.6% | 61% | 31% | 8% |
+| **Councils decide** | 234,500 | 2.3% | 69% | 16% | 15% |
+| All private | 225,100 | 1.3% | 38% | 55% | 8% |
+
+- **Free schools spread the say.** Who reads has more of it, so fewer places are run by a few
+  families. Paying for schools alone does this, and paying for healers alone doesn't.
+- **But twice as many places come under one ruler.** The levy is higher, and people are more
+  resentful: 0.040 in democracies, not 0.026. More of them turn to crime, more guards are
+  hired, and more captains keep them. Without crime nobody rules alone. So it hangs on the
+  stand-in for who turns to crime, and has to be measured again with the agents' step 10.
+- **It has 2.5% fewer people than before services.** So for the number of people alone, they
+  don't pay. Two countries are few, but both say the same.
+
+**A famine** (food at twice, then three times its price, after 30 years; 4 runs of 50,000):
+
+| | Food, in times the usual | Died in 3 years, of 1,000 of the poorest fifth | Thefts of 1,000 grown, first and second year | Levy before it | People 8 years later |
+|---|---|---|---|---|---|
+| No famine | 1.0, 1.0 | 88 | 1, 2 | 1.5% | 56,300 |
+| No food laid in or given | 1.9, 2.8 | 125 | 356, 1,461 | 1.6% | 53,300 |
+| **As councils decide** | 1.9, 2.8 | 114 | 326, 1,443 | 1.5% | 53,300 |
+| A quarter's food laid in everywhere | 1.8, 2.7 | 112 | 470, 1,365 | 2.7% | 52,700 |
+| Three quarters' food everywhere | 1.5, 2.6 | 107 | 334, 1,091 | 5.1% | 51,500 |
+
+- **Granaries don't pay, and section 21 was wrong about them.** They save some of the poorest
+  in a famine. But one large enough to matter takes three times the levy in all other
+  years, and the country ends with fewer people, not more. Against theft they do little or
+  nothing until they hold several quarters' food.
+- **Councils find that out by themselves.** Fewer than one in a hundred keeps a granary, until
+  there has been a famine. Then they lay food in, for as long as people remember.
+- **Food for the hungry does nearly as well,** and costs nothing in ordinary years.
+
+**Owners** (4 runs of 50,000):
+
+| | Councils decide | All private |
+|---|---|---|
+| Owners in a village or town | 5.5 | 13.6 |
+| They earn from it in a quarter, beside their pay | 61, beside 151 farthings | 53, beside 154 |
+| Coins in their homes, against the others' | 1,069 and 1,018 | 1,119 and 1,005 |
+| Seats they have, against their share of the grown | 4%, 1.2% | 7%, 3.0% |
+| Tolls, of what food costs | 1.1% | 2.2% |
+
+- **They earn two fifths more than others but don't grow rich,** since people spend what they
+  have beyond a cushion. That is the agents' side. So **merchants still never rule.**
+
+**Speed:** services add about 2% to the agents' time. The settlements add 10% in all without
+crime, and 32% with it (500,000 people). Before this step that was 7% and 29%, measured the
+same way on the same day. (The 21% in section 20 was from another day.) The aim is still 5%.
+
+### Set right on the way
+
+1. **Councils forgot what a levy does to people.** At first they weighed a farthing levied
+   like a farthing paid as a price, paid for nearly everything, and there were three
+   times as many risings and rulers as before. Now it counts for more, as it does where they decide what to take for
+   themselves.
+2. **Owners kept building mills under a cap,** as each new one raised the price the cap
+   allowed. A price only pays for as many as there is use for now.
+3. **Councils raised a levy for the granary while food was too dear to buy.**
+
+### Tests
+
+52 in all. New in `tests/services.rs`: held public and held private; owners live where what
+they own stands, and get what others pay; granaries take some of the price off in a famine
+and cost much in other years; and places lay in food once they have known one. Smaller ones
+beside the code: one mill, two, and a cap; who earns little would rather pay a levy; what a
+granary buys and sells; and who inherits. `World` checks every quarter that coins add up,
+with fees, tolls, earnings, and what the granary buys and sells.
+
+Two older or planned tests are looser than first written. In a famine robbers are most in its
+first year now, not its second, so the test takes the worse of the two. And the shares who
+read, public against private, differ by more than half, not twofold, after 40 years.
+
+### Worth knowing
+
+- **"Held private" goes for what one can charge for.** The purse still sees to streets, drains,
+  wells and guards. With nothing public at all a country has about half the people and no
+  towns (section 17).
+- **The purse doesn't buy back** what people own. A council that wants a public mill waits
+  until the owners leave or die without heirs, or builds its own.
+- **The purse pays for everybody or nobody.** Only for the poorest would cost far less, but
+  needs something small from the agents: that homes with little don't pay the fee.
+- **Left out:** water sellers and wells of one's own, private bridges and granaries, pay for
+  healers and teachers in the purse's service, a watch by turns, a court.

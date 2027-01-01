@@ -5,7 +5,8 @@ use econ_agents::year::{Column, Year, BIRTHS, COLUMNS, DEATHS, MOVED, SATISFACTI
 use econ_agents::Script;
 use econ_settlements::chronicle::Who;
 use econ_settlements::order::Tally;
-use econ_settlements::{Building, Industry, Kind, Rule, Settings, Settlement, Source, Terrain, World};
+use econ_settlements::services::Held;
+use econ_settlements::{Building, Council, Industry, Kind, Rule, Settings, Settlement, Source, Terrain, World};
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -49,7 +50,13 @@ enum Command {
         /// For one place only, write "dictatorship in place 12"; may be given
         /// several times
         #[arg(long, value_name = "NAME", value_parser = government)]
-        government: Vec<Government>,
+        government: Vec<HeldTo<Option<Rule>>>,
+        /// Hold what places offer to "public" (the purse has all mills, healer's
+        /// houses and schools, pays what healers and teachers ask, and fills a
+        /// granary) or "private" (it does none of this); for one place only,
+        /// write "public in place 12"; may be given several times
+        #[arg(long, value_name = "WHOSE", value_parser = services)]
+        services: Vec<HeldTo<Held>>,
         /// Let one source of a say count more or less than it does by itself,
         /// such as "family 3" (of heads, wealth, learning, family and force);
         /// may be given several times
@@ -136,16 +143,16 @@ fn find<T: Copy>(name: &str, names: &[(&str, T)]) -> Result<T, String> {
     })
 }
 
-/// Who is held to what: everybody, or the place with this number (the first is
-/// 1). No rule: no councils.
+/// What is held to something: everybody, or the place with this number (the
+/// first is 1).
 #[derive(Clone, Copy)]
-struct Government {
-    rule: Option<Rule>,
+struct HeldTo<T> {
+    what: T,
     place: Option<usize>,
 }
 
-/// Reads "democracy", "none" or "dictatorship in place 12".
-fn government(text: &str) -> Result<Government, String> {
+/// Reads "democracy" or "democracy in place 12", with one of these names.
+fn held_to<T: Copy>(text: &str, names: &[(&str, T)]) -> Result<HeldTo<T>, String> {
     let (name, place) = match text.trim().split_once(" in place ") {
         Some((name, place)) => (name, Some(place)),
         None => (text.trim(), None),
@@ -154,13 +161,21 @@ fn government(text: &str) -> Result<Government, String> {
         Ok(number @ 1..) => Ok(number),
         _ => Err(format!("{place} is not the number of a place")),
     });
-    let place = place.transpose()?;
+    Ok(HeldTo { what: find(name, names)?, place: place.transpose()? })
+}
+
+/// (No rule: no councils.)
+fn government(text: &str) -> Result<HeldTo<Option<Rule>>, String> {
     let held = Rule::ALL.into_iter().filter(|rule| rule.held().is_some());
     let mut names: Vec<(&str, Option<Rule>)> = held.map(|rule| (rule.name(), Some(rule))).collect();
-    if place.is_none() {
+    if !text.contains(" in place ") {
         names.push(("none", None));
     }
-    Ok(Government { rule: find(name, &names)?, place })
+    held_to(text, &names)
+}
+
+fn services(text: &str) -> Result<HeldTo<Held>, String> {
+    held_to(text, &[("public", Held::Public), ("private", Held::Private)])
 }
 
 fn main() -> ExitCode {
@@ -175,6 +190,7 @@ fn main() -> ExitCode {
             levy,
             wanted,
             government,
+            services,
             lean,
             no_crime,
             punishment,
@@ -185,25 +201,32 @@ fn main() -> ExitCode {
             let mut settings = Settings { levy_held, ..Settings::default() };
             settings.policing.crime = !no_crime;
             settings.policing.held = punishment.map(|percent| (percent / 100.0).clamp(0.0, 1.0));
-            let everywhere: Vec<&Government> = government.iter().filter(|held| held.place.is_none()).collect();
+            let everywhere: Vec<_> = government.iter().filter(|held| held.place.is_none()).collect();
             if everywhere.len() + !lean.is_empty() as usize > 1 {
                 return Err("everybody can be held to one government only, and leaned only if held to none".into());
             }
             lean.iter().for_each(|&(source, times)| settings.governing.weights[source as usize] = times);
             for held in everywhere {
-                match held.rule.and_then(Rule::held) {
+                match held.what.and_then(Rule::held) {
                     Some(weights) => settings.governing.weights = weights,
                     None => settings.governing.councils = false,
                 }
             }
+            settings.services.held = services.iter().find(|held| held.place.is_none()).map(|held| held.what);
             let mut world = World::found(people, settings, seed, how.cores());
             wanted.iter().for_each(|&(industry, times)| world.settlements.wanted[industry as usize] = times);
             let places = world.settlements.list.len();
             let none = |number: usize| format!("there is no place {number}: there are {places}");
             for held in &government {
-                if let (Some(number), Some(rule)) = (held.place, held.rule) {
+                if let (Some(number), Some(rule)) = (held.place, held.what) {
                     let place = world.settlements.list.get_mut(number - 1).ok_or_else(|| none(number))?;
                     place.council.weights = rule.held();
+                }
+            }
+            for held in &services {
+                if let Some(number) = held.place {
+                    let place = world.settlements.list.get_mut(number - 1).ok_or_else(|| none(number))?;
+                    place.services.held = Some(held.what);
                 }
             }
             if let Some(&number) = chronicle.iter().find(|&&number| number > places) {
@@ -268,6 +291,7 @@ fn run(world: &mut World, years: usize, every: usize, map: bool) {
     println!();
     by_size(world);
     by_rule(world);
+    services_by_rule(world);
     crime(world, &before, years.min(LATELY));
     by_country(world);
     by_industry(world);
@@ -389,6 +413,68 @@ fn by_rule(world: &World) {
             of().map(|(_, p)| p.usual.grievance).sum::<f32>() / n,
             average(&|x| x.council.risings as f32),
             average(&|x| (now - x.council.since) as f32 / 4.0),
+        );
+    }
+}
+
+/// What is public and what private, and who decided so.
+fn services_by_rule(world: &World) {
+    println!("\nWhat they offer, and who has it and pays (hundredths that are private, or paid by the purse):");
+    println!(
+        "{:>15} {:>8} | {:>6} {:>8} {:>7} {:>7} | {:>8} {:>7} | {:>9} {:>6} {:>7} | {:>10} {:>11}",
+        "",
+        "how many",
+        "mills%",
+        "healer's",
+        "schools",
+        "capped%",
+        "healing%",
+        "school%",
+        "granary%",
+        "store",
+        "hungry%",
+        "of the levy",
+        "owners have"
+    );
+    let s = &world.settlements.settings;
+    type Ruled = fn(&Council) -> bool;
+    let whose: [(&str, Ruled); 3] = [
+        ("many", |c| c.rule == Rule::Democracy),
+        ("few", |c| matches!(c.rule, Rule::Aristocracy | Rule::Merchants | Rule::Scholars)),
+        ("one", |c| matches!(c.rule, Rule::Lordship | Rule::Dictatorship)),
+    ];
+    for (name, rules) in whose {
+        let both = || world.settlements.list.iter().zip(&world.country.places);
+        let of = || both().filter(|(x, _)| x.kind >= Kind::Village && x.council.sits() && rules(&x.council));
+        let n = of().count() as f32;
+        if n == 0.0 {
+            continue;
+        }
+        let sum = |what: &dyn Fn(&Settlement) -> f32| of().map(|(x, _)| what(x)).sum::<f32>();
+        let private = |what: Building| {
+            let b = what as usize;
+            sum(&|x| x.services.private[b]) * 100.0 / sum(&|x| x.stands[b]).max(1e-3)
+        };
+        let hundredths = |what: &dyn Fn(&Settlement) -> f32| sum(what) * 100.0 / n;
+        let is = |so: bool| so as u32 as f32;
+        // (of all that people have in coins and buildings)
+        let parts = |x: &Settlement| {
+            x.services.owned.iter().map(|part| part.part * s.plan(part.what).cost * x.purse.wage).sum::<f32>()
+        };
+        let coins = of().map(|(_, place)| place.coins() as f32).sum::<f32>();
+        println!(
+            "{name:>15} {n:>8} | {:>6.0} {:>8.0} {:>7.0} {:>7.0} | {:>8.0} {:>7.0} | {:>9.0} {:>6.2} {:>7.2} | {:>10.0}% {:>10.1}%",
+            private(Building::Mill),
+            private(Building::HealersHouse),
+            private(Building::School),
+            hundredths(&|x| is(x.services.cap.is_finite())),
+            hundredths(&|x| x.services.paid[0]),
+            hundredths(&|x| x.services.paid[1]),
+            hundredths(&|x| is(x.services.store >= 1.0)),
+            sum(&|x| x.services.store) / sum(&|x| x.services.used.food).max(1.0),
+            hundredths(&|x| x.services.for_hungry) ,
+            sum(&|x| x.purse.services) * 100.0 / sum(&|x| x.purse.levy * x.purse.paid).max(1.0),
+            (sum(&parts) * 100.0 / (coins + sum(&parts)).max(1.0)).abs(),
         );
     }
 }
@@ -579,7 +665,8 @@ fn time(people: usize, quarters: usize, cores: usize) {
     let (mut theirs, mut ours) = (0.0, 0.0);
     for quarter in 0..quarters + 2 {
         let start = Instant::now();
-        let conditions = settlements.conditions(&country, &usual);
+        let mut conditions = settlements.conditions(&country, &usual);
+        settlements.serve(&mut conditions);
         let handing_in = start.elapsed();
         country.live_a_quarter(&conditions);
         let lived = start.elapsed();

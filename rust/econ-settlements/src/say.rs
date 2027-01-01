@@ -105,6 +105,8 @@ pub struct Say {
 pub(crate) struct Remembered<'a> {
     /// Years sat, by whoever sat, in order of their numbers; it fades.
     pub sat: &'a [(u32, f32)],
+    /// What buildings, or parts of them, are worth to whoever has them.
+    pub property: &'a [(u32, f32)],
     pub captain: u32,
     /// Whether somebody rules alone.
     pub ruled: bool,
@@ -115,7 +117,7 @@ pub(crate) struct Remembered<'a> {
 
 impl Say {
     pub(crate) fn of(place: &Place, quarter: i32, grown_from: i32, past: &Remembered, s: &Governing) -> Say {
-        let sat = Sat::new(past.sat);
+        let (sat, property) = (Listed::new(past.sat), Listed::new(past.property));
         // (Only the grown are kept: each is written over whoever came before
         // and wasn't.)
         let is_grown = |p: &Person| p.age(quarter) >= grown_from;
@@ -130,7 +132,7 @@ impl Say {
         for (number, p) in place.people.iter().enumerate() {
             all[n] = Has {
                 number: number as u32,
-                wealth: owned[p.home as usize],
+                wealth: owned[p.home as usize] + if property.may_have(p.id) { property.of(p.id) } else { 0.0 },
                 learning: p.schooling as f32,
                 family: sat.of_family(p, s.from_parents),
             };
@@ -234,18 +236,19 @@ struct Has {
     family: f32,
 }
 
-/// Years sat, to be found by number. Most people never sat, nor did their
-/// parents, and are told apart at a glance.
-struct Sat<'a> {
+/// Something a few people have, to be found by their number: years sat, or
+/// property. Most have none, nor did their parents, and are told apart at a
+/// glance.
+struct Listed<'a> {
     list: &'a [(u32, f32)],
     marks: [u64; 64],
 }
 
-impl Sat<'_> {
-    fn new(list: &[(u32, f32)]) -> Sat<'_> {
+impl Listed<'_> {
+    fn new(list: &[(u32, f32)]) -> Listed<'_> {
         let mut marks = [0; 64];
         list.iter().for_each(|(id, _)| marks[(id >> 6) as usize % 64] |= 1 << (id % 64));
-        Sat { list, marks }
+        Listed { list, marks }
     }
 
     #[inline(always)]
@@ -341,7 +344,7 @@ mod tests {
     }
 
     fn say(place: &Place, sat: &[(u32, f32)], captain: u32, weights: Weights) -> Say {
-        let past = Remembered { sat, captain, ruled: false, risen: 0.0, weights };
+        let past = Remembered { sat, property: &[], captain, ruled: false, risen: 0.0, weights };
         Say::of(place, 0, 56, &past, &Settings::default().governing)
     }
 

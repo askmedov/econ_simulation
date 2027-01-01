@@ -11,7 +11,8 @@
 //! What it can't do from outside: those who live by robbery keep their trade
 //! beside it, and those who are hanged or banished only rob no more.
 
-use crate::order::{Crime, For, Sentence, Temptation};
+use crate::order::{Crime, Sentence, Temptation};
+use crate::payments::For;
 use crate::raids::{draw, Draw, Said};
 use crate::settings::Policing;
 use crate::settlement::Settlement;
@@ -124,13 +125,13 @@ impl Settlement {
         let from = &place.people[who.min(place.people.len() - 1)];
         let coins = (offer.stealing as i64).min(place.homes[from.home as usize].coins / 2);
         let taken = For::Taken { place: number, by: thief.id };
-        if from.home == thief.home || !self.order.take(from.id, coins, taken) {
+        if from.home == thief.home || !self.dues.take(from.id, coins, taken) {
             return;
         }
         self.order.tally.thefts += 1;
         if draw(luck, thief.id, Draw::CaughtStealing) < offer.thief.chance {
             let pays = (coins as f32 * offer.thief.punished.pays) as i64;
-            self.order.take(thief.id, pays, For::Fine);
+            self.dues.take(thief.id, pays, For::Fine);
             self.punish(thief.id, Crime::Stealing, self.order.hard, draw(luck, thief.id, Draw::Sentence));
         }
     }

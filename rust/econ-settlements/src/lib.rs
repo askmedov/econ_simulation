@@ -13,6 +13,10 @@
 //! people who decide on both. Who has how much of a say comes about by itself
 //! ([`say`]); a place tells what happened in it ([`chronicle`]).
 //!
+//! Mills, healer's houses and schools belong to the purse or to people of the
+//! place, who take a price for them. Each council decides which, and what the
+//! purse pays for ([`services`]).
+//!
 //! Some of the people turn to crime. A place hires guards against it and
 //! punishes as hard as those who govern would have it ([`order`]); robbers go
 //! about in bands ([`raids`]). Who turns to crime is for the agents to decide.
@@ -25,9 +29,11 @@ pub mod industry;
 pub mod kind;
 pub mod land;
 pub mod order;
+pub mod payments;
 pub mod raids;
 pub mod reach;
 pub mod say;
+pub mod services;
 pub mod settings;
 pub mod settlement;
 pub mod settlements;

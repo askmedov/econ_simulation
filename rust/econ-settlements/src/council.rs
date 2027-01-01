@@ -15,6 +15,7 @@ use crate::settings::{Governing, Settings};
 use crate::settlement::{Settlement, CRAFTS};
 use econ_agents::luck::{Ask, Luck};
 use econ_agents::person::{Person, CAPTAIN, COUNCIL, FARMING, GUARD, NOBODY, NOTHING, NO_OFFICE, RULER};
+use econ_agents::place::Home;
 use econ_agents::{Conditions, Country, LeftOffice, Place};
 use std::ops::Range;
 
@@ -54,6 +55,8 @@ pub struct Council {
     /// Whether everybody is to be heard next spring, whoever's turn it is.
     hears_all: bool,
     asked: Asked,
+    /// What `Seat::need` is on average.
+    pub(crate) need: f32,
     /// How much each source of a say counts here, if not as in the country.
     pub weights: Option<Weights>,
 }
@@ -79,6 +82,7 @@ impl Default for Council {
             thrown_out: Vec::new(),
             hears_all: false,
             asked: Asked::default(),
+            need: 1.0,
             weights: None,
         }
     }
@@ -116,6 +120,9 @@ pub struct Seat {
     traits: [u8; 6],
     schooling: u8,
     worth: Worth,
+    /// How much more a farthing is to them than to others, by what they earn: the
+    /// average pay a head, in times that in their home.
+    pub(crate) need: f32,
 }
 
 impl Seat {
@@ -131,6 +138,14 @@ impl Seat {
 
     pub(crate) fn attachment(&self) -> f32 {
         of_255(self.traits[ATTACHMENT])
+    }
+
+    pub(crate) fn thrift(&self) -> f32 {
+        of_255(self.traits[THRIFT])
+    }
+
+    pub(crate) fn patience(&self) -> f32 {
+        of_255(self.traits[PATIENCE])
     }
 
     /// What something is worth to them, by what it is worth to them alone and
@@ -169,9 +184,9 @@ impl Council {
         !self.seats.is_empty()
     }
 
-    fn remembered(&self, s: &Governing) -> Remembered<'_> {
+    fn remembered<'a>(&'a self, property: &'a [(u32, f32)], s: &Governing) -> Remembered<'a> {
         let weights = self.weights.unwrap_or(s.weights);
-        Remembered { sat: &self.sat, captain: self.captain, ruled: self.ruled, risen: self.risen, weights }
+        Remembered { sat: &self.sat, property, captain: self.captain, ruled: self.ruled, risen: self.risen, weights }
     }
 
     /// Whether nothing but force counts here.
@@ -195,9 +210,30 @@ impl Council {
     }
 }
 
+/// How much more a farthing is to those who earn less than others (`Seat::need`).
+struct Needs {
+    /// What is earned a head.
+    earned: f32,
+    average: f32,
+}
+
+impl Needs {
+    fn of(place: &Place) -> Needs {
+        let earned = place.homes.iter().map(|home| home.earned as f32).sum::<f32>();
+        let people = place.people.len().max(1) as f32;
+        let mut needs = Needs { earned: earned / people, average: 1.0 };
+        needs.average = place.homes.iter().map(|home| home.members as f32 * needs.of_home(home)).sum::<f32>() / people;
+        needs
+    }
+
+    fn of_home(&self, home: &Home) -> f32 {
+        (self.earned * home.members as f32 / home.earned.max(1) as f32).clamp(0.25, 4.0)
+    }
+}
+
 /// What more than half agree to, each asking for some amount with the weight
 /// behind them: the one in the middle.
-fn agreed(mut asked: Vec<(f32, f32)>) -> f32 {
+pub(crate) fn agreed(mut asked: Vec<(f32, f32)>) -> f32 {
     asked.sort_by(|a, b| a.0.total_cmp(&b.0));
     let half = 0.5 * asked.iter().map(|x| x.1).sum::<f32>();
     let mut behind = 0.0;
@@ -275,6 +311,7 @@ impl Settlement {
         if !g.councils || self.kind < Kind::Hamlet {
             // (neighbours see to it)
             self.settle_levy(s);
+            self.services.nobody_decides();
             let before = std::mem::take(&mut self.council);
             self.council.weights = before.weights;
             self.order.hard = s.policing.held.unwrap_or(0.0);
@@ -307,13 +344,14 @@ impl Settlement {
         }
 
         self.council.hears_all = false;
-        let mut say = Say::of(place, quarter, grown_from, &self.council.remembered(g), g);
+        let property = self.services.property(self.purse.wage, s);
+        let mut say = Say::of(place, quarter, grown_from, &self.council.remembered(&property, g), g);
         if say.numbers.is_empty() {
             return Vec::new();
         }
         self.council.guards = say.guards;
         if self.may_rise(place, g) && self.rise(place, &say, quarter, luck, g) {
-            say = Say::of(place, quarter, grown_from, &self.council.remembered(g), g);
+            say = Say::of(place, quarter, grown_from, &self.council.remembered(&property, g), g);
         }
         self.call_it(say.rule, quarter, g);
         self.stand_down(place, wanted.0, &say, quarter, luck, g);
@@ -321,6 +359,7 @@ impl Settlement {
         let seated = self.elect(place, &say, luck, g);
         if seated.is_empty() {
             self.settle_levy(s);
+            self.services.nobody_decides();
             return say.officials.iter().map(|&number| (number, NO_OFFICE)).collect();
         }
         self.ask_around(country, number, conditions, &seated, luck);
@@ -390,12 +429,15 @@ impl Settlement {
             best.insert(after, (backed, at));
             best.truncate(seats);
         }
+        let needs = Needs::of(place);
+        self.council.need = needs.average;
         let theirs: f32 = best.iter().map(|x| say.say[x.1]).sum();
         let behind = (1.0 - theirs).max(0.0) / best.len().max(1) as f32;
         let seat = |&(_, at): &(f32, usize)| {
             let p = &place.people[say.numbers[at] as usize];
             let (traits, schooling) = (p.traits(), p.schooling);
-            Seat { id: p.id, say: say.say[at], weight: say.say[at] + behind, traits, schooling, worth: [0.0; 6] }
+            let need = needs.of_home(&place.homes[p.home as usize]);
+            Seat { id: p.id, say: say.say[at], weight: say.say[at] + behind, traits, schooling, worth: [0.0; 6], need }
         };
         self.council.seats = best.iter().map(seat).collect();
         self.council.seats.iter().for_each(|seat| has_sat(&mut self.council.sat, seat.id));
@@ -450,18 +492,24 @@ impl Settlement {
             }
             self.council.wants[what as usize] = if ayes > 0.5 * all { (sum / all).max(1e-6) } else { 0.0 };
         }
+        // The more people grumble and the fewer guards there are, the more those
+        // who sit dread what a levy does to them. So a farthing levied weighs
+        // more than a farthing, and the more so the more is levied already.
+        let grown = place.workers.iter().sum::<u32>().max(1) as f32;
+        let grumbles = place.usual.grievance + 0.5 * self.council.risen;
+        let dreads = g.dread * (1.0 + g.dread_grows * grumbles) / (1.0 + g.guards_calm * guards as f32 / grown);
+        let weighs = |x: &Seat| 1.0 + 2.0 * dreads * x.caution() * self.purse.levy / x.weighs(LEVY, &others).max(1e-3);
+        let weighs: Vec<f32> = seats.iter().map(weighs).collect();
+        self.decide_services(&seats, &weighs, s);
         self.council.seats = seats;
 
         // For themselves, as much as is worth it to them, for what it costs
         // all, and as far as they dare.
         let c = &self.council;
-        let grown = place.workers.iter().sum::<u32>().max(1) as f32;
-        let for_works = self.for_works(s) / paid;
+        let for_works = (self.for_works(s) + self.for_services(s)) / paid;
         let for_guards = guards as f32 * g.guard_costs * wage / paid;
         let room = (g.levy_most - for_works - for_guards).clamp(0.0, c.court + g.court_grows);
         let theirs: f32 = c.seats.iter().map(|x| x.say).sum();
-        let grumbles = place.usual.grievance + 0.5 * c.risen;
-        let dreads = g.dread * (1.0 + g.dread_grows * grumbles) / (1.0 + g.guards_calm * guards as f32 / grown);
         let asks = |x: &Seat| {
             let greed = of_255(x.traits[AMBITION]) * (1.0 - of_255(x.traits[ATTACHMENT]));
             let gets = paid * x.say / theirs.max(1e-9) / wage.max(1.0);
@@ -753,7 +801,7 @@ mod tests {
     /// Somebody with a part of the say, who is neither careful nor thrifty.
     fn seat(id: u32, say: f32, weight: f32, ambition: u8) -> Seat {
         let worth = [0.03, 0.015, 0.02, 0.01, 0.05, 2.5];
-        Seat { id, say, weight, traits: [128, 128, 128, 128, 100, ambition], schooling: 16, worth }
+        Seat { id, say, weight, traits: [128, 128, 128, 128, 100, ambition], schooling: 16, worth, need: 1.0 }
     }
 
     /// A village whose council has settled things for some years.
@@ -768,6 +816,26 @@ mod tests {
         place.workers[..3].copy_from_slice(&[300, 10, 30]);
         (0..12).for_each(|_| x.decide(&place, guards, &s));
         x
+    }
+
+    #[test]
+    fn who_earns_little_would_rather_pay_a_levy_than_a_price() {
+        let s = Settings::default();
+        // (Each speaks only for themselves.)
+        let decided = |need: f32, by: [f32; BUILDINGS]| {
+            let mut x = settled((1..=5).map(|id| Seat { need, ..seat(id, 0.2, 0.2, 100) }).collect(), 0);
+            (x.services.private, x.services.left_to_owners) = (by, [false; BUILDINGS]);
+            (x.services.food_costs, x.services.used.food) = (60.0, 470.0);
+            (x.services.used.visits, x.services.used.pupils) = (40.0, 2.0);
+            let seats = std::mem::take(&mut x.council.seats);
+            (0..4).for_each(|_| x.decide_services(&seats, &[1.0; 5], &s));
+            x.services
+        };
+        let (poor, rich) = (decided(2.0, [0.0; BUILDINGS]), decided(0.5, [0.0; BUILDINGS]));
+        assert_eq!((poor.paid, rich.paid), ([1.0; 2], [0.0; 2]));
+        let mill = Building::Mill as usize;
+        assert!(!poor.left_to_owners[mill] && rich.left_to_owners[mill]);
+        assert!(poor.for_hungry > 0.0 && poor.cap == s.services.cap);
     }
 
     #[test]

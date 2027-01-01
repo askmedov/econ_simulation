@@ -6,6 +6,7 @@ use crate::industry::{self, Found, Industry, INDUSTRIES};
 use crate::kind::{Kind, KINDS};
 use crate::land::{Country, Terrain, TERRAINS};
 use crate::say::{Weights, SOURCES};
+use crate::services::Held;
 use econ_agents::founding::Founding;
 
 /// What one of a building takes, and whom it is for.
@@ -152,6 +153,8 @@ pub struct Settings {
     pub enough: f32,
 
     pub governing: Governing,
+    /// What is offered, who owns it and who pays.
+    pub services: Providing,
     /// Crime, and how order is kept.
     pub policing: Policing,
 }
@@ -313,6 +316,102 @@ impl Default for Governing {
             out_for: 20,
             keeps_after_rising: 0.2,
             risen_fades: 0.05,
+        }
+    }
+}
+
+/// What is offered, who owns it and who pays for it. Starting guesses, all of
+/// them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Providing {
+    /// Whether everything is held public or private (for a trial).
+    pub held: Option<Held>,
+
+    // --- Owners ---
+    /// What one expects to get of what something cost in a quarter, beside its
+    /// upkeep; and the workers' quarters that one pays for at a time. (So a mill
+    /// has more owners than a healer's house.)
+    pub returns: f32,
+    pub a_part: f32,
+    /// The most farthings that a healer's house adds to what a healer asks, and
+    /// a school to what a teacher does.
+    pub house_asks: f32,
+    pub school_asks: f32,
+    /// How often somebody sees a healer in a quarter, and the share of people
+    /// who go to school, as they are said to be elsewhere.
+    pub visits: f32,
+    pub pupils: f32,
+
+    // --- What those who have a say want ---
+    /// Of what the purse pays out on fees and food, so much more goes to clerks,
+    /// and astray.
+    pub astray: f32,
+    /// The most owners may ask where there is a cap, in times what keeps a
+    /// building up and brings the usual return.
+    pub cap: f32,
+    /// How many times better something must be than what they are used to.
+    pub habit: f32,
+    /// What healing and schooling are worth to those who go without them because
+    /// of the price, against what the others pay for theirs.
+    pub go_without: [f32; 2],
+    /// By how much a share that the purse pays can change in a year.
+    pub changes: f32,
+    /// The share of all pay that the most attached would give for the hungry.
+    pub gives: f32,
+
+    // --- The granary ---
+    /// The most that is laid in, in quarters' food for everybody, and how many
+    /// quarters it takes.
+    pub store_most: f32,
+    pub fills_in: f32,
+    /// The share of it that spoils in a quarter.
+    pub spoils: f32,
+    /// Food is laid in as long as it costs less than so many times the usual,
+    /// and sold from so many times on: this share of what is left, each quarter.
+    pub buys_below: f32,
+    pub opens_from: f32,
+    pub sells: f32,
+    /// How much dearer than usual people think food is on average, at the
+    /// founding, and at least (from what their elders told them); how fast they
+    /// forget; and how much what they think usual changes in a quarter.
+    pub dear_at_first: f32,
+    pub told: f32,
+    pub forgets: f32,
+    pub gets_used_to: f32,
+    /// For how many quarters food is dear when it is, and how much more coins
+    /// are worth then.
+    pub dear_for: f32,
+    pub in_need: f32,
+}
+
+impl Default for Providing {
+    fn default() -> Providing {
+        Providing {
+            held: None,
+            returns: 0.025,
+            a_part: 5.0,
+            house_asks: 6.0,
+            school_asks: 40.0,
+            visits: 0.08,
+            pupils: 0.0035,
+            astray: 0.15,
+            cap: 1.1,
+            habit: 1.25,
+            go_without: [0.05, 0.5],
+            changes: 0.25,
+            gives: 0.01,
+            store_most: 1.0,
+            fills_in: 20.0,
+            spoils: 0.02,
+            buys_below: 1.1,
+            opens_from: 1.25,
+            sells: 1.0 / 3.0,
+            dear_at_first: 0.05,
+            told: 0.03,
+            forgets: 0.0125,
+            gets_used_to: 0.01,
+            dear_for: 6.0,
+            in_need: 2.5,
         }
     }
 }
@@ -542,6 +641,7 @@ impl Default for Settings {
             lost_below: 2.0 / 3.0,
             enough: 0.8,
             governing: Governing::default(),
+            services: Providing::default(),
             policing: Policing::default(),
         }
     }

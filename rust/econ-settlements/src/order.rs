@@ -11,7 +11,7 @@ use crate::council::Seat;
 use crate::raids::Said;
 use crate::settings::{Policing, Settings};
 use crate::settlement::Settlement;
-use econ_agents::{Answer, Payment, Place};
+use econ_agents::Place;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Crime {
@@ -101,17 +101,6 @@ pub enum Sentence {
     LetGo,
 }
 
-/// What a payment is for.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum For {
-    /// It is taken from a home by somebody of this place and number.
-    Taken { place: u32, by: u32 },
-    /// What they get of it, the quarter after.
-    Loot,
-    /// What a thief pays to the purse.
-    Fine,
-}
-
 /// What has been done in a place since the start, and to whom.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Tally {
@@ -144,8 +133,6 @@ pub struct Order {
     pub raided: f32,
     /// Who of its people lives by robbery, by their number in the country.
     pub robbers: Vec<u32>,
-    /// What is paid to homes and taken from them in the coming quarter.
-    pub due: Vec<(Payment, For)>,
     /// What was taken here last quarter: by whom, from which place, and how much.
     pub(crate) takings: Vec<(u32, u32, i64)>,
     /// What is to be done to whom of its people, for what they were caught at
@@ -154,18 +141,6 @@ pub struct Order {
     /// Who can't turn to crime, and until which quarter.
     pub(crate) out: Vec<(u32, i32)>,
     pub tally: Tally,
-}
-
-impl Order {
-    /// In the coming quarter these coins are taken from somebody's home. (Only
-    /// once from anybody, so that one can tell which of it couldn't be made.)
-    pub(crate) fn take(&mut self, person: u32, coins: i64, what_for: For) -> bool {
-        let may = coins > 0 && !self.due.iter().any(|(x, _)| x.person == person && x.coins < 0);
-        if may {
-            self.due.push((Payment { person, coins: -coins, lasting: false }, what_for));
-        }
-        may
-    }
 }
 
 impl Settlement {
@@ -204,27 +179,8 @@ impl Settlement {
         }
     }
 
-    /// The quarter's payments have been made: what was taken is on its way to
-    /// those who took it, and fines are in the purse.
-    pub(crate) fn settle_payments(&mut self, answer: &Answer, s: &Settings) {
-        let (mut taken, mut fined) = (0, 0);
-        if !self.order.due.is_empty() {
-            // (those that couldn't be made in full come back in the same order)
-            let mut unpaid = answer.unpaid.iter().peekable();
-            for (payment, what_for) in std::mem::take(&mut self.order.due) {
-                let left = unpaid.next_if(|x| x.person == payment.person && x.coins.signum() == payment.coins.signum());
-                let made = payment.coins - left.map_or(0, |x| x.coins);
-                match what_for {
-                    For::Taken { place, by } if made < 0 => {
-                        self.order.takings.push((place, by, -made));
-                        taken -= made;
-                    }
-                    For::Fine => fined -= made,
-                    _ => (),
-                }
-            }
-            self.purse.raise(fined);
-        }
+    /// What thieves and robbers took this quarter, and what they paid for it.
+    pub(crate) fn reckon_crime(&mut self, taken: i64, fined: i64, s: &Settings) {
         let order = &mut self.order;
         (order.tally.taken, order.tally.fined) = (order.tally.taken + taken, order.tally.fined + fined);
         let lately = |was: f32, now: f32| was + (now - was) * s.remembers;

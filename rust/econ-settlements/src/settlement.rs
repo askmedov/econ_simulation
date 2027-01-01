@@ -8,6 +8,8 @@ use crate::industry::{Industry, INDUSTRIES};
 use crate::kind::Kind;
 use crate::land::Site;
 use crate::order::Order;
+use crate::payments::{Dues, Flows, For};
+use crate::services::Services;
 use crate::settings::Settings;
 use econ_agents::person::{FARMING, HEALING, TEACHING, TRADES, WOODCUTTING};
 use econ_agents::{Answer, Conditions, Place};
@@ -46,6 +48,8 @@ pub struct Purse {
     /// themselves.
     pub guards: f32,
     pub court: f32,
+    /// Farthings it spent on fees, the granary and the hungry.
+    pub services: f32,
 }
 
 impl Purse {
@@ -54,7 +58,7 @@ impl Purse {
         self.raised += coins;
     }
 
-    fn spend(&mut self, coins: i64) {
+    pub(crate) fn spend(&mut self, coins: i64) {
         self.coins -= coins;
         self.spent += coins;
     }
@@ -91,7 +95,12 @@ pub struct Settlement {
     pub purse: Purse,
     pub council: Council,
     pub order: Order,
+    pub services: Services,
     pub chronicle: Vec<Event>,
+    /// What is paid to single homes this quarter or taken from them, and what
+    /// has been since the start.
+    pub dues: Dues,
+    pub flows: Flows,
 
     // --- Whom it lives off, looked at once a year ---
     /// How far its market is, in steps on the map.
@@ -183,12 +192,22 @@ impl Settlement {
         }
     }
 
-    /// As many of them as the council agrees to have, if there is one.
+    /// How many of them the purse is to have: those the council agrees to, if
+    /// there is one, beside what owners have. What is left to owners it only
+    /// keeps up until somebody buys it.
     fn wanted(&self, what: Building, s: &Settings) -> f32 {
-        if self.council.sits() && self.council.wants[what as usize] <= 0.0 {
+        let (b, needed) = (what as usize, self.needed(what, s));
+        if self.services.left_to_owners[b] {
+            // (held private, it has nothing to do with it)
+            if self.services.held.is_some() {
+                0.0
+            } else {
+                needed.min(self.public(what))
+            }
+        } else if self.council.sits() && self.council.wants[b] <= 0.0 {
             0.0
         } else {
-            self.needed(what, s)
+            (needed - self.services.private[b]).max(0.0)
         }
     }
 
@@ -211,6 +230,7 @@ impl Settlement {
             + self.jobs.iter().sum::<f32>()
             + self.purse.upkeep
             + self.purse.works
+            + self.services.works
             + (self.purse.guards + self.purse.court) * s.governing.made_here;
         livings[HEALING] = (grown * s.healers).min(houses(Building::HealersHouse));
         livings[TEACHING] = (grown * s.teachers).min(houses(Building::School));
@@ -249,7 +269,7 @@ impl Settlement {
     }
 
     /// What is handed in for its people this quarter, when things are as
-    /// `usual` in the country.
+    /// `usual` in the country, but for what it offers them (`serve`).
     pub fn conditions(&self, place: &Place, usual: &Conditions, s: &Settings) -> Conditions {
         let grown = place.workers.iter().sum::<u32>() as f32;
         let livings = self.livings(grown, s);
@@ -263,7 +283,6 @@ impl Settlement {
         pay[CRAFTS] *= shared(CRAFTS, s.shared_custom, s.custom_most);
 
         let from_afar = 1.0 + s.food_from_afar * self.doublings(s).max(0.0);
-        let food = from_afar * (1.0 - s.mills_help * self.share(Building::Mill, s));
         let road = 1.0 - s.road_helps * self.stands[Building::Road as usize].min(1.0);
         let goods = 1.0 + s.goods_from_afar * self.to_market * road;
         let whole = |price: u32, times: f32| (price as f32 * times).round() as u32;
@@ -277,11 +296,11 @@ impl Settlement {
         Conditions {
             pay,
             levy: self.purse.levy,
-            food_price: whole(usual.food_price, food),
+            food_price: whole(usual.food_price, from_afar),
             goods_price: whole(usual.goods_price, goods),
             illness: usual.illness * self.illness(s),
             danger: (usual.danger + self.order.raided).min(1.0),
-            payments: self.order.due.iter().map(|due| due.0).collect(),
+            payments: self.dues.list.iter().map(|due| due.0).collect(),
             openings,
             homes: self.homes_to_be_had(s),
             healer_room: (place.workers[HEALING] as f32 * patients) as u32,
@@ -333,8 +352,9 @@ impl Settlement {
         }
         self.known_for = self.main_industry(grown, s);
 
-        self.settle_payments(answer, s);
+        self.settle_dues(place, answer, quarter, s);
         self.take_in(answer.levied, answer.earned + answer.levied, conditions.pay[CRAFTS], s);
+        self.settle_services(conditions, answer, quarter, s);
         self.build(grown * s.hands + craftsmen * s.craftsmen_for_hire, s);
         self.judge(s);
 
@@ -351,6 +371,42 @@ impl Settlement {
         }
     }
 
+    /// The quarter's payments have been made, or not in full.
+    fn settle_dues(&mut self, place: &Place, answer: &Answer, quarter: i32, s: &Settings) {
+        let before = self.flows;
+        for (payment, what_for, made) in self.dues.settled(answer) {
+            let person = payment.person;
+            let part_paid = |part: f32| part * made as f32 / payment.coins as f32;
+            match what_for {
+                For::Taken { place, by } => {
+                    self.flows.stolen -= made;
+                    self.order.takings.push((place, by, -made));
+                }
+                For::Loot => self.flows.looted += made,
+                For::Fine => self.flows.fined -= made,
+                For::Earnings => {
+                    self.flows.earned += made;
+                    if made == 0 {
+                        self.inherits(place, person);
+                    }
+                }
+                For::Builds { what, part } => {
+                    self.flows.built -= made;
+                    self.stands[what as usize] += part_paid(part);
+                    self.services.works += -made as f32 / self.purse.wage.max(1.0);
+                    self.comes_by(place, person, what, part_paid(part), quarter);
+                }
+                For::Buys { what, part } => {
+                    self.flows.bought -= made;
+                    self.comes_by(place, person, what, part_paid(part), quarter);
+                }
+            }
+        }
+        let (fined, bought) = (self.flows.fined - before.fined, self.flows.bought - before.bought);
+        self.purse.raise(fined + bought);
+        self.reckon_crime(self.flows.stolen - before.stolen, fined, s);
+    }
+
     /// The purse takes in what was `levied` of all that people were `paid`,
     /// when a craftsman's pay was `wage`.
     fn take_in(&mut self, levied: i64, paid: i64, wage: f32, s: &Settings) {
@@ -362,13 +418,13 @@ impl Settlement {
 
     /// Workers' quarters it takes each quarter to keep up what is needed.
     pub fn upkeep(&self, s: &Settings) -> f32 {
-        let of = |what: Building| self.stands[what as usize].min(self.wanted(what, s)) * s.plan(what).cost;
+        let of = |what: Building| self.public(what).min(self.wanted(what, s)) * s.plan(what).cost;
         Building::ALL.map(of).iter().sum::<f32>() * s.wear
     }
 
     /// Workers' quarters it would take to build all that is lacking.
     pub fn lacking(&self, s: &Settings) -> f32 {
-        let of = |what: Building| (self.wanted(what, s) - self.stands[what as usize]).max(0.0) * s.plan(what).cost;
+        let of = |what: Building| (self.wanted(what, s) - self.public(what)).max(0.0) * s.plan(what).cost;
         Building::ALL.map(of).iter().sum::<f32>()
     }
 
@@ -391,17 +447,16 @@ impl Settlement {
     fn build(&mut self, hands: f32, s: &Settings) {
         let wage = self.purse.wage.max(1.0);
         let affords = |coins: i64| (coins.max(0) as f32 / wage).min(hands);
-        let needed = Building::ALL.map(|what| self.wanted(what, s));
+        let needed = Building::ALL.map(|what| self.wanted(what, s) + self.services.private[what as usize]);
         let all = self.upkeep(s);
         let upkeep = all.min(affords(self.purse.coins));
         let kept_up = if all > 0.0 { upkeep / all } else { 1.0 };
         for b in 0..BUILDINGS {
-            let worn = self.stands[b] - self.stands[b].min(needed[b]) * kept_up;
-            self.stands[b] = (self.stands[b] - worn * s.wear).max(0.0);
+            let (private, public) = (self.services.private[b], self.public(Building::ALL[b]));
+            let worn = public - public.min(needed[b] - private) * kept_up;
+            let public = public - worn * s.wear;
             // (nobody can tell a hundredth of a well)
-            if self.stands[b] < 0.01 {
-                self.stands[b] = 0.0;
-            }
+            self.stands[b] = private + if public < 0.01 { 0.0 } else { public };
         }
         self.purse.spend(((upkeep * wage) as i64).min(self.purse.coins));
         let for_court = self.council.court * self.purse.paid;
@@ -463,6 +518,7 @@ impl Settlement {
         let lacks = Building::ALL.map(|what| {
             let lack = self.lack(what, s);
             let wanted = self.council.wants[what as usize];
+            let lack = if self.services.left_to_owners[what as usize] { 0.0 } else { lack };
             (what, if self.council.sits() { (lack > 0.0) as u32 as f32 * wanted } else { lack })
         });
         lacks.into_iter().filter(|(_, lack)| *lack > 0.0).reduce(|a, b| if b.1 > a.1 { b } else { a }).map(|(w, _)| w)

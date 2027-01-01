@@ -3,7 +3,8 @@
 
 use econ_agents::Script;
 use econ_settlements::chronicle::What;
-use econ_settlements::order::{For, Tally};
+use econ_settlements::order::Tally;
+use econ_settlements::payments::For;
 use econ_settlements::{Kind, Rule, Settings, Settlement, World};
 
 fn found(people: usize, seed: u64, change: impl Fn(&mut Settings)) -> World {
@@ -32,7 +33,11 @@ fn where_nobody_turns_to_crime_nobody_hires_guards_and_nobody_rules_alone() {
     let mut world = found(60_000, 1, |s| s.policing.crime = false);
     live(&mut world, 40);
     for x in &world.settlements.list {
-        assert!(x.order.tally == Tally::default() && x.order.due.is_empty() && x.council.guards == 0);
+        assert!(
+            x.order.tally == Tally::default()
+                && x.dues.list.iter().all(|due| !matches!(due.1, For::Taken { .. } | For::Loot | For::Fine))
+                && x.council.guards == 0
+        );
         assert!(!x.council.ruled && x.order.hard < 0.05, "hardness {}", x.order.hard);
     }
 }
@@ -49,11 +54,12 @@ fn robbers_are_people_of_the_place_who_come_from_everywhere_but_where_they_rob()
                 assert!((16..50).contains(&who.years(world.country.quarter)) && who.office == 0);
                 seen += 1;
             }
-            for (payment, what_for) in &x.order.due {
+            for (payment, what_for) in &x.dues.list {
                 let theirs = match what_for {
                     For::Taken { place, .. } => payment.coins < 0 && (*place as usize) < world.settlements.list.len(),
                     For::Loot => payment.coins > 0,
                     For::Fine => payment.coins < 0,
+                    _ => continue,
                 };
                 assert!(theirs, "{payment:?} {what_for:?} in place {number}");
             }
@@ -149,7 +155,10 @@ fn a_famine_brings_a_wave_of_theft_and_robbery_that_passes() {
         let thousand = grown(&world) / 1000.0;
         years.push((all(&world, ROBBERS) / thousand, (all(&world, THEFTS) - before) / thousand));
     }
-    let (usual, famine, after) = (years[18], years[21], years[24]);
+    // (Robbers are most in its first year, until guards are hired, and thefts in
+    // its second.)
+    let famine = (years[20].0.max(years[21].0), years[20].1.max(years[21].1));
+    let (usual, after) = (years[18], years[24]);
     assert!(famine.0 > 5.0 && famine.0 > 5.0 * usual.0, "{} robbers in the famine, {} before", famine.0, usual.0);
     assert!(famine.1 > 20.0 * usual.1.max(1.0), "{} thefts in the famine, {} before", famine.1, usual.1);
     assert!(famine.1 > famine.0, "most steal rather than rob");

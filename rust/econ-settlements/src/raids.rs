@@ -5,13 +5,14 @@
 //! homes.
 
 use crate::chronicle::What;
-use crate::order::{Crime, For};
+use crate::order::Crime;
+use crate::payments::For;
 use crate::reach::{Map, NOWHERE};
 use crate::settings::Policing;
 use crate::settlement::Settlement;
 use crate::settlements::Settlements;
 use econ_agents::luck::{Ask, Luck};
-use econ_agents::{Country, Payment, Place};
+use econ_agents::{Country, Place};
 
 /// What a draw is for. (The council's are numbered below these.)
 #[derive(Clone, Copy)]
@@ -105,7 +106,7 @@ impl Settlements {
         let mut taken: Vec<(u32, u32, i64)> = Vec::new();
         self.list.iter_mut().for_each(|x| taken.append(&mut x.order.takings));
         for (place, person, coins) in taken {
-            self.list[place as usize].order.due.push((Payment { person, coins, lasting: false }, For::Loot));
+            self.list[place as usize].dues.give(person, coins, For::Loot);
         }
     }
 
@@ -180,7 +181,7 @@ impl Settlement {
             };
             let (coins, from, person) = one(0).max(one(1));
             let coins = (coins as f32 * s.takes) as i64;
-            if !robbed.contains(&from) && self.order.take(person, coins, For::Taken { place: home, by }) {
+            if !robbed.contains(&from) && self.dues.take(person, coins, For::Taken { place: home, by }) {
                 robbed.push(from);
                 all += coins;
             }

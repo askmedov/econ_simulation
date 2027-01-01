@@ -99,10 +99,15 @@ impl Settlements {
         for settlement in &mut all.list {
             settlement.stands[Building::Road as usize] = settlement.needed(Building::Road, &all.settings);
         }
+        let country_grown = country.settings().grown * 4;
         for (place, settlement) in country.places.iter_mut().zip(&mut all.list) {
             let grown = place.workers.iter().sum::<u32>() as f32;
             fit_trades(place, settlement.livings(grown, &all.settings));
             settlement.found_purse(place, usual, &all.settings);
+            if all.settings.governing.councils {
+                settlement.services.held = all.settings.services.held;
+                settlement.found_owners(place, country.quarter, country_grown, &all.settings);
+            }
             place.town = settlement.kind >= Kind::Town;
         }
         all
@@ -113,6 +118,12 @@ impl Settlements {
     pub fn conditions(&self, country: &Country, usual: &Conditions) -> Vec<Conditions> {
         let both = self.list.iter().zip(&country.places);
         both.map(|(settlement, place)| settlement.conditions(place, usual, &self.settings)).collect()
+    }
+
+    /// Sets the terms on which each place offers what it does (fees, tolls, food
+    /// in dear times), once it is known what the quarter is like.
+    pub fn serve(&mut self, conditions: &mut [Conditions]) {
+        self.list.iter_mut().zip(conditions).for_each(|(settlement, c)| settlement.serve(c, &self.settings));
     }
 
     /// Takes in what a quarter's living under these `conditions` has made of
@@ -128,6 +139,10 @@ impl Settlements {
         let given = share_out(&mut self.list, country.cores, seen.people(), |number, settlement, given| {
             let (place, answer) = (&seen.places[number], &seen.answers[number]);
             settlement.go_on(place, &conditions[number], answer, quarter, s);
+            // (each place at its own time of the year)
+            if (quarter + number as i32) % 4 == 0 {
+                settlement.invest(place, &conditions[number], quarter, seen.settings().grown * 4, s);
+            }
             given.extend(settlement.lose(&answer.left_office, place, quarter, &luck, &s.governing));
             if s.policing.crime {
                 settlement.tempt(seen, number, &conditions[number], said[number], &luck, &s.policing);

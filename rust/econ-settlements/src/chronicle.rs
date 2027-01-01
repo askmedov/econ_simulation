@@ -69,6 +69,15 @@ pub enum What {
     /// The first of its kind stands.
     Built(Building),
     KnownFor(Industry),
+    /// Most of the first of its kind belongs to somebody now, alone or with
+    /// others, who take a price for it.
+    Private {
+        what: Building,
+        who: Who,
+        alone: bool,
+    },
+    /// Food is laid in for bad years.
+    LaysInFood,
     /// It lost so many hundredths of its people in a year.
     Lost(u8),
     /// It has been governed like this for five years.
@@ -122,6 +131,13 @@ impl fmt::Display for Event {
             What::Became { kind, rose: false } => write!(f, "it is no more than a {}", kind.name()),
             What::Built(what) => write!(f, "the first {} stands", what.name()),
             What::KnownFor(industry) => write!(f, "it is known for its {}", industry.name()),
+            What::Private { what, who, alone: true } => {
+                write!(f, "{who} owns a {} now, and takes a price", what.name())
+            }
+            What::Private { what, who, .. } => {
+                write!(f, "{who} and others own a {} now, and take a price", what.name())
+            }
+            What::LaysInFood => write!(f, "food is laid in for bad years"),
             What::Lost(hundredths) => write!(f, "{hundredths}% of its people died or left within a year"),
             What::Governed(rule) => f.write_str(match rule {
                 Rule::Democracy => "the many have the say",
