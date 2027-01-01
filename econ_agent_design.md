@@ -1,10 +1,9 @@
 # People who each decide for themselves: a design
 
-Status: **steps 1 to 8 built** (section 11): people live, and decide
+Status: **steps 1 to 9 built** (section 11): people live, and decide
 on healers, saving, their trade, where to live, whom to marry, whether to have
 children, school, and how much to rest. The code is in
-`rust/econ-agents`. One more step, for living in settlements (9), is
-proposed in section 12 and not built. Written December 2026.
+`rust/econ-agents`. Written December 2026, last changed January 2027.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
@@ -288,8 +287,13 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 | Room with the healer and the teacher, and their fees | How many came, and the fees paid |
 | Homes to be had, and how many newcomers are let in | Who came and who left, and how many lodge with others |
 | How much illness is about, and danger: the share a plague or a war kills in the quarter | Births and deaths |
+| Coins to and from the homes of named people | What was paid and taken, and what couldn't be |
+| Food for those who can't buy it | How much was used, and how many people it reached |
+| How much a day's rest gives, and how fast grief passes | |
 
-- **Five trades:** farming, woodcutting, crafts, healing, teaching.
+- **Five trades:** farming, woodcutting, crafts, healing, teaching. Three more
+  (building, innkeeping, guarding) are there only where pay and openings for
+  them are handed in.
 - **Coins** come in as pay and go out as spending. The agents account for
   every one; where they go next is not their affair.
 - **A person's own family is built here:** marriage, children, sharing a
@@ -471,6 +475,8 @@ change.
    mind. Built; results below.
 8. **Being governed, and governing:** the levy, grievance, offices, and what
    life in a place offers. Built; results below.
+9. **What buildings and owners need:** coins to single homes, food for the poor,
+   better rest, comfort in grief, three more trades. Built; results below.
 
 With the first six the agents stand on their own. What else they need to live
 in settlements is in section 12. **Handled separately:** an economy
@@ -1139,9 +1145,9 @@ why; that memory is slower to reach here is a guess.
 - Hand in `levy`, and leave pay as it is. To lower pay as well would take it
   twice.
 - `earned` is what people got after the levy, `levied` what was taken.
-- **Nobody in office is paid for it.** Guards lose half their pay, and after some
-  years are less satisfied than their neighbours. To pay them takes coins to
-  single homes, which is step 9. Until then, few guards and short terms.
+- **Nobody in office is paid for it unless you do so.** Guards lose half their
+  pay, and after some years are less satisfied than their neighbours. Since step
+  9 they can be paid.
 - The average grievance stands in `place.usual.grievance`, and each person's in
   their record.
 
@@ -1154,7 +1160,128 @@ why; that memory is slower to reach here is a guess.
   others, because their lost pay weighed more than the office did. What leaving
   an office costs had to be set at more than twice my first guess.
 
-## 12. Living in settlements (steps 7 and 8 built, 9 proposed)
+### Step 9: what was built and measured (January 2027)
+
+All of it is handed in with the other conditions of a place, each quarter. Left
+as it is by default, it changes nothing.
+
+| Handed in | Usual | What it is |
+|---|---|---|
+| `payments` | None | For each: who, how many farthings (below 0 to take), and whether it is `lasting` |
+| `relief` | 0 | Food for so many grown people for the quarter |
+| `rest_gives` | 1 | How much a day's rest gives |
+| `comfort` | 1 | How many times as fast as usual grief passes |
+| `pay` and `openings` for building, innkeeping, guarding | 0 | As for the other trades |
+
+| Comes back | |
+|---|---|
+| `given`, `taken` | Farthings paid to homes and taken from them |
+| `unpaid` | What is left of payments that couldn't be made in full, and whose |
+| `relief_used`, `relieved` | Food used, in thousandths of a grown person's quarter, and how many people live in the homes that got some |
+
+**Coins to one home.** They come and go once pay is in and before anything is
+bought, in the order they are listed. Never more is taken than the home holds.
+Every coin is accounted for, each quarter. What is `lasting`, such as rent or
+wages, is reckoned with when people think about the years ahead; a gift or a fine
+isn't. Asked of 933 people living alone, what life would offer them:
+
+| 100 farthings a quarter in rent | A fine of 100 | Nothing | A gift of 100 | 100 a quarter in wages |
+|---|---|---|---|---|
+| 0.345 | 0.374 | 0.376 | 0.377 | 0.386 |
+
+**Guards can now be paid.** One in ten of those aged 20 to 45 made a guard, for
+five years:
+
+| | Coins a head at home | Satisfaction |
+|---|---|---|
+| Unpaid | 434 | 0.451 |
+| Paid 95 a quarter | 521 | 0.465 |
+
+**Food for the poor.** It goes to the hungriest homes first, until they are as
+well fed as the next, and then to all of these alike. It is eaten at once and
+can't be kept or sold. Two years with food at three times its price, and food
+for 5% of the people handed in:
+
+| Of each 100 people who died within five years | No famine | Famine | With relief |
+|---|---|---|---|
+| Poorest fifth | 11.3 | 25.5 | 16.3 |
+| Second fifth | 12.3 | 14.7 | 13.5 |
+| Richest fifth | 15.0 | 15.0 | 15.0 |
+
+Enough for 5% saves about two thirds of the poorest fifth who would have died
+of it. (`scripts/relief.txt`)
+
+**Better rest** pleases as the settlements' trial found, and draws people. With
+a day's rest giving half as much again:
+
+| | |
+|---|---|
+| Satisfaction at once | +0.009 |
+| After two years | +0.001 |
+| After six years | Nothing |
+| When it ends | -0.009, gone in some four years |
+| Came to such places in ten years | 1,547, against 201 as usual |
+| Left them | 172, against 370 |
+
+(For the last two rows one place in four had it, with room for all who came.)
+
+**Comfort in grief.** With `comfort` at 2, 20% of a great grief is left after a
+year, not 43%. Few grieve at any one time, so over a whole country it adds only
+about 0.001 to satisfaction.
+
+**Three more trades.** With work for one grown person in 50 in each, in every
+second place, they filled within ten years: 0.95% of all workers in each, out of
+1%. Three years after the work was gone, 0.05% were left. They must pay well
+above the land to fill (this was at 320 farthings): at 240, where crafts pay 220,
+fewer than half the places were taken.
+
+**Nothing new handed in changes nothing.** The run of 25 years with a danger,
+illness, lower pay and a levy comes out the same to the last printed digit. So do
+60 years of the settlements around these people; their code builds unchanged,
+and their own tests pass.
+
+**Speed.** As before, taking turns on the same machine: 130 to 137 ns a person
+with 500,000 people, before and after, and 134 ns with ten million against 133.
+
+| A quarter with | ns a person |
+|---|---|
+| Nothing new | 129 |
+| 1 in 20 people paid or charged | 133 |
+| Everybody paid or charged | 166 |
+| Famine | 212 |
+| Famine, with relief | 200 |
+
+One place of 200,000 people seems about 5% slower than before (on average 860 ns
+against 810, over six runs each that differ by more than that). Places of up to
+20,000 aren't. I haven't looked into why.
+
+**For whoever builds the places:**
+
+- **Name people by their number (`id`), in the place where they live.** Somebody
+  who died or moved away since is not found, and the payment comes back in
+  `unpaid`. `left_office` tells of those in office only, so owners must be
+  looked up.
+- **Hand in lasting payments every quarter.** People count on what was paid last,
+  and forget it once it stops.
+- **Coins paid here must come from somewhere.** The agents count them, but don't
+  check that what an owner gets was spent by somebody else.
+- **Who owns what, and who inherits it, is not in a person's record.** Mother,
+  father and spouse are, so an heir can be found.
+- **Guards can be had in two ways:** as an office (which takes a share of the
+  days of somebody who keeps their trade) or as a trade of their own.
+- In scripts: `relief 5%`, `rest x1.5`, `comfort x2`, `openings in building x2`.
+  Payments can't be scripted, as they name people.
+
+**Known limits:**
+
+- Who thinks of moving takes lasting payments to go along, in step with pay there.
+  That is right for rent from elsewhere and wrong for local wages; what keeps
+  somebody in office in place is the office.
+- Lodgers don't reckon with lasting payments, and nobody does when choosing whom
+  to marry. All get and pay them, though.
+- People don't hear of relief or comfort elsewhere, so neither draws anybody.
+
+## 12. Living in settlements (steps 7 to 9 built)
 
 Another session designs and builds settlements: places that grow by building
 and are run by councils of these people (`settlement_design.md` and
@@ -1261,7 +1388,7 @@ bytes. After that there is no more room.
 | Almshouse | Portions of food for those who can't buy it, the hungriest first; how many were used is told |
 | Tavern, green, bathhouse, feast days | How much a day's rest gives |
 | Church | How fast grief passes, and the same for rest |
-| Builders, innkeepers, guards | Up to three more trades. The tables have room for eight, and five are used |
+| Builders, innkeepers, guards | Three more trades, which fill the tables' room for eight |
 
 Better rest pleases those who live there for a few years at most, until they are
 used to it. With step 7 it also draws newcomers, for whom it is new. So it is a
@@ -1285,7 +1412,7 @@ reason to come more than a reason to be happy.
 
 ### In what order
 
-**Step 7 first, then step 8.** (Both are built.) Whether places grow hangs on it, whatever kind of council they
+**Step 7 first, then step 8, then step 9.** (All are built.) Whether places grow hangs on it, whatever kind of council they
 have, and the settlements' next steps are being tuned against how people move.
 Step 8 is needed for the settlements' step 3 (who has a say). Of step 9, coins to
 single homes are needed by then too; relief, rest and grief by their step 4; more
@@ -1300,5 +1427,6 @@ so.
 2. **How strong a grievance should be** (step 8). It is built beside satisfaction
    and not part of it. The numbers are guesses, to be set against how often
    places rise up once the settlements read it.
-3. **More trades?** Builders, innkeepers and guards could stay within crafts.
-   (Proposed: wait until a building needs them.)
+3. **When to use the new trades.** Builders, innkeepers and guards can stay within
+   crafts until the settlements hand in pay and openings for them. There is no
+   room for a ninth trade.

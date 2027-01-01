@@ -62,7 +62,7 @@ impl Default for Founding {
             widowed_a_year: 0.012,
             gone_by: 26,
             parents_here: 0.5,
-            trades: [0.70, 0.08, 0.17, 0.02, 0.03],
+            trades: [0.70, 0.08, 0.17, 0.02, 0.03, 0.0, 0.0, 0.0],
             healers_taught: 0.5,
             taught: 0.03,
             quarters_held: 2.5,

@@ -18,9 +18,11 @@ pub(crate) fn by_trade(of: &[f32; TRADES]) -> ByTrade {
     std::array::from_fn(|t| of.get(t).copied().unwrap_or(0.0))
 }
 
-/// How each trade is looked up to, 0 to 1, for what it pays.
+/// How each trade is looked up to, 0 to 1, for what it pays against the others
+/// that are there.
 pub(crate) fn esteem(pay: &[f32; TRADES]) -> ByTrade {
-    let usual = (pay.iter().sum::<f32>() / TRADES as f32).max(1.0);
+    let there = pay.iter().filter(|&&pay| pay > 0.0).count().max(1);
+    let usual = (pay.iter().sum::<f32>() / there as f32).max(1.0);
     by_trade(&pay.map(|p| p / (p + usual)))
 }
 
@@ -70,7 +72,7 @@ pub(crate) fn schooled<L: Lanes>(years: L, s: &Settings) -> L {
     years / (years + L::all(s.half_schooled))
 }
 
-/// From the share of their days they rest.
+/// From the share of their days they rest (times what a day of it gives).
 #[inline(always)]
 pub(crate) fn rested<L: Lanes>(rests: L, s: &Settings) -> L {
     rests / (rests + L::all(s.half_rested))
@@ -120,10 +122,11 @@ impl<L: Lanes> Measure<L> {
     /// the person is used to, half against the neighbours.
     #[inline(always)]
     pub fn together(&self, [security, family, standing, rest]: [L; 4], usual: &Usual) -> L {
+        let rests = usual.rest * usual.rest_gives;
         (self.weights[0] * judged(security, self.used[0], usual.security)
             + self.weights[1] * judged(family, self.used[1], usual.family)
             + self.weights[2] * judged(standing, self.used[2], usual.standing)
-            + self.weights[3] * judged(rest, self.used[3], usual.rest / (usual.rest + self.half_rested)))
+            + self.weights[3] * judged(rest, self.used[3], rests / (rests + self.half_rested)))
             * self.share
     }
 }

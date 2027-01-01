@@ -4,12 +4,18 @@ use crate::lanes::{Lanes, MOST};
 use crate::settings::OLDEST;
 
 /// Farming, woodcutting, crafts, healing, teaching.
-pub const TRADES: usize = 5;
+pub const TRADES: usize = 8;
 pub const FARMING: usize = 0;
 pub const WOODCUTTING: usize = 1;
 pub const HEALING: usize = 3;
 pub const TEACHING: usize = 4;
-pub const TRADE_NAMES: [&str; TRADES] = ["farming", "woodcutting", "crafts", "healing", "teaching"];
+/// These three are there only where somebody hands in pay and openings for them.
+/// (Until then craftsmen do their work.)
+pub const BUILDING: usize = 5;
+pub const INNKEEPING: usize = 6;
+pub const GUARDING: usize = 7;
+pub const TRADE_NAMES: [&str; TRADES] =
+    ["farming", "woodcutting", "crafts", "healing", "teaching", "building", "innkeeping", "guarding"];
 
 /// What somebody is busy with, besides working and resting: nothing, going to
 /// school, or (a child) learning a trade from a master.
