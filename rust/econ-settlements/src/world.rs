@@ -1,6 +1,7 @@
 //! People and the settlements they live in, quarter by quarter.
 
 use crate::settings::Settings;
+use crate::settlement::Settlement;
 use crate::settlements::Settlements;
 use econ_agents::{Conditions, Country, Script, Totals};
 
@@ -16,6 +17,9 @@ pub struct World {
     /// pay people and sell to them. (Fewer than none there means that more has
     /// come in than gone out since the start.)
     outside: i64,
+    /// Farthings that were taken and haven't come to anybody's home yet, or
+    /// never will, since whoever hid them is gone.
+    pub hidden: i64,
 }
 
 impl World {
@@ -24,7 +28,7 @@ impl World {
         let (usual, theirs) = (Conditions::default(), econ_agents::Settings::default());
         let mut country = Country::found(people, &settings.founding, theirs, &usual, seed, cores);
         let settlements = Settlements::around(&mut country, &usual, settings, seed);
-        let mut world = World { country, settlements, usual, script: Script::default(), outside: 0 };
+        let mut world = World { country, settlements, usual, script: Script::default(), outside: 0, hidden: 0 };
         world.outside = -world.country.coins() - world.purses();
         world
     }
@@ -38,17 +42,22 @@ impl World {
         let (raised, spent) = self.raised_and_spent();
         self.settlements.go_on(&mut self.country, &conditions);
         let (raised, spent) = (self.raised_and_spent().0 - raised, self.raised_and_spent().1 - spent);
+        self.hidden += totals.taken - totals.given - (raised - totals.levied);
         for (settlement, place) in self.settlements.list.iter().zip(&self.country.places) {
             assert_eq!(settlement.people as usize, place.people.len(), "people add up");
             assert!(settlement.lived_in <= settlement.homes, "everybody has a roof");
             assert_eq!(settlement.homes + settlement.fallen, place.founded_with + settlement.built, "homes add up");
             assert!(settlement.purse.coins >= 0, "a purse has no debts");
         }
-        assert_eq!(raised, totals.levied, "what is levied goes to the purses");
+        // What is taken from homes is fines or on its way to whoever took it.
+        assert!(self.hidden >= 0, "nobody is given what wasn't taken");
         // Outside they pay everybody in full, of which a part is levied. They
         // are paid for what people buy and for what purses have built.
-        self.outside += totals.spent + totals.unclaimed_coins + spent - (totals.earned + raised);
-        assert_eq!(self.country.coins() + self.purses() + self.outside, 0, "coins add up");
+        self.outside += totals.spent + totals.unclaimed_coins + spent - (totals.earned + totals.levied);
+        assert_eq!(self.country.coins() + self.purses() + self.hidden + self.outside, 0, "coins add up");
+        let on_its_way = |x: &Settlement| x.order.due.iter().map(|due| due.0.coins.max(0)).sum::<i64>();
+        let on_its_way: i64 = self.settlements.list.iter().map(on_its_way).sum();
+        assert!(on_its_way <= self.hidden, "nobody gets more than was taken");
         totals
     }
 

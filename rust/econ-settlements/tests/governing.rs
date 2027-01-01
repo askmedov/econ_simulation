@@ -40,9 +40,11 @@ fn left_free_for_a_century_one_few_and_many_all_come_to_rule_and_none_everywhere
         if year >= 20 {
             villages(&world).for_each(|(at, x)| _ = seen[at].insert(x.council.rule));
         }
-        if year >= 40 && year % 20 == 0 {
+        // (It takes some decades until there are robbers enough for guards, and
+        // guards enough for somebody to keep them.)
+        if year >= 60 && year % 10 == 0 {
             let [one, few, many] = [share(&world, &ONE), share(&world, &FEW), share(&world, &MANY)];
-            assert!((0.01..0.25).contains(&one), "{one} under one, in year {year}");
+            assert!((0.005..0.25).contains(&one), "{one} under one, in year {year}");
             assert!((0.08..0.50).contains(&few), "{few} under a few, in year {year}");
             assert!((0.40..0.90).contains(&many), "{many} under many, in year {year}");
         }
@@ -50,18 +52,19 @@ fn left_free_for_a_century_one_few_and_many_all_come_to_rule_and_none_everywhere
     let changed = seen.iter().filter(|seen| seen.len() > 1).count() as f32 / villages(&world).count() as f32;
     assert!(changed > 0.3, "{changed} of them have changed");
     // By somebody's doing: some keep the guards, are followed by a child, or are
-    // thrown out.
+    // thrown out. (Countries differ much: of six, 20 to 79 seized power in a
+    // century, 2 to 14 heirs followed, and 6 to 33 risings won.)
     let count = |is: fn(&What) -> bool| {
         let events = world.settlements.list.iter().flat_map(|x| &x.chronicle);
         events.filter(|event| is(&event.what)).count()
     };
-    assert!(count(|what| matches!(what, What::SeizedPower(_))) > 20);
-    assert!(count(|what| matches!(what, What::WentHome(_))) > 20);
-    assert!(count(|what| matches!(what, What::Heir { .. })) > 2);
+    assert!(count(|what| matches!(what, What::SeizedPower(_))) > 10);
+    assert!(count(|what| matches!(what, What::WentHome(_))) > 100);
+    assert!(count(|what| matches!(what, What::Heir { .. })) > 0);
     let risings = count(|what| matches!(what, What::Rose { won: true, .. }));
-    // (a village rises once in several generations)
+    // (a village rises once in many generations)
     let a_village = villages(&world).count() as f32 * 100.0 / risings as f32;
-    assert!((100.0..1000.0).contains(&a_village), "every {a_village} years");
+    assert!((300.0..5000.0).contains(&a_village), "every {a_village} years");
 }
 
 #[test]
@@ -123,7 +126,8 @@ fn councils_do_not_much_worse_than_the_fixed_rule_and_differ_more() {
 
 #[test]
 fn those_in_office_are_people_of_the_place_and_nobody_else_holds_one() {
-    let mut world = found(60_000, 3, |s| s.governing.raiders = 0.1);
+    // (with more crime than usual, so that there are more guards)
+    let mut world = found(60_000, 3, |s| s.policing.conscience = 0.005);
     for _ in 0..15 {
         live(&mut world, 1);
         for (x, place) in world.settlements.list.iter().zip(&world.country.places) {
@@ -192,17 +196,4 @@ fn whoever_is_thrown_out_does_not_sit_again_for_a_generation() {
         }
     }
     assert!(out.len() > 10, "{} councils were thrown out", out.len());
-}
-
-#[test]
-fn guards_keep_most_of_the_danger_away_when_raiders_come() {
-    // Everywhere all the time, so that it can be seen in a few years.
-    let deaths = |helps: f32| {
-        let mut world = found(60_000, 1, |s| {
-            (s.governing.raiders, s.governing.guards_help, s.governing.raiders_kill) = (1.0, helps, 0.01);
-        });
-        (0..20).map(|_| world.live_a_quarter().deaths).sum::<u64>() as f32
-    };
-    let (guarded, not) = (deaths(0.8), deaths(0.0));
-    assert!(guarded < 0.85 * not, "{guarded} deaths with guards who help, {not} with some who don't");
 }

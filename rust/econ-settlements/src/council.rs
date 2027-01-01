@@ -27,8 +27,10 @@ pub struct Council {
     pub captain: u32,
     pub ruled: bool,
     pub guards: u32,
-    /// Years that raiders will still be about.
-    pub danger: u8,
+    /// How many of them are wanted against robbers and thieves; and the most
+    /// there have been since somebody came to lead them.
+    pub against_crime: u32,
+    pub muster: u32,
     /// What it is called, and since which quarter; and what it has looked like
     /// lately, for how many years.
     pub rule: Rule,
@@ -63,7 +65,8 @@ impl Default for Council {
             captain: NOBODY,
             ruled: false,
             guards: 0,
-            danger: 0,
+            against_crime: 0,
+            muster: 0,
             rule: Rule::default(),
             since: 0,
             lately: (Rule::default(), 0),
@@ -88,7 +91,6 @@ pub(crate) type Given = (u32, u8);
 /// What a draw is for.
 #[derive(Clone, Copy)]
 enum Draw {
-    Raiders,
     Stands,
     Backed,
     Bold,
@@ -119,8 +121,16 @@ pub struct Seat {
 impl Seat {
     /// How much of what they weigh is their own good; the rest is that of those
     /// who back them.
-    fn own(&self) -> f32 {
+    pub(crate) fn own(&self) -> f32 {
         self.say / self.weight
+    }
+
+    pub(crate) fn caution(&self) -> f32 {
+        of_255(self.traits[CAUTION])
+    }
+
+    pub(crate) fn attachment(&self) -> f32 {
+        of_255(self.traits[ATTACHMENT])
     }
 
     /// What something is worth to them, by what it is worth to them alone and
@@ -131,8 +141,8 @@ impl Seat {
 }
 
 /// What a little less of something, or more, is worth to somebody: the levy,
-/// illness, dear food, dear goods, and work for craftsmen.
-type Worth = [f32; 5];
+/// illness, dear food, dear goods, work for craftsmen, and danger.
+type Worth = [f32; 6];
 
 /// What people answered, when they were last asked what things are worth to
 /// them.
@@ -171,6 +181,13 @@ impl Council {
 
     fn force_counts(&self, s: &Governing) -> f32 {
         self.weights.unwrap_or(s.weights)[Source::Force as usize]
+    }
+
+    /// How much of a levy somebody who sits would rather pay than bear a
+    /// certain danger to people's lives.
+    pub(crate) fn danger_worth(&self, x: &Seat) -> f32 {
+        let weighs = |of: usize| x.weighs(of, &self.asked.others);
+        (weighs(DANGER) / weighs(LEVY).max(1e-3)).min(200.0)
     }
 
     fn nobody_rules(&mut self) {
@@ -260,6 +277,7 @@ impl Settlement {
             self.settle_levy(s);
             let before = std::mem::take(&mut self.council);
             self.council.weights = before.weights;
+            self.order.hard = s.policing.held.unwrap_or(0.0);
             if !before.sits() && before.captain == NOBODY {
                 return Vec::new();
             }
@@ -271,14 +289,14 @@ impl Settlement {
         self.council.risen *= 1.0 - g.risen_fades;
         self.council.thrown_out.retain(|x| x.1 > quarter);
 
-        let raiders = self.kind >= Kind::Village && draw(luck, number as u32, Draw::Raiders) < g.raiders;
+        // (what those who have sat till now would say)
+        let wanted = self.agree_on_guards(place.workers.iter().sum::<u32>() as f32, s);
         let their_turn = (quarter / 4 + number as i32) % g.sits_for == 0;
         let c = &self.council;
         let hears_all = their_turn
             || !c.sits()
             || c.hears_all
-            || c.danger > 0
-            || raiders
+            || wanted.0.abs_diff(c.guards) > (c.guards / 2).max(2)
             || self.may_rise(place, g)
             || !c.asked.holds(conditions);
         if !hears_all {
@@ -298,7 +316,7 @@ impl Settlement {
             say = Say::of(place, quarter, grown_from, &self.council.remembered(g), g);
         }
         self.call_it(say.rule, quarter, g);
-        self.look_out(place, raiders, quarter, luck, g);
+        self.stand_down(place, wanted.0, &say, quarter, luck, g);
 
         let seated = self.elect(place, &say, luck, g);
         if seated.is_empty() {
@@ -306,7 +324,8 @@ impl Settlement {
             return say.officials.iter().map(|&number| (number, NO_OFFICE)).collect();
         }
         self.ask_around(country, number, conditions, &seated, luck);
-        let guards = self.agree_on_guards(say.numbers.len() as f32, g);
+        let (guards, against_crime) = self.agree_on_guards(say.numbers.len() as f32, s);
+        self.council.against_crime = against_crime;
         self.decide(place, guards, s);
         self.appoint_captain(place, &seated, guards, quarter, g);
         self.give_offices(place, &say, &seated, guards, quarter, luck)
@@ -327,25 +346,23 @@ impl Settlement {
         }
     }
 
-    /// Raiders come, now and then; and once they are gone, whoever leads the
-    /// guards sends them home, or doesn't.
-    fn look_out(&mut self, place: &Place, raiders: bool, quarter: i32, luck: &Luck, s: &Governing) {
-        if self.council.danger > 0 {
-            self.council.danger -= 1;
-            if self.council.danger == 0 && !self.council.ruled {
-                let Some(captain) = place.people.iter().find(|p| p.id == self.council.captain) else { return };
-                let who = Who::of(captain, quarter);
-                if self.council.force_counts(s) > 0.0 && is_bold(captain, luck, s) {
-                    self.council.ruled = true;
-                    self.tell(quarter, What::SeizedPower(who));
-                } else {
-                    self.council.captain = NOBODY;
-                    self.tell(quarter, What::WentHome(who));
-                }
-            }
-        } else if raiders {
-            self.council.danger = s.raiders_stay;
-            self.tell(quarter, What::Raiders);
+    /// Once there is little left for the guards to do, whoever leads them sends
+    /// them home, or doesn't, if they think that they have enough of them.
+    fn stand_down(&mut self, place: &Place, wanted: u32, say: &Say, quarter: i32, luck: &Luck, s: &Governing) {
+        let c = &self.council;
+        if c.captain == NOBODY || c.ruled || 2 * wanted >= c.muster {
+            return;
+        }
+        let here = |number: u32| place.people[number as usize].id == c.captain;
+        let Some(at) = say.numbers.iter().position(|&number| here(number)) else { return };
+        let captain = &place.people[say.numbers[at] as usize];
+        let who = Who::of(captain, quarter);
+        if say.say[at] >= s.enough_to_rule && is_bold(captain, luck, s) {
+            self.council.ruled = true;
+            self.tell(quarter, What::SeizedPower(who));
+        } else {
+            (self.council.captain, self.council.muster) = (NOBODY, 0);
+            self.tell(quarter, What::WentHome(who));
         }
     }
 
@@ -359,8 +376,8 @@ impl Settlement {
         for &(wants, at) in &say.may_sit {
             let at = at as usize;
             let (p, has) = (&place.people[say.numbers[at] as usize], say.say[at]);
-            let thrown_out = || self.council.thrown_out.iter().any(|x| x.0 == p.id);
-            if wants + draw(luck, p.id, Draw::Stands) <= 1.0 || thrown_out() {
+            let may_not = || self.council.thrown_out.iter().any(|x| x.0 == p.id) || self.order.robbers.contains(&p.id);
+            if wants + draw(luck, p.id, Draw::Stands) <= 1.0 || may_not() {
                 continue;
             }
             let rules = self.council.ruled && p.id == self.council.captain;
@@ -378,34 +395,32 @@ impl Settlement {
         let seat = |&(_, at): &(f32, usize)| {
             let p = &place.people[say.numbers[at] as usize];
             let (traits, schooling) = (p.traits(), p.schooling);
-            Seat { id: p.id, say: say.say[at], weight: say.say[at] + behind, traits, schooling, worth: [0.0; 5] }
+            Seat { id: p.id, say: say.say[at], weight: say.say[at] + behind, traits, schooling, worth: [0.0; 6] }
         };
         self.council.seats = best.iter().map(seat).collect();
         self.council.seats.iter().for_each(|seat| has_sat(&mut self.council.sat, seat.id));
         best.into_iter().map(|(_, at)| say.numbers[at] as usize).collect()
     }
 
-    /// Guards are hired against raiders, and kept against one's own people.
-    fn agree_on_guards(&self, grown: f32, s: &Governing) -> u32 {
-        let c = &self.council;
-        if self.kind < Kind::Village && !c.held_by_force(s) {
-            return 0;
+    /// Guards are hired against robbers and thieves, and kept against one's own
+    /// people. Gives back how many there are to be, and how many of them for the
+    /// former.
+    fn agree_on_guards(&self, grown: f32, s: &Settings) -> (u32, u32) {
+        let (c, g) = (&self.council, &s.governing);
+        if !c.sits() || self.kind < Kind::Village && !c.held_by_force(g) {
+            return (0, 0);
         }
-        let asks = |x: &Seat| {
-            let share = match c.danger > 0 {
-                true => s.guards_in_danger,
-                false if c.ruled && x.id == c.captain => s.ruler_keeps,
-                false => 0.0,
+        let asks = |keeps: bool| {
+            let share = |x: &Seat| {
+                let least = if keeps && c.ruled && x.id == c.captain { g.ruler_keeps } else { 0.0 };
+                self.guards_worth_having(x, grown, s).max(least)
             };
-            (share * grown * (0.6 + 0.8 * of_255(x.traits[CAUTION])), x.weight)
+            let wants = |x: &Seat| (share(x) * grown * (0.6 + 0.8 * x.caution()), x.weight);
+            agreed(c.seats.iter().map(wants).collect()).round() as u32
         };
-        let guards = agreed(c.seats.iter().map(asks).collect()).round() as u32;
+        let (guards, against_crime) = (asks(true), asks(false));
         // (even a hamlet held by force has a few)
-        if c.held_by_force(s) {
-            guards.max(3)
-        } else {
-            guards
-        }
+        (if c.held_by_force(g) { guards.max(3) } else { guards }, against_crime)
     }
 
     /// What they settle for the year: which buildings are worth their cost, how
@@ -465,7 +480,14 @@ impl Settlement {
         // (Held to less, they have to do without.)
         let levy = self.purse.held.unwrap_or(levy);
         let court = court.min((levy - for_works - for_guards).max(0.0));
-        let on_themselves = court + if c.danger > 0 { 0.0 } else { for_guards };
+        let against_their_own = 1.0 - c.against_crime as f32 / guards.max(c.against_crime).max(1) as f32;
+        let on_themselves = court + for_guards * against_their_own;
+
+        // How hard a hand they would have. (Customs change slowly.)
+        let wants = |x: &Seat| (self.hardness_wanted(x, grumbles, dreads, &s.policing), x.weight);
+        let hard = agreed(c.seats.iter().map(wants).collect()) - self.order.hard;
+        let by = s.policing.changes;
+        self.order.hard = s.policing.held.unwrap_or(self.order.hard + hard.clamp(-by, by));
         self.council.court = court;
         self.council.on_themselves = if levy > 0.0 { (on_themselves / levy).min(1.0) } else { 0.0 };
         self.purse.levy = levy;
@@ -497,9 +519,10 @@ impl Settlement {
         }
     }
 
-    /// How angry a grievance makes people here.
+    /// How angry a grievance makes people here: more where much of what is
+    /// levied isn't given back, and where they are punished hard.
     fn angers(&self, s: &Governing) -> f32 {
-        s.anger * (s.levy_alone + self.council.on_themselves)
+        s.anger * (s.levy_alone + self.council.on_themselves + s.hard_rouses * self.order.hard)
     }
 
     /// Whether enough may have had enough for it to be worth going over
@@ -519,6 +542,7 @@ impl Settlement {
             return false;
         }
         let guards = self.council.guards as f32 / n * self.council.force_counts(s);
+        let fear_of_guards = s.fear_of_guards * (0.5 + self.order.hard);
         let ready = say.numbers.iter().zip(&say.say).filter_map(|(&number, say)| {
             let p = &place.people[number as usize];
             let no_say = 1.0 - 0.8 * (say * n).min(1.0);
@@ -531,7 +555,7 @@ impl Settlement {
         let ready: Vec<(f32, f32)> = ready.collect();
         let mut joined = 0.0;
         for _ in 0..8 {
-            let risk = s.fear_of_guards * guards / (0.1 + joined);
+            let risk = fear_of_guards * guards / (0.1 + joined);
             let joins = ready.iter().filter(|(ready, fears)| ready * (1.0 + 2.0 * joined) > 1.0 + risk * fears);
             joined = joins.count() as f32 / n;
         }
@@ -568,7 +592,7 @@ impl Settlement {
                 }
             }
             self.council.nobody_rules();
-        } else if self.council.captain == NOBODY {
+        } else if self.council.captain == NOBODY && (guards >= s.led_from || held_by_force) {
             // One of their own leads the guards: whoever most are behind, of
             // those who are still up to it.
             let fit = |seat: usize| place.people[seated[seat]].years(quarter) < 55;
@@ -577,7 +601,7 @@ impl Settlement {
             let most = (0..seated.len()).max_by(|&a, &b| more(weight(a), weight(b)).then(b.cmp(&a)));
             let captain = &place.people[seated[most.expect("somebody sits")]];
             self.council.captain = captain.id;
-            self.council.ruled = held_by_force;
+            (self.council.ruled, self.council.muster) = (held_by_force, guards);
             self.tell(quarter, What::Captain(Who::of(captain, quarter)));
         }
     }
@@ -625,12 +649,14 @@ impl Settlement {
                 break;
             }
             let p = &place.people[number];
-            if p.office == NO_OFFICE && p.caution < 160 && fit(p) && !sits(number) {
+            let may = !sits(number) && !self.order.robbers.contains(&p.id);
+            if p.office == NO_OFFICE && p.caution < 160 && fit(p) && may {
                 given.push((number as u32, GUARD));
                 left -= 1;
             }
         }
         self.council.guards = guards - left;
+        self.council.muster = self.council.muster.max(self.council.guards);
         given
     }
 
@@ -649,6 +675,7 @@ const ILLNESS: usize = 1;
 const FOOD: usize = 2;
 const GOODS: usize = 3;
 const CRAFT: usize = 4;
+const DANGER: usize = 5;
 
 // Of `Person::traits`.
 const CAUTION: usize = 1;
@@ -670,8 +697,8 @@ fn luck_of_opinion(luck: &Luck, id: u32, what: Building) -> f32 {
 }
 
 impl Settlement {
-    /// What a little less levy, illness, dear food and dear goods, and better
-    /// paid crafts, would be worth to each who sits, and to some others on
+    /// What a little less levy, illness, dear food, dear goods and danger, and
+    /// better paid crafts, would be worth to each who sits, and to some others on
     /// average. (All that is built changes one of these, so each is asked about
     /// only once.)
     fn ask_around(&mut self, country: &Country, number: usize, conditions: &Conditions, seated: &[usize], luck: &Luck) {
@@ -692,6 +719,7 @@ impl Settlement {
             (Conditions { food_price: food, ..now.clone() }, by(now.food_price, food)),
             (Conditions { goods_price: goods, ..now.clone() }, by(now.goods_price, goods)),
             (Conditions { pay: crafts, ..now.clone() }, 0.1),
+            (Conditions { danger: now.danger + 0.002, ..now.clone() }, -0.002),
         ];
         let worth = |who: Range<usize>| -> Worth {
             let offers = |conditions: &Conditions| prospects.under(conditions, who.clone()).iter().sum::<f32>();
@@ -724,7 +752,7 @@ mod tests {
 
     /// Somebody with a part of the say, who is neither careful nor thrifty.
     fn seat(id: u32, say: f32, weight: f32, ambition: u8) -> Seat {
-        let worth = [0.03, 0.015, 0.02, 0.01, 0.05];
+        let worth = [0.03, 0.015, 0.02, 0.01, 0.05, 2.5];
         Seat { id, say, weight, traits: [128, 128, 128, 128, 100, ambition], schooling: 16, worth }
     }
 

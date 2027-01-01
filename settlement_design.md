@@ -2,13 +2,14 @@
 
 Status: **steps 1 to 3 of 7 are built** (`rust/econ-settlements`, December 2026
 and January 2027): the places themselves, the industries they stand by, a purse
-that builds and repairs, and councils of real people. Sections 16 to 18 have
+that builds and repairs, and councils of real people. So are crime, guards and
+punishment, with a stand-in for who turns to crime. Sections 16 to 18 and 20 have
 what each step does and what came of it. The rest is still a design.
 
 - **Decided** marks what the user has settled. The rest is proposed, and open
   to change.
 - Every number is a starting guess to calibrate, except those said to be
-  measured (sections 11, 12 and 16 to 18).
+  measured (sections 11, 12, 16 to 18 and 20).
 - The people are designed and built apart from this, in `econ_agent_design.md`
   and the crate `rust/econ-agents`, by another session. "The agents" below
   means them.
@@ -46,6 +47,9 @@ them: a council whose only care is life in their own place.
     say of them is only a record of what was thought or built then.
 12. **Raiders are no natural disaster** (1 January 2027). They come from the most
     disgruntled of the people themselves: it is crime (section 19).
+13. **Harsh rulers have much stronger policing and punishment** (1 January 2027),
+    and that must be accounted for by itself (section 20). Who turns to crime is
+    the agents' part.
 
 ## 2. The kinds
 
@@ -234,7 +238,7 @@ only this: everybody grown has a **say**, some more than others. "Democracy" and
 | **Wealth** | By what they own | Wealth gathers in few hands; the purse borrows from them | Fortunes are split or lost |
 | **Learning** | By schooling | There is more to write down: a larger place, a fuller purse | Few can read |
 | **Family** | Those who have sat, and half of it to their children | The same families keep sitting | They lose their seats (over about 30 years) |
-| **Force** | Whoever commands the armed men | Guards are hired against raiders | Guards are sent home, or thrown out |
+| **Force** | Whoever commands the armed men | Guards are hired against robbers | Guards are sent home, or thrown out |
 
 Each source is as strong as what stands behind it in the simulation: how many
 meet, who owns what, who sat when, how many guards are paid. A person's say is
@@ -335,7 +339,7 @@ So "what if this town were a dictatorship?" is a paired run: the same people and
 the same luck, once held and once free. Ready names (`democracy`,
 `aristocracy`, `dictatorship`, `merchants`, `scholars`) are only shorthand for
 these five numbers. (A place held as a dictatorship is given a captain and a few
-guards to begin with, since without raiders nobody would command any.)
+guards to begin with, since without robbers nobody would command any.)
 
 ## 7. How settlements begin and end
 
@@ -390,7 +394,7 @@ and leaves it as it is, but for the few small things listed below.
 | Healer, hospital, school | Room and fees; the council pays the difference |
 | Levy | The share of pay that is levied, by itself (since the agents' step 7), so that people can hold it against those who govern |
 | Who has a say, and who sits | Read from the people of the place. Who holds an office is written into the person (since their step 8) |
-| Raiders | Danger (new in the agents' step 6) |
+| Robbers | Danger (new in the agents' step 6), and what is taken from homes as payments (since their step 9) |
 
 **Would need something small from the agents' session:**
 
@@ -398,7 +402,8 @@ and leaves it as it is, but for the few small things listed below.
 |---|---|---|
 | Found a country with empty sites in it | It makes places of any size but none that is empty. (Step 1 does without) | 5 |
 | How much a day's rest gives, by place | Entertainment. One number a place; no new field in a person | 4 |
-| Coins paid into or taken from one home (the agents' step 9, built in a pull request of its own and not merged yet) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse. Without it nobody can grow rich (section 12), and rule by merchants doesn't come about (section 18) | 3, left out |
+| Coins paid into or taken from one home (**there since the agents' step 9;** used for theft, loot and fines) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse. Without it nobody can grow rich (section 12), and rule by merchants doesn't come about (section 18) | 3, left out |
+| Who steals, who lives by robbery, and doing to named people what they are sentenced to | In place of section 20's stand-in. Designed as the agents' step 10 | Next |
 | Movers hear of health, healers, rest and danger, not only pay, prices and homes | In the trial 30% less illness drew nobody, and nobody flees a plague | 4 |
 | Where places lie, handed in | Now a square grid. Roads and rivers need a real map | 5 |
 
@@ -567,9 +572,10 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    settlements live by. **Built (section 17).**
 3. **Who has a say:** councils of real people, seats and votes, guards, seizing
    power and rising up, leaning and holding. The chronicle. **Built (section
-   18),** but for owners of mills and taverns, which need the agents' step 9.
-   **Then crime in place of raiders (section 19):** first what people do, in the
-   agents' crate, then bands, guards and courts here. Not built.
+   18),** but for owners of mills and taverns.
+   **Then crime in place of raiders (section 19), with policing and punishment.
+   Built here (section 20),** with a stand-in for who turns to crime until the
+   agents' step 10.
 4. **Entertainment:** taverns, greens and feast days, fairs, and movers who hear
    of them. (It was to have churches, war and walls too. See decision 11.)
 5. **New settlements:** roads and travellers, roadside houses, hamlets, ruins.
@@ -579,14 +585,12 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 
 ## 15. Still open
 
-1. **Crime in place of raiders** is designed (section 19), not built. Until it is,
-   step 3's raiders stay as a stand-in. Without them nobody hires guards, so
-   nobody can seize power: left free for a century, 72% of villages and towns are
-   then democracies, 28% aristocracies and none dictatorships, nobody rises, and
-   1.0% of pay is levied, not 1.6% (4 runs of 50,000 people).
+1. **Who turns to crime** is a stand-in's work until the agents' step 10 is built.
+   Then `tempted.rs` goes, and everything in section 20 has to be measured again,
+   above all whether crime still feeds itself slowly.
 2. **Owning things.** Rule by the rich needs people to own what earns: mills,
    taverns, rented houses, in time land. Coins must then reach single homes,
-   which the agents' step 9 makes possible. It is built, and not merged yet.
+   which the agents' step 9 makes possible. Nothing uses it for this yet.
 3. **More to choose from.** Everything a council can build so far is well worth
    its cost, so all of them build much the same (section 18). Step 4's taverns,
    greens and fairs should be the first real choices.
@@ -816,6 +820,9 @@ only, so there is room to spread the work before councils add to it.
 
 ## 18. Step 3 as built (January 2027)
 
+(As it was then. Raiders still came by chance, and a captain could rule with fewer
+guards. Section 20 replaced both, so a run today comes out differently.)
+
 ```
 cargo run --release -p econ-settlements -- run --people 1m --years 200 --chronicle 0
 cargo run --release -p econ-settlements -- run --government dictatorship
@@ -981,6 +988,8 @@ against raiders; and those thrown out.
 
 ## 19. Crime in place of raiders (a design, January 2027)
 
+(As it was designed. Section 20 has what was built, and where this was wrong.)
+
 **Decided:** raiders shouldn't just happen, like a bad harvest. They come from the
 most disgruntled of the people themselves. The rest of this section is proposed.
 
@@ -1114,3 +1123,156 @@ threshold for robbery.
 | Governments | Still one, few and many; about one place in ten under one ruler, and no chain of dictatorships that never ends |
 | Coins and people | Add up every quarter |
 | Speed | A person's quarter no slower than now in ordinary times |
+
+## 20. Policing and punishment as built (January 2027)
+
+**Decided:** harsh rulers usually have much stronger policing and punishment, so that
+has to be accounted for by itself. And who turns to crime is the agents' to decide;
+their session builds it (step 10 of their design).
+
+So the settlements now have all of their side of section 19: guards, courts,
+punishment, bands and raids. For who turns to crime they have a **stand-in**
+(`tempted.rs`), to be thrown away once the agents decide it themselves.
+
+```
+cargo run --release -p econ-settlements -- run --people 250k --years 150
+cargo run --release -p econ-settlements -- run --no-crime
+cargo run --release -p econ-settlements -- run --punishment 100
+cargo run --release -p econ-settlements -- run --government dictatorship
+```
+
+A run ends with a table of crime, by who keeps order. `--punishment` holds all
+places equally hard, from 0 to 100. In the settings, `policing` has the rest. To tell
+what policing does from what the ruler does, set `guards_catch` (guards catch nobody)
+or `changes` (punishment never gets harder) to 0.
+
+### Nobody is set to be harsh
+
+It follows from who decides, as the levy does:
+
+| | Goes up with | Goes down with |
+|---|---|---|
+| **Guards** | What crime costs those with a say, in coins and in danger. For one ruler also what keeps them in power | What guards cost, half a worker's pay each. At most 5% of the grown |
+| **Hardness,** 0 to 1 | What crime costs them; their own share of the say, times how much people grumble, for fear keeps people down | That those who are punished are *their own people*. It weighs most with councils of many, and with those attached to the place |
+
+Hardness moves by 0.2 a year at most. People hold it against those who govern: it
+adds to the anger behind a rising.
+
+### Who is caught
+
+- **Thieves, by their neighbours,** in places small enough to know each other. But
+  people who resent those who govern tell them nothing.
+- **Thieves, by guards,** the more of them there are for each person. So a hated ruler
+  loses the first way, and makes up for it with the second.
+- **Robbers, on a raid,** mostly when guards drive them off; and **at home,** where
+  guards look for them.
+
+### What is done to them
+
+| Hardness | A thief | A robber |
+|---|---|---|
+| 0 | Pays back what was taken | Is banished for ten years |
+| 0.5 | Pays twice that; nearly half are flogged | Three in eight are hanged, the rest banished |
+| 1 | Half are hanged; the rest pay three times that and are flogged | Is hanged |
+
+### Bands and raids
+
+Robbers who use the same market meet there. They go out alone or in bands of up to
+12, to where there is much to take and little to fear, up to six steps away, but never
+where one of them lives. What they take goes to their homes the next quarter. Word of
+what robbery brings, and of who was caught, goes round each market, and fades.
+
+### What came of it
+
+**The same villages, held to one way of governing** (every third village, 8 runs of
+50,000 people, the last 40 of 50 years):
+
+| Who decides | Hardness | Guards, of the grown | Grievance | Robbers living there, of 1,000 grown | Thefts a year, of 1,000 grown | Raids on a village in a century |
+|---|---|---|---|---|---|---|
+| Many | 0.00 | 0.1% | 0.015 | 0.2 | 0.3 | 5.4 |
+| A few | 0.01 | 0.1% | 0.027 | 0.8 | 1.1 | 5.6 |
+| **One** | **0.90** | **3.8%** | **0.102** | **0.0** | **0.0** | **0.0** |
+| One, but guards catch nobody | 0.91 | 3.9% | 0.107 | 8.0 | 0.5 | 16.9 |
+| One, but punishment stays mild | 0.00 | 3.6% | 0.094 | 0.0 | 2.6 | 0.0 |
+| One, with neither | 0.00 | 3.8% | 0.097 | 6.1 | 33 | 9.4 |
+
+- **You were right that it has to be accounted for.** A ruler makes people seven times
+  as resentful as a council of many. By itself that would breed some 35 times the
+  robbers and 100 times the thefts. Policing and punishment bring both to nearly
+  nothing.
+- **They do different work.** Guards stop robbery. Hard punishment stops theft.
+- **Nobody told them to be harsh.** The levy, the guards and the hardness all come
+  from a ruler weighing what is best for the ruler.
+- **Order has its price:** a levy of 4.6%, not 0.9%, and 6% fewer people (565 a
+  village, not 600).
+- So **section 19 was wrong that hard rulers breed robbers.** They breed people who
+  would be robbers.
+
+**Left free** (one country of 250,000, over 150 years):
+
+| | Hardness | Guards, of the grown | Robbers, of 1,000 grown | Thefts a year, of 1,000 grown | Raids in a century |
+|---|---|---|---|---|---|
+| No guards (82%) | 0.01 | 0 | 0.7 | 0.8 | 5 |
+| Under 1% guards (6%) | 0.06 | 0.5% | 0.3 | 0.6 | 19 |
+| 1% or more, under a council (9%) | 0.20 | 2.2% | 0.4 | 0.3 | 52 |
+| Ruled by one (4%) | 0.59 | 4.0% | 0.0 | 0.2 | 0 |
+
+- **Those with guards under a council are raided most** because they hire guards
+  where raids are common, not the other way round. That guards do help shows in the
+  table before.
+- **When a ruler has just gone,** the anger is still there and the guards aren't. Places
+  still known as dictatorships have 2.1 robbers in 1,000 grown, though those with a
+  ruler have none.
+- **One ruler is rarer than before:** 3 to 6% of villages and towns after 150 years in
+  countries of 60,000, and 5 to 12% after 200 years in countries of 100,000. Most
+  captains go home.
+
+**A famine** (food at twice, then three times its price; 6 runs of 50,000):
+
+| Year | Robbers, of 1,000 grown | Thefts a year, of 1,000 grown | Places ruled by one, of about 80 |
+|---|---|---|---|
+| Before | 0.4 | 0.6 | 0.5 |
+| First | 39 | 195 | 0.3 |
+| Second | 15 | 1,268 | 0.2 |
+| First after | 0.9 | 13 | 0.2 |
+| Third after | 0.1 | 0.1 | **30** |
+| Thirteenth after | 1.0 | 0.2 | 21 |
+
+Crime is gone within two years. The rulers aren't: guards hired against the wave end up
+as the captains' own, and a good third of the villages are ruled by one three years
+later.
+
+### Worth knowing
+
+- **Crime feeds itself, slowly.** Guards cost a levy, some captains keep them, and both
+  anger people. Without crime 2 in 1,000 adults have had enough, and that doesn't
+  change in 200 years. With it they become 25 to 50, and robbers go from about 0.3 to
+  between 1 and 3 in 1,000. Of two countries of 100,000 followed closely, one levelled
+  off after some 80 years and the other was still rising after 200. To be watched
+  once the agents decide for themselves.
+- **It is finely balanced.** Conscience at 0.008 or 0.006, or a captain who can rule
+  with slightly fewer guards, was the difference between 5% and 25% under one ruler after
+  150 years. The numbers were chosen for a country that stays mixed. They aren't
+  measured from anything.
+- **Different from section 19, after trying it:** people think of crime from 0.12 of
+  having had enough, not 0.25 (else nobody ever does in quiet times); caution counts in
+  fear, not in conscience; nobody is quite without fear; robbery must be better than
+  stealing, not only than work (else a tenth of all adults rob in a famine); and
+  somebody can rob alone.
+- **Speed: crime costs too much as it is.** With it the settlements add 21% to the agents'
+  time, without it 6.5%. Of the difference, over half is only reading through everybody
+  once more, which the stand-in must do and the agents needn't. The aim of 5% is still
+  missed without it too.
+- **What the stand-in can't do:** robbers keep their trade and pay beside it; those
+  hanged or banished live on and only rob no more; those flogged come to no harm. The
+  agents' step 10 has all three, and then the `hanged` column will be real deaths.
+- **Left out:** a raid endangers everybody in the place alike, not those who are
+  robbed; no council weighs feeding the hungry against hiring guards; no
+  prisons (they were mostly for those awaiting trial).
+
+### Tests
+
+44 in all. `tests/order.rs` has: no crime, no guards and no rulers; robbers are people
+of the place; one ruler against many, with and without policing and punishment; a
+harder hand everywhere; and a famine. `World` checks every quarter that coins add up,
+with those that robbers carry home.

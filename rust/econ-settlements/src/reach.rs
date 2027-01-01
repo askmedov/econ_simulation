@@ -20,6 +20,10 @@ impl Map {
         Map { places, across: ((places as f64).sqrt().ceil() as usize).max(1) }
     }
 
+    pub fn places(&self) -> usize {
+        self.places
+    }
+
     /// How many places lie in a row.
     pub fn across(&self) -> usize {
         self.across

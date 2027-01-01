@@ -7,7 +7,8 @@ use crate::council::Council;
 use crate::industry::{Industry, INDUSTRIES};
 use crate::kind::Kind;
 use crate::land::Site;
-use crate::settings::{Governing, Settings};
+use crate::order::Order;
+use crate::settings::Settings;
 use econ_agents::person::{FARMING, HEALING, TEACHING, TRADES, WOODCUTTING};
 use econ_agents::{Answer, Conditions, Place};
 
@@ -48,7 +49,7 @@ pub struct Purse {
 }
 
 impl Purse {
-    fn raise(&mut self, coins: i64) {
+    pub(crate) fn raise(&mut self, coins: i64) {
         self.coins += coins;
         self.raised += coins;
     }
@@ -89,6 +90,7 @@ pub struct Settlement {
     // --- Who runs it ---
     pub purse: Purse,
     pub council: Council,
+    pub order: Order,
     pub chronicle: Vec<Event>,
 
     // --- Whom it lives off, looked at once a year ---
@@ -278,22 +280,14 @@ impl Settlement {
             food_price: whole(usual.food_price, food),
             goods_price: whole(usual.goods_price, goods),
             illness: usual.illness * self.illness(s),
-            danger: (usual.danger + self.raiders_kill(grown, &s.governing)).min(1.0),
+            danger: (usual.danger + self.order.raided).min(1.0),
+            payments: self.order.due.iter().map(|due| due.0).collect(),
             openings,
             homes: self.homes_to_be_had(s),
             healer_room: (place.workers[HEALING] as f32 * patients) as u32,
             school_room: (place.workers[TEACHING] as f32 * s.pupils) as u32,
             ..usual.clone()
         }
-    }
-
-    /// The chance of being killed by raiders this quarter.
-    fn raiders_kill(&self, grown: f32, s: &Governing) -> f32 {
-        if self.council.danger == 0 {
-            return 0.0;
-        }
-        let guarded = self.council.guards as f32 / (grown * s.guards_in_danger).max(1.0);
-        s.raiders_kill * (1.0 - s.guards_help * guarded.min(1.0))
     }
 
     /// Homes for new couples and newcomers: those that stand empty, and those
@@ -339,6 +333,7 @@ impl Settlement {
         }
         self.known_for = self.main_industry(grown, s);
 
+        self.settle_payments(answer, s);
         self.take_in(answer.levied, answer.earned + answer.levied, conditions.pay[CRAFTS], s);
         self.build(grown * s.hands + craftsmen * s.craftsmen_for_hire, s);
         self.judge(s);

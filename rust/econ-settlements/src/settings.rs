@@ -152,6 +152,8 @@ pub struct Settings {
     pub enough: f32,
 
     pub governing: Governing,
+    /// Crime, and how order is kept.
+    pub policing: Policing,
 }
 
 /// Who has a say, what they weigh, and what people put up with.
@@ -227,16 +229,11 @@ pub struct Governing {
     /// The share of what is spent on themselves that is made in the place.
     pub made_here: f32,
 
-    // --- Raiders and guards ---
-    /// The chance in a year that raiders come to a village or town, the years
-    /// they stay about, and the chance of being killed by them in a quarter;
-    /// the share of the grown a council wants as guards then, and how much of
-    /// the danger they take away.
-    pub raiders: f32,
-    pub raiders_stay: u8,
-    pub raiders_kill: f32,
-    pub guards_in_danger: f32,
-    pub guards_help: f32,
+    // --- Guards and who leads them ---
+    /// From how many guards on somebody leads them, and the part of all the say
+    /// they need to have with them to dare to rule.
+    pub led_from: u32,
+    pub enough_to_rule: f32,
     /// How ambitious and daring one must be to keep the guards, from 0 to 1,
     /// and how much that varies with the day; the share of the grown a ruler
     /// keeps as guards; and from what age a child can rule after them.
@@ -247,9 +244,10 @@ pub struct Governing {
 
     // --- Having had enough ---
     /// How a grievance turns into anger, and how much of it a levy rouses that
-    /// is all given back.
+    /// is all given back, and the hardest punishment.
     pub anger: f32,
     pub levy_alone: f32,
+    pub hard_rouses: f32,
     /// How much guards are feared; the share of the grown who have to rise
     /// where there are none; and how many a guard is worth.
     pub fear_of_guards: f32,
@@ -300,23 +298,138 @@ impl Default for Governing {
             guards_calm: 20.0,
             guard_costs: 0.5,
             made_here: 0.5,
-            raiders: 0.015,
-            raiders_stay: 3,
-            raiders_kill: 0.003,
-            guards_in_danger: 0.05,
-            guards_help: 0.8,
-            bold_from: 0.6,
+            led_from: 5,
+            enough_to_rule: 0.45,
+            bold_from: 0.65,
             boldness_varies: 0.4,
             ruler_keeps: 0.04,
             rules_from: 18,
             anger: 4.0,
             levy_alone: 0.3,
+            hard_rouses: 0.2,
             fear_of_guards: 3.0,
             rise_from: 0.15,
             worth_of_a_guard: 6.0,
             out_for: 20,
             keeps_after_rising: 0.2,
             risen_fades: 0.05,
+        }
+    }
+}
+
+/// Crime, and how order is kept. Starting guesses, all of them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Policing {
+    /// Whether anybody turns to crime.
+    pub crime: bool,
+
+    // --- Who is caught ---
+    /// The chance in a quarter that a thief is caught where a few people all
+    /// know each other, how many people there are where it is half that, and how
+    /// fast they stop telling as they resent how they are governed.
+    pub known: f32,
+    pub known_to: f32,
+    pub keep_quiet: f32,
+    /// The most guards can catch in a quarter of those who do wrong in their
+    /// place, and the share of the grown as guards that gets most of the way
+    /// there.
+    pub guards_catch: f32,
+    pub guards_from: f32,
+    /// How sure many guards are to drive off a band, and the chance each of it
+    /// then has of being caught; and otherwise.
+    pub guards_help: f32,
+    pub caught_if_driven_off: f32,
+    pub caught_anyway: f32,
+
+    // --- What is done to them ---
+    /// How hard punishment is, from 0 to 1, if it is held; how much that can
+    /// change in a year; and for how many years people are banished.
+    pub held: Option<f32>,
+    pub changes: f32,
+    pub banished_for: i32,
+
+    // --- What those who have a say want ---
+    /// The share of the grown as guards that halves what crime costs, as far as
+    /// a council can tell, and the most they would have.
+    pub guards_halve: f32,
+    pub guards_most: f32,
+    /// Against a hard hand: how much one minds that it could be one of theirs,
+    /// and the dread of what it does to people. For it: how much of what crime
+    /// costs it is thought to save, and what it is worth to those who have much
+    /// to lose when people rise. (All as if it were a levy.)
+    pub one_of_ours: f32,
+    pub dread: f32,
+    pub hard_helps: f32,
+    pub holds_on: f32,
+
+    // --- Robbers ---
+    /// The most that band together; the chance that they strike in a quarter,
+    /// and how far from the market they meet at.
+    pub band_most: usize,
+    pub strikes: f32,
+    pub reach: f32,
+    /// How many homes each takes from, and the share of the coins there; and how
+    /// many people each kills.
+    pub homes_each: f32,
+    pub takes: f32,
+    pub each_kills: f32,
+    /// What those who have never heard of any think robbery brings in a
+    /// quarter, in farthings, and the chance of being caught at it away from
+    /// home; and how fast what is said of it is forgotten.
+    pub hoped_for: f32,
+    pub hoped_caught: f32,
+    pub forgets: f32,
+
+    // --- Who turns to it (`tempted`, a stand-in) ---
+    /// From how much on people have had enough to think of it, from 0 to 1; and
+    /// how much satisfaction a change has to bring to be made.
+    pub had_enough: f32,
+    pub threshold: f32,
+    /// How much conscience holds them back, and the fear of certain death. For
+    /// stealing: how small a step it is, and for how many quarters' food for
+    /// one it is done.
+    pub conscience: f32,
+    pub fears: f32,
+    pub small_step: f32,
+    pub steals: f32,
+}
+
+impl Default for Policing {
+    fn default() -> Policing {
+        Policing {
+            crime: true,
+            known: 0.5,
+            known_to: 300.0,
+            keep_quiet: 4.0,
+            guards_catch: 0.5,
+            guards_from: 0.015,
+            guards_help: 0.9,
+            caught_if_driven_off: 0.3,
+            caught_anyway: 0.07,
+            held: None,
+            changes: 0.2,
+            banished_for: 10,
+            guards_halve: 0.02,
+            guards_most: 0.05,
+            one_of_ours: 0.01,
+            dread: 0.05,
+            hard_helps: 0.5,
+            holds_on: 0.2,
+            band_most: 12,
+            strikes: 0.5,
+            reach: 6.0,
+            homes_each: 2.0,
+            takes: 0.3,
+            each_kills: 0.1,
+            hoped_for: 600.0,
+            hoped_caught: 0.005,
+            forgets: 0.05,
+            had_enough: 0.12,
+            threshold: 0.036,
+            conscience: 0.008,
+            fears: 1.0,
+            small_step: 0.3,
+            steals: 1.0,
         }
     }
 }
@@ -429,6 +542,7 @@ impl Default for Settings {
             lost_below: 2.0 / 3.0,
             enough: 0.8,
             governing: Governing::default(),
+            policing: Policing::default(),
         }
     }
 }

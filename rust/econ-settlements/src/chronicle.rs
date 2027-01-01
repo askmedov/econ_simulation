@@ -73,7 +73,15 @@ pub enum What {
     Lost(u8),
     /// It has been governed like this for five years.
     Governed(Rule),
-    Raiders,
+    /// So many robbers took what they could, or were driven off, and some of
+    /// them caught.
+    Raided {
+        robbers: u8,
+    },
+    DroveOff {
+        robbers: u8,
+        caught: u8,
+    },
     /// Somebody is to lead the guards.
     Captain(Who),
     WentHome(Who),
@@ -123,7 +131,10 @@ impl fmt::Display for Event {
                 Rule::Lordship => "one family has the say",
                 Rule::Dictatorship => "one has the say, who has the guards",
             }),
-            What::Raiders => write!(f, "raiders are about"),
+            What::Raided { robbers } => write!(f, "{robbers} robbers empty homes and get away with it"),
+            What::DroveOff { robbers, caught } => {
+                write!(f, "the guards drive off {robbers} robbers, and catch {caught}")
+            }
             What::Captain(who) => write!(f, "{who} leads the guards"),
             What::WentHome(who) => write!(f, "the danger is past, and {who} sends the guards home"),
             What::SeizedPower(who) => write!(f, "the danger is past, but {who} keeps the guards, and rules"),

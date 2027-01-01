@@ -4,7 +4,8 @@ use clap::{Args, Parser, Subcommand};
 use econ_agents::year::{Column, Year, BIRTHS, COLUMNS, DEATHS, MOVED, SATISFACTION, YEAR};
 use econ_agents::Script;
 use econ_settlements::chronicle::Who;
-use econ_settlements::{Building, Industry, Kind, Rule, Settings, Source, Terrain, World};
+use econ_settlements::order::Tally;
+use econ_settlements::{Building, Industry, Kind, Rule, Settings, Settlement, Source, Terrain, World};
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -54,6 +55,14 @@ enum Command {
         /// may be given several times
         #[arg(long, value_name = "SOURCE TIMES", value_parser = lean)]
         lean: Vec<(Source, f32)>,
+        /// Nobody turns to crime
+        #[arg(long)]
+        no_crime: bool,
+        /// Hold punishment this hard everywhere, instead of as hard as each
+        /// place would have it: from 0 (robbers are sent away, thieves pay back)
+        /// to 100 (robbers are hanged, and half of all thieves)
+        #[arg(long, value_name = "PERCENT")]
+        punishment: Option<f32>,
         /// Tell what happened in a place, by its number; 0 for the largest
         #[arg(long, value_name = "PLACE")]
         chronicle: Vec<usize>,
@@ -156,41 +165,56 @@ fn government(text: &str) -> Result<Government, String> {
 
 fn main() -> ExitCode {
     let done = match Cli::parse().command {
-        Command::Run { how, people, years, every, seed, event, levy, wanted, government, lean, chronicle, map } => {
-            Script::read(&event.join("\n")).and_then(|script| {
-                let levy_held = levy.map(|percent| (percent / 100.0).clamp(0.0, 0.9));
-                let mut settings = Settings { levy_held, ..Settings::default() };
-                let everywhere: Vec<&Government> = government.iter().filter(|held| held.place.is_none()).collect();
-                if everywhere.len() + !lean.is_empty() as usize > 1 {
-                    return Err("everybody can be held to one government only, and leaned only if held to none".into());
+        Command::Run {
+            how,
+            people,
+            years,
+            every,
+            seed,
+            event,
+            levy,
+            wanted,
+            government,
+            lean,
+            no_crime,
+            punishment,
+            chronicle,
+            map,
+        } => Script::read(&event.join("\n")).and_then(|script| {
+            let levy_held = levy.map(|percent| (percent / 100.0).clamp(0.0, 0.9));
+            let mut settings = Settings { levy_held, ..Settings::default() };
+            settings.policing.crime = !no_crime;
+            settings.policing.held = punishment.map(|percent| (percent / 100.0).clamp(0.0, 1.0));
+            let everywhere: Vec<&Government> = government.iter().filter(|held| held.place.is_none()).collect();
+            if everywhere.len() + !lean.is_empty() as usize > 1 {
+                return Err("everybody can be held to one government only, and leaned only if held to none".into());
+            }
+            lean.iter().for_each(|&(source, times)| settings.governing.weights[source as usize] = times);
+            for held in everywhere {
+                match held.rule.and_then(Rule::held) {
+                    Some(weights) => settings.governing.weights = weights,
+                    None => settings.governing.councils = false,
                 }
-                lean.iter().for_each(|&(source, times)| settings.governing.weights[source as usize] = times);
-                for held in everywhere {
-                    match held.rule.and_then(Rule::held) {
-                        Some(weights) => settings.governing.weights = weights,
-                        None => settings.governing.councils = false,
-                    }
+            }
+            let mut world = World::found(people, settings, seed, how.cores());
+            wanted.iter().for_each(|&(industry, times)| world.settlements.wanted[industry as usize] = times);
+            let places = world.settlements.list.len();
+            let none = |number: usize| format!("there is no place {number}: there are {places}");
+            for held in &government {
+                if let (Some(number), Some(rule)) = (held.place, held.rule) {
+                    let place = world.settlements.list.get_mut(number - 1).ok_or_else(|| none(number))?;
+                    place.council.weights = rule.held();
                 }
-                let mut world = World::found(people, settings, seed, how.cores());
-                wanted.iter().for_each(|&(industry, times)| world.settlements.wanted[industry as usize] = times);
-                let places = world.settlements.list.len();
-                let none = |number: usize| format!("there is no place {number}: there are {places}");
-                for held in &government {
-                    if let (Some(number), Some(rule)) = (held.place, held.rule) {
-                        let place = world.settlements.list.get_mut(number - 1).ok_or_else(|| none(number))?;
-                        place.council.weights = rule.held();
-                    }
-                }
-                if let Some(&number) = chronicle.iter().find(|&&number| number > places) {
-                    return Err(none(number));
-                }
-                script.check(&world.country)?;
-                world.script = script;
-                run(&mut world, years, every.max(1), map);
-                chronicle.iter().for_each(|&number| tell(&world, number));
-                Ok(())
-            })
-        }
+            }
+            if let Some(&number) = chronicle.iter().find(|&&number| number > places) {
+                return Err(none(number));
+            }
+            script.check(&world.country)?;
+            world.script = script;
+            run(&mut world, years, every.max(1), map);
+            chronicle.iter().for_each(|&number| tell(&world, number));
+            Ok(())
+        }),
         Command::Time { how, people, quarters } => {
             people.iter().for_each(|&people| time(people, quarters.max(1), how.cores()));
             Ok(())
@@ -231,7 +255,11 @@ fn run(world: &mut World, years: usize, every: usize, map: bool) {
         theirs.join(" ")
     );
     report(world, 0, None);
+    let mut before = tallies(world);
     for year in 1..=years {
+        if year + LATELY == years + 1 {
+            before = tallies(world);
+        }
         let quarters: Vec<_> = (0..YEAR).map(|_| world.live_a_quarter()).collect();
         if year % every == 0 || year == years {
             report(world, year, Some(Year::of(&quarters, &world.country)));
@@ -240,6 +268,7 @@ fn run(world: &mut World, years: usize, every: usize, map: bool) {
     println!();
     by_size(world);
     by_rule(world);
+    crime(world, &before, years.min(LATELY));
     by_country(world);
     by_industry(world);
     largest(world, 8);
@@ -313,8 +342,7 @@ fn by_size(world: &World) {
         if n == 0.0 {
             continue;
         }
-        let average =
-            |what: &dyn Fn(&econ_settlements::Settlement) -> f32| of().map(|((x, _), _)| what(x)).sum::<f32>() / n;
+        let average = |what: &dyn Fn(&Settlement) -> f32| of().map(|((x, _), _)| what(x)).sum::<f32>() / n;
         let paid = of().map(|((_, c), p)| (0..5).map(|t| c.pay[t] * p.workers[t] as f32).sum::<f32>()).sum::<f32>();
         let grown = of().map(|(_, p)| p.workers.iter().sum::<u32>() as f32).sum::<f32>().max(1.0);
         let stands: Vec<String> =
@@ -350,7 +378,7 @@ fn by_rule(world: &World) {
         if n == 0.0 {
             continue;
         }
-        let average = |what: &dyn Fn(&econ_settlements::Settlement) -> f32| of().map(|(x, _)| what(x)).sum::<f32>() / n;
+        let average = |what: &dyn Fn(&Settlement) -> f32| of().map(|(x, _)| what(x)).sum::<f32>() / n;
         println!(
             "{:>15} {n:>8} {:>7.0} {:>6.2} {:>12.2} {:>7.1} {:>10.3} {:>8.1} {:>6.0}",
             rule.name(),
@@ -363,6 +391,57 @@ fn by_rule(world: &World) {
             average(&|x| (now - x.council.since) as f32 / 4.0),
         );
     }
+}
+
+/// Years that crime is reported over.
+const LATELY: usize = 10;
+
+fn tallies(world: &World) -> Vec<Tally> {
+    world.settlements.list.iter().map(|x| x.order.tally).collect()
+}
+
+/// Who keeps order how, and what crime there was in the last `years`.
+fn crime(world: &World, before: &[Tally], years: usize) {
+    if !world.settlements.settings.policing.crime || years == 0 {
+        return;
+    }
+    println!("\nCrime in the last {years} years, in villages, towns and cities (a year, of 1,000 grown people):");
+    println!(
+        "{:>15} {:>8} {:>9} {:>7} {:>8} {:>7} {:>9} {:>7} {:>9} {:>7}",
+        "", "how many", "hardness", "guards", "robbers", "thefts", "caught%", "raids", "off%", "hanged"
+    );
+    let all = || {
+        let places = world.settlements.list.iter().zip(&world.country.places).zip(before);
+        places.filter(|((x, _), _)| x.kind >= Kind::Village && x.council.sits())
+    };
+    let ruled = |of: &dyn Fn(&Settlement) -> bool, name: &str| {
+        let sum = |what: &dyn Fn(&Settlement, &Tally) -> f32| -> f32 {
+            all().filter(|((x, _), _)| of(x)).map(|((x, _), before)| what(x, before)).sum()
+        };
+        let n = sum(&|_, _| 1.0);
+        if n == 0.0 {
+            return;
+        }
+        let grown = all().filter(|((x, _), _)| of(x)).map(|((_, p), _)| p.workers.iter().sum::<u32>()).sum::<u32>();
+        let thousand = grown.max(1) as f32 / 1000.0;
+        let lately = |what: fn(&Tally) -> u32| sum(&|x, before| (what(&x.order.tally) - what(before)) as f32);
+        let (thefts, raids) = (lately(|t| t.thefts), lately(|t| t.raids));
+        let a_year = 1.0 / (thousand * years as f32);
+        println!(
+            "{name:>15} {n:>8} {:>9.2} {:>7.1} {:>8.2} {:>7.2} {:>9.0} {:>7.2} {:>9.0} {:>7.2}",
+            sum(&|x, _| x.order.hard) / n,
+            sum(&|x, _| x.council.guards as f32) / thousand,
+            sum(&|x, _| x.order.robbers.len() as f32) / thousand,
+            thefts * a_year,
+            lately(|t| t.thieves) * 100.0 / thefts.max(1.0),
+            raids * a_year,
+            lately(|t| t.driven_off) * 100.0 / raids.max(1.0),
+            lately(|t| t.hanged) * a_year,
+        );
+    };
+    ruled(&|x| x.council.ruled, "ruled by one");
+    ruled(&|x| !x.council.ruled && x.council.guards > 0, "guarded");
+    ruled(&|x| x.council.guards == 0, "no guards");
 }
 
 /// What happened in the place with this number, or in the largest.
@@ -392,7 +471,7 @@ fn by_country(world: &World) {
             list.filter(move |x| x.site.terrain == terrain && x.kind < Kind::Town && x.people > 0)
         };
         let n = of().count().max(1) as f32;
-        let average = |what: &dyn Fn(&econ_settlements::Settlement) -> f32| of().map(what).sum::<f32>() / n;
+        let average = |what: &dyn Fn(&Settlement) -> f32| of().map(what).sum::<f32>() / n;
         println!(
             "{:>15} {:>8} {:>7.0} {:>7.0} {:>7.0} {:>8.0} {:>7.0} {:>11.1}",
             terrain.name(),
