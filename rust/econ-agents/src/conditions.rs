@@ -30,7 +30,8 @@ pub struct Conditions {
     /// How much a day's rest gives (1 = the usual): more where there is a
     /// tavern, a green or a feast to spend it at.
     pub rest_gives: f32,
-    /// How many times as fast as usual grief passes, as where there is a church.
+    /// How many times as fast as usual grief passes, where something comforts
+    /// people.
     pub comfort: f32,
     /// Food for so many grown people for the quarter, for those who can't buy
     /// what they need, the hungriest first. What nobody needs isn't used.
