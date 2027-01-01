@@ -9,7 +9,7 @@ what each step does and what came of it. The rest is still a design.
 - **Decided** marks what the user has settled. The rest is proposed, and open
   to change.
 - Every number is a starting guess to calibrate, except those said to be
-  measured (sections 11, 12, 16 to 18 and 20).
+  measured (sections 11, 12, 16 to 18, 20 and the trials in 21).
 - The people are designed and built apart from this, in `econ_agent_design.md`
   and the crate `rust/econ-agents`, by another session. "The agents" below
   means them.
@@ -576,6 +576,8 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    **Then crime in place of raiders (section 19), with policing and punishment.
    Built here (section 20),** with a stand-in for who turns to crime until the
    agents' step 10.
+   **Proposed next: services (section 21),** public, private or both, as each
+   council decides. Not built.
 4. **Entertainment:** taverns, greens and feast days, fairs, and movers who hear
    of them. (It was to have churches, war and walls too. See decision 11.)
 5. **New settlements:** roads and travellers, roadside houses, hamlets, ruins.
@@ -592,8 +594,9 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    taverns, rented houses, in time land. Coins must then reach single homes,
    which the agents' step 9 makes possible. Nothing uses it for this yet.
 3. **More to choose from.** Everything a council can build so far is well worth
-   its cost, so all of them build much the same (section 18). Step 4's taverns,
-   greens and fairs should be the first real choices.
+   its cost, so all of them build much the same (section 18). Who pays for
+   services (section 21) should be the first real choice, then step 4's taverns,
+   greens and fairs.
 4. **What the country wants made.** For now a fixed amount a head. The older
    engine works out prices, exports, and coal taking over as woods run short.
    Joining the two would let those decide which towns rise.
@@ -1276,3 +1279,178 @@ later.
 of the place; one ruler against many, with and without policing and punishment; a
 harder hand everywhere; and a famine. `World` checks every quarter that coins add up,
 with those that robbers carry home.
+
+## 21. Services: public, private or both (a design, January 2027)
+
+**Asked:** what a city has to offer its people (police and whatever else restrains
+crime, healthcare, water, infrastructure), and whether it should be private. All of
+this section is proposed. Nothing of it is built but what the table says.
+
+**In short:**
+
+- **Neither all public nor all private.** It depends on the service. Where nobody can be
+  kept from using a thing, nobody will pay for it alone, so it is public or it isn't
+  there: drains, streets, guards. Where the user can be charged, either works, and then
+  the question is who goes without.
+- **Each council decides, service by service,** as it does with works and the levy. So it
+  comes about naturally, and differs between places. It can also be held all private or
+  all public, to compare the two on the same people.
+- **The cheapest police is a full granary.** In the trial it did far more against theft in a
+  famine than guards did, and left fewer captains in power.
+
+### What a place has to see to
+
+Nothing is forced on a council. A place without the service bears the third column.
+
+| Service | From | Without it | Public or private? | Today |
+|---|---|---|---|---|
+| **Water:** shared wells, in towns a conduit from a spring | Any | More illness, for everybody | Public, with room for private: a well in one's own yard, carriers who sell it at the door | Wells, from the purse |
+| **Drains, clean streets** | Town | More illness, the more the larger it is | Public. Nobody can be charged | Built, from the purse |
+| **Streets, roads, bridges** | Hamlet | No plots for homes, dear goods | Public. A bridge can take a toll, so it may be private | Streets and roads, from the purse |
+| **Order:** watch, guards, court | Hamlet | Theft and raids | Public | Guards (section 20) |
+| **Granary** | Village | Famine, and the crime it brings | Public. A private store helps too, but sells when food is dearest | Not built |
+| **Food for the hungry** | Village | The poorest die in a famine | Public, or a gift of the rich | The agents can take it (step 9); nobody gives it |
+| **Healing** | Village | More deaths | **Either** | Mixed: the purse builds the house, the ill pay the fee |
+| **Hospital** | Town | A little more illness | Mostly public | Built, from the purse |
+| **School** | Village | Few read | **Either** | Mixed, as healing |
+| **Mills** | Village | Dearer food | Private. With only one, its owner can ask too much, so the council may cap the price | Built, from the purse |
+| **Homes, taverns, bathhouses, fairs** | Any | | Private | Homes. The rest is step 4 |
+
+**Around 1300** it was mixed like this. London's conduit, begun about 1245, gave water
+free at Cheapside, and carriers sold it on to houses ([Great
+Conduit](https://en.wikipedia.org/wiki/Great_Conduit)). Venice paid doctors from the
+late 13th century ([Ell, 1986](https://muse.jhu.edu/article/403191/pdf)), while a cure
+in Bologna could be a private contract
+([Pomata](https://web.stanford.edu/class/history13/Readings/pomata.html)). English
+towns had to keep a night watch by a law of 1285 ([Statute of
+Winchester](https://en.wikipedia.org/wiki/Statute_of_Winchester)).
+
+### What restrains crime
+
+Five ways. They suit different rulers, which is what makes them a choice:
+
+| | Costs | Works best | Its danger |
+|---|---|---|---|
+| **A granary** | Filling it in good years | In a famine, when most crime happens | None when full; dear to fill when it is too late |
+| **Watch by turns:** each household gives a few nights | No coins, but days of work | Where people stand behind those who govern. It catches thieves, and raises the alarm in a raid | None: no captain commands it |
+| **Paid guards** (built) | Half a worker's pay each | Anywhere, even under a hated ruler | The captain may keep them, and rule |
+| **A court:** neighbours judge | A hall and a clerk | Those robbed get something back, and punishment angers people less | A ruler would rather judge alone |
+| **Hard punishment** (built) | Nothing | Against theft | It angers people |
+
+So a village of equals should come to watch by turns and a court, and a ruler to guards
+and the gallows. Today only guards and punishment are on offer.
+
+### Three questions, not one
+
+"Private or public" is really three things, and each can go either way:
+
+1. **Who builds and owns it?** The purse, or somebody who earns from it and leaves it to
+   their children.
+2. **Who pays for its use?** The user, the purse, or the purse for the poorest only.
+3. **Who sets the price?** The owner, or the council.
+
+For each service a place would keep the **share of the price that the purse pays** (from
+0, all private, to 1, free), and **for whom** (everybody, or the poorest).
+
+- **A private owner** opens one when there are enough who can pay. So private services
+  come to towns first, and to poor villages not at all. The price is what brings the
+  owner most; a second one nearby brings it down.
+- **Each on the council** weighs what the purse's share would bring *them* against their
+  part of the levy, as with works now. The rich can pay for themselves, and would vote
+  for little. The poor would vote for more, if they have a say.
+- **Owners grow rich, and wealth has a say.** That is the missing way to rule by
+  merchants, which has never come about so far (section 18).
+- **Held:** `--services private` or `--services public`, everywhere or in one place, as with
+  `--government`.
+
+### Trials: what hangs on it?
+
+Throwaway code around the settlements as built (section 20). Only the fee, or what a
+service does, was changed.
+
+**Who pays the healer and the teacher** (4 runs of 50,000 people; 20 years as usual, then
+30 with the change everywhere):
+
+| | People | Seen by a healer, of 1,000 a year | Grown who read | Who read, among the poorest fifth of 14 to 29 |
+|---|---|---|---|---|
+| As now: 20 farthings each | 57,100 | 314 | 5.8% | 1.0% |
+| Healer free | 57,600 | 319 | 5.9% | 1.1% |
+| Healer at three times the fee | 56,300 | 303 | 5.6% | 1.1% |
+| Healer at six times | 55,100 | 286 | 5.4% | 0.8% |
+| No healers | 54,400 | 0 | 5.9% | 0.9% |
+| **School free** | 57,200 | 314 | **8.8%** | **3.4%** |
+| School at three times the fee | 57,000 | 314 | 3.2% | 0.2% |
+
+- **Healing can be private.** It matters much that there is a healer, and little who pays:
+  even at six times the fee nine in ten still go. Free for all would cost 1.2% of all
+  pay, about doubling the levy, for at most 1% more people. Free for the poorest fifth
+  would cost about a quarter of a percent.
+- **School is where it matters.** Free, half as many more read, and three times as many
+  of the poor. At three times the fee hardly any poor child learns. It would cost 0.1% of
+  all pay. Who reads may become a healer or teacher, and has a say by learning.
+
+**What each is worth** (the same runs; the service does nothing any more, everywhere):
+
+| | People after 30 years | Deaths of 1,000 a year |
+|---|---|---|
+| As now | 57,100 | 37.6 |
+| No good water | 55,800 | 38.6 |
+| No drains | 56,700 | 37.9 |
+| No hospitals | 56,900 | 37.7 |
+| None of these, and no healers | 51,900 | 42.0 |
+
+Water is worth more than drains and hospitals together. That hangs on the guess
+that wells take away a tenth of illness. One run of 50,000 differs from the next by
+some 600 people, so drains and hospitals may be worth more or less than this. And it
+only counts illness: with no levy at all, so that nobody builds, a country ends with
+little more than half of the people and no towns (section 17).
+
+**In a famine** (food at twice its price, then three times; 4 runs of 60,000):
+
+| | Thefts of 1,000 grown, first and second year | Robbers of 1,000 grown | Of 1,000 of the poorest fifth, died in three years | Ruled by one, six years after |
+|---|---|---|---|---|
+| Nothing | 182, 809 | 42, 106 | 122 | 0% |
+| Guards, as now | 185, 1,242 | 44, 17 | 115 | 31% |
+| Food for the hungry, no guards | 182, 809 | 42, 110 | 115 | 0% |
+| Guards and food for the hungry | 185, 1,245 | 44, 18 | 102 | 31% |
+| **Granary** (half the rise in price), no guards | **25, 143** | 6, 48 | 98 | 0% |
+| **Granary and guards** | **26, 180** | 6, 41 | 93 | 20% |
+| (No famine) | 0.7, 0.8 | 0.3, 0.3 | 88 | 0% |
+
+- **Food for the starving saves lives but stops no crime.** It cost about 1% of pay in the
+  worst year and, with guards, saved nearly half of the poor who would have died of the
+  famine. But those who steal and rob mostly aren't starving. They have lost their
+  savings and can see where it ends.
+- **A granary does both.** It keeps food within reach of everybody, so far fewer fall.
+- **Guards stop robbers, hardly thieves,** and leave three villages in ten under a captain.
+
+What is said of crime here rests on the stand-in for who turns to it, and has to be
+measured again with the agents' step 10. What filling the granary costs isn't counted.
+
+### How it would be built
+
+| | What | Needs from the agents |
+|---|---|---|
+| **a** | The council sets how much of the healer's and teacher's fees the purse pays. Granary, watch by turns, court | Nothing |
+| **b** | Food for the hungry, and fees paid only for the poorest | Food: nothing. Fees: one small thing, that homes with less than so many coins don't pay |
+| **c** | Owners: mills, water at the door, and step 4's taverns and baths. Price caps. Pay for guards, healers and teachers in the purse's service | Nothing. Payments are there since their step 9 |
+
+It should come before step 4's taverns: they are then just one more private service.
+
+### How we would know it works
+
+| Test | What should happen |
+|---|---|
+| Held all private, and all public | Private: fewer of the poor read, a lower levy. Public: the other way round |
+| Drains and guards, held all private | There are none |
+| Many against a few | More is paid by the purse where many have a say |
+| A village of equals, and one ruler | Watch by turns and a court; guards and hard punishment |
+| A famine with and without a granary | Less crime and fewer deaths with it |
+| One mill, and two | The second brings the price down; a cap does too |
+| Owners | Some grow rich, and now and then merchants rule |
+| Coins | Add up, with fees, pay and owners' earnings |
+
+### Left out, unless you want them
+
+Fire and rules against thatch; inspectors of weights, bread and ale; prisons; an orphans'
+home; guards that the rich hire for themselves.
