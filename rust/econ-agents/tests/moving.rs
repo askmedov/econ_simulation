@@ -535,7 +535,7 @@ fn people_hear_of_a_new_place_and_settle_it() {
     for quarter in 0..80 {
         live_with(&mut country, &roomy(), |number, c| {
             if number == new {
-                (c.homes, c.openings) = (10, [5, 0, 5, 0, 0]);
+                (c.homes, c.openings) = (10, [5, 0, 5, 0, 0, 0, 0, 0]);
                 c.pay = Conditions::default().pay.map(|pay| pay * 1.2);
             }
         });

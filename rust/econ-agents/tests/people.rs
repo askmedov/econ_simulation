@@ -246,7 +246,7 @@ fn wellbeing(t: &Totals) -> (f64, f64) {
 #[test]
 fn a_hungry_quarter_lowers_health_and_satisfaction_and_better_times_mend_them() {
     let mut country = found(50_000, Settings::default(), 4);
-    let nothing = Conditions { pay: [0.0; 5], food_price: 1_000_000, ..Conditions::default() };
+    let nothing = Conditions { pay: [0.0; TRADES], food_price: 1_000_000, ..Conditions::default() };
     let before = live(&mut country, &StandIn::default(), 4).pop().unwrap();
     // (the first quarter is eaten through from the store, for most)
     let hungry = live(&mut country, &with(nothing), 3);

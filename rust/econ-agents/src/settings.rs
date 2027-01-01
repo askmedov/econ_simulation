@@ -305,7 +305,7 @@ impl Default for Settings {
             study_time: 0.3,
             learns_less: (40.0, 0.3),
             reads_after: 8,
-            schooling_does: [0.0, 0.0, 0.1, 0.25, 0.25],
+            schooling_does: [0.0, 0.0, 0.1, 0.25, 0.25, 0.1, 0.1, 0.0],
             childs_future: 1.0,
             hope: 0.05,
             step_study: 1.25,

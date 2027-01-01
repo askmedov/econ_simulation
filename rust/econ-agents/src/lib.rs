@@ -39,7 +39,7 @@ pub mod stand_in;
 pub mod totals;
 pub mod year;
 
-pub use conditions::{Answer, Conditions, LeftOffice};
+pub use conditions::{Answer, Conditions, LeftOffice, Payment};
 pub use country::Country;
 pub use person::Person;
 pub use place::{Home, Place};

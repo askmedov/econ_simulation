@@ -30,10 +30,13 @@ pub struct Totals {
     /// What they earned is after the levy.
     pub earned: i64,
     pub levied: i64,
+    pub given: i64,
+    pub taken: i64,
     pub spent: i64,
     pub unclaimed_coins: i64,
     pub coins_held: i64,
     pub food_held: u64,
+    pub relief_used: u64,
     /// Grown people as the quarter went, and sums over them.
     pub grown: u64,
     pub(crate) health: u64,
@@ -63,10 +66,13 @@ impl Default for Totals {
             weddings: 0,
             earned: 0,
             levied: 0,
+            given: 0,
+            taken: 0,
             spent: 0,
             unclaimed_coins: 0,
             coins_held: 0,
             food_held: 0,
+            relief_used: 0,
             grown: 0,
             health: 0,
             satisfaction: 0,
@@ -87,6 +93,9 @@ impl Totals {
         self.deaths += answer.deaths as u64;
         self.earned += answer.earned;
         self.levied += answer.levied;
+        self.given += answer.given;
+        self.taken += answer.taken;
+        self.relief_used += answer.relief_used;
         self.moved += answer.came as u64;
         self.weddings += answer.weddings as u64;
         self.saw_healer += answer.saw_healer as u64;
@@ -114,6 +123,9 @@ impl Totals {
         self.weddings += other.weddings;
         self.earned += other.earned;
         self.levied += other.levied;
+        self.given += other.given;
+        self.taken += other.taken;
+        self.relief_used += other.relief_used;
         self.spent += other.spent;
         self.unclaimed_coins += other.unclaimed_coins;
         self.coins_held += other.coins_held;

@@ -2,8 +2,10 @@
 //! dear in year 5?
 //!
 //! A script has a change on each line: when, where (everywhere unless told),
-//! and what is multiplied by how much. (Only danger, of which there usually is
-//! none, is given as it is: the share of people it kills in a quarter.)
+//! and what is multiplied by how much. (Danger, a levy and relief, of which
+//! there usually is none, are given as they are: the share of people a quarter
+//! kills, the share of pay that is taken, and the share of people there is food
+//! for.)
 //!
 //! ```text
 //! # a bad harvest, then a sickness that begins in the towns
@@ -37,7 +39,7 @@ pub struct Change {
     pub until: Option<i32>,
     pub places: Which,
     pub what: What,
-    /// What it is multiplied by; of danger and the levy, the share itself.
+    /// What it is multiplied by; of danger, the levy and relief, the share itself.
     pub by: f32,
 }
 
@@ -64,6 +66,10 @@ pub enum What {
     Illness,
     Danger,
     Levy,
+    Relief,
+    /// How much a day's rest gives, and how fast grief passes.
+    Rest,
+    Comfort,
     /// In one trade, or in all of them.
     Pay(Option<usize>),
     Openings(Option<usize>),
@@ -80,11 +86,13 @@ pub enum What {
 
 /// How a script says each of them. (Of pay and openings, those in one trade
 /// too: `pay in crafts`.)
-const NAMES: [(&str, What); 13] = [
+const NAMES: [(&str, What); 15] = [
     ("food", What::Food),
     ("firewood", What::Firewood),
     ("goods", What::Goods),
     ("illness", What::Illness),
+    ("rest", What::Rest),
+    ("comfort", What::Comfort),
     ("pay", What::Pay(None)),
     ("openings", What::Openings(None)),
     ("homes", What::Homes),
@@ -151,7 +159,7 @@ impl Script {
         for change in self.changes.iter().filter(now) {
             for (number, (conditions, place)) in conditions.iter_mut().zip(&country.places).enumerate() {
                 if change.places.has(number, place.town, map) {
-                    change.what.change(conditions, change.by);
+                    change.what.change(conditions, change.by, place.people.len());
                 }
             }
         }
@@ -173,7 +181,7 @@ impl Which {
 }
 
 impl What {
-    fn change(self, c: &mut Conditions, by: f32) {
+    fn change(self, c: &mut Conditions, by: f32, people: usize) {
         let trades = |which: Option<usize>| (0..TRADES).filter(move |&t| which.is_none_or(|only| only == t));
         let whole = |n: &mut u32| *n = (*n as f32 * by).round() as u32;
         match self {
@@ -184,6 +192,9 @@ impl What {
             // (who escapes the one can still meet the other)
             What::Danger => c.danger += by * (1.0 - c.danger),
             What::Levy => c.levy = by,
+            What::Relief => c.relief = (by * people as f32).ceil() as u32,
+            What::Rest => c.rest_gives *= by,
+            What::Comfort => c.comfort *= by,
             What::Pay(which) => trades(which).for_each(|t| c.pay[t] *= by),
             What::Openings(which) => trades(which).for_each(|t| whole(&mut c.openings[t])),
             What::Homes => whole(&mut c.homes),
@@ -215,7 +226,7 @@ fn read_line(line: &str) -> Result<Vec<Change>, String> {
 }
 
 fn read_what(text: &str) -> Result<(What, f32), String> {
-    for (name, what) in [("danger", What::Danger), ("levy", What::Levy)] {
+    for (name, what) in [("danger", What::Danger), ("levy", What::Levy), ("relief", What::Relief)] {
         if let Some(share) = text.strip_prefix(name).filter(|rest| rest.starts_with(' ')) {
             let share = read_share(share).ok_or(format!("\"{text}\" is not like \"{name} 15%\""))?;
             return Ok((what, share));
@@ -232,7 +243,10 @@ fn read_what(text: &str) -> Result<(What, f32), String> {
     let known = || {
         let names: Vec<_> = NAMES.iter().map(|(name, _)| *name).collect();
         let trades = TRADE_NAMES.join(", ");
-        format!("\"{name}\" is none of danger, levy, {}, nor pay or openings in one trade ({trades})", names.join(", "))
+        format!(
+            "\"{name}\" is none of danger, levy, relief, {}, nor pay or openings in one trade ({trades})",
+            names.join(", ")
+        )
     };
     let (what, trade) = name.split_once(" in ").ok_or_else(known)?;
     let trade = TRADE_NAMES.iter().position(|t| *t == trade.trim()).ok_or_else(known)?;
@@ -360,6 +374,7 @@ mod tests {
         assert_eq!((danger.what, danger.by), (What::Danger, 0.15));
         let levy = only("year 1: levy 10%");
         assert_eq!((levy.what, levy.by), (What::Levy, 0.1));
+        assert_eq!(only("year 1: relief 20%").what, What::Relief);
         assert_eq!(only("year 1: pay in crafts x0.5").what, What::Pay(Some(2)));
         assert_eq!(only("year 1: openings in healing x0").what, What::Openings(Some(3)));
 

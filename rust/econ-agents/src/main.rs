@@ -184,7 +184,8 @@ fn run(mut country: Country, years: usize, script: &Script) -> Result<(), String
         workers.iter_mut().zip(place.workers).for_each(|(all, here)| *all += here as u64);
     }
     let all = workers.iter().sum::<u64>().max(1) as f64;
-    let shares = TRADE_NAMES.iter().zip(workers).map(|(name, n)| format!("{name} {:.1}%", n as f64 * 100.0 / all));
+    let trades = TRADE_NAMES.iter().zip(workers).filter(|(_, n)| *n > 0);
+    let shares = trades.map(|(name, n)| format!("{name} {:.1}%", n as f64 * 100.0 / all));
     println!("In the end: {}", shares.collect::<Vec<_>>().join(", "));
     let grown = || country.places.iter().flat_map(|p| &p.people).filter(|p| p.years(country.quarter) >= 14);
     let reads = grown().filter(|p| p.reads).count() as f64 * 100.0 / grown().count().max(1) as f64;
@@ -247,7 +248,7 @@ fn compare_runs(
         "{:>14} {:>9} | {:>13} | {:>13} | {:>13} | {:>15} | {:>13}",
         "", "people", "died %", "moved %", "new trade %", "satisfaction*", "coins a head*"
     );
-    for group in &compared.fared {
+    for group in compared.fared.iter().filter(|group| group.people > 0) {
         let two = |[a, b]: [f64; 2], decimals: usize| format!("{a:.decimals$} {b:>6.decimals$}");
         println!(
             "{:>14} {:>9} | {:>13} | {:>13} | {:>13} | {:>15} | {:>13}",

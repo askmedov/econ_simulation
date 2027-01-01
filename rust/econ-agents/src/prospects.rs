@@ -17,9 +17,9 @@ use std::ops::Range;
 /// The people of a place as they are now, to be asked how life would be for
 /// them under one set of conditions or another.
 ///
-/// It sees what pay, prices, the levy, illness and danger do. It doesn't see
-/// what a healer, a school or homes to be had are worth to those who would use
-/// them.
+/// It sees what pay, prices, the levy, illness, danger and rest do, and lasting
+/// payments as they are now. It doesn't see what a healer, a school, homes to be
+/// had, food relief or comfort in grief are worth to those who would use them.
 pub struct Prospects<'a> {
     place: &'a Place,
     /// What each home earns and needs, now that people have been born, have
@@ -76,7 +76,7 @@ impl<'a> Prospects<'a> {
         let weighed = Weighed::staying(&pay, conditions, s);
         let (a_head, goods) = s.ordinary;
         let usual =
-            Usual { security: 0.5, family: 0.5, standing: 0.5, rest: s.half_rested, a_head, goods, grievance: 0.0 };
+            Usual { security: 0.5, family: 0.5, standing: 0.5, rest: s.half_rested, a_head, goods, ..Usual::default() };
         let rows: Vec<HomeRow> = match who.len() * 2 < self.homes.len() {
             // (a council asks for a few people only)
             true => Vec::new(),

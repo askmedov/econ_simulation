@@ -44,6 +44,7 @@ pub(crate) struct View {
     well: f32,
     danger: f32,
     levy: f32,
+    rest_gives: f32,
     people: u32,
 }
 
@@ -61,6 +62,7 @@ impl View {
             well: well(conditions.illness, s),
             danger: 0.5 * conditions.danger,
             levy: conditions.levy,
+            rest_gives: conditions.rest_gives,
             people: place.people.len() as u32,
         }
     }
@@ -223,6 +225,8 @@ pub(crate) struct Offers {
     pub danger: [f32; HEARD],
     /// By what share less is taken of people's pay there than here.
     pub freer: [f32; HEARD],
+    /// What a day's rest gives there.
+    pub rest_gives: [f32; HEARD],
     /// The share of new couples who find no home here and would there.
     pub homes_to_marry: [f32; HEARD],
     /// 1 if it has homes to be had, a half if only rooms.
@@ -249,6 +253,7 @@ impl Offers {
             well: [1.0; HEARD],
             danger: [0.0; HEARD],
             freer: [0.0; HEARD],
+            rest_gives: [1.0; HEARD],
             homes_to_marry: [0.0; HEARD],
             can: [0.0; HEARD],
             any: false,
@@ -289,6 +294,7 @@ impl Offers {
             offers.journey[slot] = (s.journey * distance).min(s.journey_most).round();
             offers.unknown[slot] = distance / (distance + s.half_unknown);
             (offers.well[slot], offers.danger[slot]) = (view.well, view.danger);
+            offers.rest_gives[slot] = view.rest_gives;
             let taken = if conditions.levy > 0.0 { view.levy / conditions.levy } else { 1.0 };
             offers.freer[slot] = (1.0 - taken).max(0.0);
             offers.homes_to_marry[slot] = if view.homes { place.short_of_homes } else { 0.0 };
