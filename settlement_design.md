@@ -44,6 +44,8 @@ them: a council whose only care is life in their own place.
     own additions, not asked for: churches, cathedrals and pilgrims, and war and
     town walls. They are taken out of the plan. What sections 11, 12 and 16 to 18
     say of them is only a record of what was thought or built then.
+12. **Raiders are no natural disaster** (1 January 2027). They come from the most
+    disgruntled of the people themselves: it is crime (section 19).
 
 ## 2. The kinds
 
@@ -566,6 +568,8 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 3. **Who has a say:** councils of real people, seats and votes, guards, seizing
    power and rising up, leaning and holding. The chronicle. **Built (section
    18),** but for owners of mills and taverns, which need the agents' step 9.
+   **Then crime in place of raiders (section 19):** first what people do, in the
+   agents' crate, then bands, guards and courts here. Not built.
 4. **Entertainment:** taverns, greens and feast days, fairs, and movers who hear
    of them. (It was to have churches, war and walls too. See decision 11.)
 5. **New settlements:** roads and travellers, roadside houses, hamlets, ruins.
@@ -575,11 +579,11 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 
 ## 15. Still open
 
-1. **Raiders.** They came with step 3, as this design's own idea, and are the one
-   piece of armed conflict that is built. Without them nobody hires guards, so
+1. **Crime in place of raiders** is designed (section 19), not built. Until it is,
+   step 3's raiders stay as a stand-in. Without them nobody hires guards, so
    nobody can seize power: left free for a century, 72% of villages and towns are
    then democracies, 28% aristocracies and none dictatorships, nobody rises, and
-   1.0% of pay is levied, not 1.6% (4 runs of 50,000 people). Keep them, or not?
+   1.0% of pay is levied, not 1.6% (4 runs of 50,000 people).
 2. **Owning things.** Rule by the rich needs people to own what earns: mills,
    taverns, rented houses, in time land. Coins must then reach single homes,
    which the agents' step 9 makes possible. It is built, and not merged yet.
@@ -974,3 +978,139 @@ against raiders; and those thrown out.
   for themselves; a hall for themselves. Turning strangers away is step 5's.
 - **Guards still work at their trade** and aren't paid. Only their arms and keep
   cost something.
+
+## 19. Crime in place of raiders (a design, January 2027)
+
+**Decided:** raiders shouldn't just happen, like a bad harvest. They come from the
+most disgruntled of the people themselves. The rest of this section is proposed.
+
+**Where the line runs,** as everywhere: what somebody feels and chooses is the
+agents' part, built by their session. What people do to each other (bands, whom
+they rob, guards, punishment) is the settlements'.
+
+### Who turns to it
+
+Somebody who has **had enough**. That is worked out on the spot from what a person's
+record already holds:
+
+> had enough = grievance + hunger + half of how far security and standing have
+> fallen below what they are used to (at most 1)
+
+- **Below 0.25 nobody thinks of crime,** however well it would pay. This matters
+  more than anything else here (see the trial).
+- **Above it, crime is a choice like any other:** how satisfied would I be if I did
+  this? What it brings stands in place of pay, and being caught is a danger to them
+  alone.
+- **What holds them back** is conscience. It weighs less the more they have had
+  enough, and more with caution, with attachment to the place and with small
+  children. Then comes the threshold of section 6 of the agents' design, as for
+  every big step.
+
+### Two crimes
+
+| | Stealing | Living by robbery |
+|---|---|---|
+| **What** | Takes food or coins from a neighbour, once | Gives up their trade and robs with others, mostly elsewhere |
+| **Mostly who** | The hungry, with children to feed | The bold, with little to lose |
+| **How big a step** | Small | As big as moving away |
+| **Lasts** | That quarter | Until it pays less than honest work, or they are caught |
+| **They lose** | Little, unless caught | Pay, experience in their trade, standing |
+
+### What the agents need for it
+
+| Handed in, for each place | |
+|---|---|
+| What stealing and robbery would bring in a quarter, from here | Nothing unless told. Then nobody can, and no result changes |
+| The chance of being caught, and how bad that is | |
+| The share of what a home holds that it may expect to lose to thieves | So that people feel less secure, and weigh it when choosing where to live |
+| What is done to named people | Killed, hurt, banished, or made to stop. (Fines are payments, which their step 9 has) |
+
+| Comes back | |
+|---|---|
+| Who stole this quarter | By number, as for payments |
+| Who lives by robbery | The same, each quarter |
+
+- **No room is needed in a person's record,** which is full at 64 bytes. Living by
+  robbery can be one more value of `busy`, beside studying and apprenticed.
+- **It costs little time.** In ordinary times one adult in 200 has had enough and
+  need weigh it; in a famine one in nine.
+- **Coins only change hands.** What is taken from homes one quarter is given to the
+  robbers' homes the next, through payments. Nothing is made or lost.
+
+### What the settlements do with it
+
+- **Bands.** Robbers from places near each other join up. Three are enough; the
+  boldest leads.
+- **Where they strike.** Where much is to be had and few guard it, within a few
+  steps, but not at home. So rich, unguarded villages and market towns.
+- **A raid** empties some homes, the well-off ones first, and a few people are hurt or
+  killed. The more robbers there are, the less each gets. That keeps their number
+  down, as full trades do.
+- **Guards** are hired when robbery costs those with a say more than guards would.
+  That replaces the fixed 5%. What follows stays: a captain may keep them and rule.
+- **Punishment:** thieves pay back. Robbers who are caught are banished or killed. How
+  hard a place is depends on who sits on its council.
+- **Locally only.** A council cares about those who rob *here*. Driving them off sends
+  them to the neighbours. Those who live here and rob elsewhere don't trouble it.
+- **Another way out:** food for the hungry, or a lower levy, leaves fewer who have had
+  enough. A council can weigh that against guards.
+
+**Anger has two ways out.** Where many share it, they rise together (section 18).
+Where few do, they turn on others alone.
+
+### What should come of it
+
+- **Hard rulers breed robbers,** who rob the places around. Those hire guards, and some
+  captains keep them. So one dictatorship may lead to the next. This could run
+  away, and is the first thing to check.
+- **Famines bring waves of crime** that fade over a few years.
+- **Places that see to their poor** have fewer robbers of their own, though not
+  fewer visits from others'.
+
+### A trial: who would turn to it?
+
+Throwaway code around the real people and settlements (after step 3, and the
+agents' step 8). People were only asked; nobody robbed. 4 countries of 60,000,
+everybody in them from 16 to 49 in fair health, without an office and not
+studying. Robbery was taken to bring 300 farthings a quarter, about half as much
+again as work does, with a chance of 0.5% a quarter of being killed.
+
+| | Have had enough | Would turn to robbery, of 1,000 | Under many | Under a few | Under one ruler |
+|---|---|---|---|---|---|
+| Ordinary times | 0.5% | 0.8 | 0.1 | 0.9 | 7.1 |
+| Food at twice its price, half a year on | 4.3% | 3.7 | 1.6 | 3.1 | 29 |
+| Then three times, three quarters on | 11.4% | 29 | 24 | 24 | 110 |
+| A year after the famine | 1.5% | 2.5 | 2.6 | 2.3 | 2.3 |
+| Three years after | 0.3% | 0.2 | 0.2 | 0.2 | 0.0 |
+
+- **Without "had enough" as a condition it goes wrong.** Weighed like any other trade,
+  robbery would tempt 42 adults in 1,000 in ordinary times and 340 in the famine,
+  and most of them not disgruntled at all: it just pays better.
+- **Caution must count by itself.** Without it those who turned were *more* cautious
+  than others, since the cautious care most about having coins. With it they are
+  bolder (0.40 on average, not 0.50).
+- **The most disgruntled aren't young toughs.** 94% are from the poorest fifth, with
+  2.7 children on average, and only one in seven is under 30. That is why stealing
+  is there beside robbery.
+- **The famine figures are too high** for a real run: with so many robbers each would
+  get much less.
+
+Starting guesses, to be tuned once it runs: conscience 0.05 x (1 - had enough) x
+(0.5 + attachment) x 2 x caution x (1 + children at home), and 1.5 times the usual
+threshold for robbery.
+
+### How we would know it works
+
+| Test | What should happen |
+|---|---|
+| Nothing handed in | No result changes |
+| Who they are | They have had enough; bolder and poorer than others |
+| Ordinary times | About one adult in 1,000 lives by robbery. A village is raided about once in a generation |
+| Famine | Many more steal and rob, the hungry first; back to usual within about three years |
+| Food for the hungry in a famine | Less stealing |
+| A hard ruler against a council of many | More robbers from there, and more robbery around it |
+| Guards in one place | Fewer raids there, more next door |
+| A robber's life | Some go back to work once it pays less or the danger grows |
+| Governments | Still one, few and many; about one place in ten under one ruler, and no chain of dictatorships that never ends |
+| Coins and people | Add up every quarter |
+| Speed | A person's quarter no slower than now in ordinary times |
