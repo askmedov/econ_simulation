@@ -1,10 +1,10 @@
 # People who each decide for themselves: a design
 
-Status: **all 6 steps built** (section 11): people live, and decide
+Status: **steps 1 to 8 built** (section 11): people live, and decide
 on healers, saving, their trade, where to live, whom to marry, whether to have
 children, school, and how much to rest. The code is in
-`rust/econ-agents`. Three more steps, for living in settlements, are proposed
-in section 12 and not built. Written December 2026.
+`rust/econ-agents`. One more step, for living in settlements (9), is
+proposed in section 12 and not built. Written December 2026.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
@@ -77,7 +77,7 @@ section 9.
 | Age | In quarters | Time |
 | Health | 0 to 1 | Food, warmth, illness, age, healers |
 | Schooling | Quarters taught, and whether they read | Study |
-| Days | How they divide them between work, rest and school | Their decisions |
+| Days | How they divide them between work, rest and school; an office takes some | Their decisions, and the office |
 | Trade | Which one, or none | Choice, if there is an opening |
 | Experience | Quarters in the present trade | Work; starts again on changing |
 | Place | Where they live | Moving |
@@ -90,6 +90,8 @@ section 9.
 | On their mind | The change they are thinking of, and how strong the urge is | Each quarter's thinking (section 6) |
 | Plan | A course begun, or a pause after a big change | Their decisions |
 | Satisfaction | By part | Worked out each quarter, never set |
+| Office | None, on the council, guard, captain or ruler | Whoever runs the place gives and takes it; ends with death or moving |
+| Grievance | How they feel about being governed, 0 to 1 | What is taken of their pay; fades |
 
 **Children** under 14 don't decide. Their parents feed them and choose
 whether they help at home, go to school (from 7) or are apprenticed (from
@@ -280,9 +282,11 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 |---|---|
 | Price of food, firewood and goods | How much of each was bought, and the coins spent |
 | Pay in each trade | Who worked in each trade, and how well |
+| The levy: the share of all pay that is taken | How much was taken, and the grievance people hold |
+| Who holds an office | Who died or left in office |
 | Openings in each trade, and what a master asks | How many wanted in, how many got in, and how many were apprenticed |
 | Room with the healer and the teacher, and their fees | How many came, and the fees paid |
-| Homes to be had | Who came and who left |
+| Homes to be had, and how many newcomers are let in | Who came and who left, and how many lodge with others |
 | How much illness is about, and danger: the share a plague or a war kills in the quarter | Births and deaths |
 
 - **Five trades:** farming, woodcutting, crafts, healing, teaching.
@@ -463,8 +467,13 @@ change.
 6. **Changing conditions** by a script, and paired runs with and without
    them. Built; results below.
 
-With these six the agents stand on their own. What they need to live in
-settlements is proposed in section 12. **Handled separately:** an economy
+7. **Choosing a place to live** by more than pay, with the settlements in
+   mind. Built; results below.
+8. **Being governed, and governing:** the levy, grievance, offices, and what
+   life in a place offers. Built; results below.
+
+With the first six the agents stand on their own. What else they need to live
+in settlements is in section 12. **Handled separately:** an economy
 around the agents, with land and workshops, and dealings between agents, such
 as lending, contacts and rumours.
 
@@ -865,7 +874,7 @@ year 12, within 2 of place 60: food x4
 - **Where:** in towns, in villages, in place 3, in places 3-20, within 5 of
   place 40, in 30% of places.
 - **What:** food, firewood, goods, illness, pay, openings (either also in
-  one trade), homes, healer room, healer fee, seats, school fee, apprentice
+  one trade), homes, newcomers, healer room, healer fee, seats, school fee, apprentice
   fee. Danger is given as it is, since there usually is none.
 - It changes what is handed in and nothing else, so it will work with any
   economy put around the people.
@@ -938,12 +947,214 @@ years takes 26 s and 4.8 GB.
   emptier than the villages, since pay is the same in every place whoever is
   left. With an economy around them, places short of hands would pay more.
 - **Nobody flees a plague.** People see pay, prices and homes elsewhere, not
-  danger.
+  danger. (Mended in step 7.)
 - **Food is dear for farmers too,** as they are paid in coins. Around 1300
   those with land enough did well when grain was dear. That comes with an
   economy, and with land.
 
-## 12. Living in settlements (proposed, not built)
+### Step 7: what was built and measured (December 2026)
+
+**What people now weigh** when they think of moving, besides pay, prices and
+homes:
+
+- **Illness.** They expect to be as well as people are on average where so
+  many fall ill.
+- **Danger.** They count only the share of the time ahead they would live to
+  see.
+- **A new trade.** If the best paid trade with an opening there pays them at
+  least a tenth more than their own would, from the start, they come for that.
+  Only those who read come to heal or to teach. A wife or husband may take up a
+  trade there too.
+- **A home to marry in.** Where couples find no home, the single count three
+  quarters of what marrying would give them for a place that has some. (They
+  still have to find somebody there.) It counts for as much as the share of
+  couples turned away here.
+
+**What is promised.** A home and the opening go together: whoever gets only one
+of them stays, and may ask again. A wife or husband for whom no opening is left
+farms.
+
+**Those who come alone** take a room, three of them as much space as a family.
+They keep their own purse. When they marry they need a home like anybody else.
+
+**For whoever builds the places:** `newcomers` says how many are let in (a
+family counts as one), `lodgers` comes back, `lay_out` says where places lie,
+and `add_place` adds one that those around hear of at once.
+
+**What people do** (each is a test):
+
+| Case | Result |
+|---|---|
+| Danger of 5% a quarter in towns, homes for all elsewhere | Of 7,379 townspeople 26, 3,000, 824, 943, 742 leave in the first five quarters: three in four. 1,022 die. Nobody comes once it is known |
+| Illness doubled in towns that pay a fifth more | 26 come in five years instead of 484, and 1,502 leave instead of 34 |
+| Illness doubled in one town | A quarter leave in five years, the decisive rather than the others (0.64 against 0.45) |
+| Work for 1,500 craftsmen in each of three towns, and no more farmers wanted there | 846 farmers come and start as beginners. In ten years the towns fill to 1,460 and never go over |
+| Openings for healers and teachers | 142 who read come for them, and nobody who doesn't |
+| No homes in half the places | Weddings fall by 13%, against 18% if nobody left to marry |
+| Newcomers turned away from a town that pays double | Nobody comes. 130 weddings there, against 156 with 839 newcomers |
+| A new place that pays a fifth more | It has 25, 37, 63 and 71 people after 5, 10, 15 and 20 years |
+
+**The same trials as in section 12,** where few places have homes to spare:
+
+| Change from year 5 on | Before | Now |
+|---|---|---|
+| Illness doubled in towns | 1.6% of townspeople had moved after ten years | 20% |
+| Danger of 5% a quarter in towns | 0.6% moved, 90% died | 38% moved, 61% died |
+| No new homes in half the places | 18% fewer weddings | 13% fewer |
+| Farm pay doubled in towns, with homes | 5.7% of villagers moved | 7.7% |
+| Crafts pay doubled in towns, with homes | 2.1% of villagers moved | 2.1% |
+
+(Without any of these 1.7% of townspeople and 2.0% of villagers move. In the
+last row the towns' own farmers take the openings first.)
+
+**With the settlements around them.** Tried on a copy of the settlements' code,
+with nothing changed there. In a country of a million after a century, the two
+cities have 10,700 and 10,400 craftsmen for 11,900 and 11,300 livings: 90% and
+92% full, against 83% and 86% before. They are 7 to 10% larger. Two countries
+of 500,000 gave the same picture. The numbers don't swing, and the settlements'
+own tests pass.
+
+**Large places** (one person's quarter on one core, in ns):
+
+| People in one place | 2,500 | 20,000 | 80,000 | 200,000 |
+|---|---|---|---|---|
+| Before | 155 | 582 | 3,586 | 7,282 |
+| Now | 151 | 155 | 196 | 247 |
+
+People are now looked up by number when somebody is born or dies, marries or
+moves, instead of going over everybody. That alone changed no result.
+
+**Speed.** Step 7 itself adds about 6%: 157 to 174 ns against 151 to 161, taking
+turns on the same machine. Ten million people take 0.43 s a quarter on 4
+cores (173 ns a person on one core, 0.9 GB), 30 million 1.24 s and 2.6 GB.
+
+**What came out otherwise than expected:**
+
+- **People don't come back after a danger just because it is over.** Of 16,900
+  townspeople 2,200 were left a year after it ended, and 2,600 twenty years
+  later. Pay is the same whoever is left, so nothing draws them. With pay a third
+  up afterwards the towns had 8,600 and were still growing. The rise has to come
+  from the economy or the settlements.
+- **Illness moves more people than I thought:** I expected a few, and it is a
+  fifth over ten years. The gain is small, but it is there every quarter, so I
+  think the decisive get to it in the end.
+- **A great city still takes longer,** about 1.6 times as long a
+  person at 200,000 as at 2,500, and 1.3 times at 80,000. The aim was a fifth
+  more at most.
+
+### Step 8: what was built and measured (January 2027)
+
+**The levy** is a share of all pay, handed in by itself. Pay is handed in as it is
+before the levy. People are paid what is left, and weigh that wherever they weigh
+pay, here and elsewhere. What is taken comes back in whole farthings. It adds
+up over the place, so a hundredth of small pay isn't lost in rounding.
+
+**Grievance** goes from 0 to 1 and stands beside satisfaction. Each quarter a
+quarter of it fades, and the levy adds to it:
+
+> 0.22 x the share taken x (1 + 10 x how insecure they are + 10 x how hungry +
+> 10 x how far security and standing are below what they are used to)
+
+Those in office feel three tenths of that. Children feel none. **Where nothing
+is taken there is no grievance,** whatever else goes wrong: hunger alone isn't
+blamed on a council.
+
+After three years of a levy with nothing in return, by what homes hold a head:
+
+| Levy | Poorest fifth | Second | Third | Fourth | Richest fifth |
+|---|---|---|---|---|---|
+| 1% | 0.02 | 0.02 | 0.01 | 0.01 | 0.01 |
+| 3% | 0.08 | 0.07 | 0.07 | 0.06 | 0.05 |
+| 5% | 0.14 | 0.13 | 0.12 | 0.11 | 0.10 |
+| 10% | 0.30 | 0.26 | 0.25 | 0.23 | 0.20 |
+| 20% | 0.63 | 0.55 | 0.51 | 0.48 | 0.42 |
+| 40% | 0.99 | 0.99 | 0.99 | 0.98 | 0.87 |
+
+- Satisfaction hardly shows it: a levy of 10% costs 0.001 on average, and the
+  poorest fifth 0.003.
+- In a famine (food three times as dear) a levy of 5% brings 0.27 instead of
+  0.10.
+- Two years after the levy ends, 0.02 is left of 0.25.
+
+**Leaving.** A grievance counts for going to places that take a smaller share
+than this one does. Where as much is taken, it counts for nothing. Tried
+with a levy in every second place and homes for all, over ten years. Of 52,600
+people there:
+
+| Levy there | Left for the pay alone | Left, with the grievance |
+|---|---|---|
+| None | 1,200 | 1,200 |
+| 5% | 1,900 | 3,100 |
+| 10% | 3,400 | 7,800 |
+| 20% | 9,000 | 25,300 |
+
+**Offices.** Whoever runs the place writes `office` in a person's record between
+quarters. When somebody in office dies or moves away, `left_office` says who, and
+which of the two. Given to one grown person in ten, for ten years:
+
+| Office | Days it takes | Adds to standing | Pay, of the usual | Satisfaction at first | After ten years | Moved away |
+|---|---|---|---|---|---|---|
+| None | | | | 0.445 | 0.435 | 39 of 6,577 |
+| Council | 10% | 0.15 | 85% | 0.484 | 0.451 | 3 |
+| Guard | 35% | 0.05 | 48% | 0.456 | 0.429 | 7 |
+| Captain | 35% | 0.2 | 48% | 0.496 | 0.447 | 3 |
+| Ruler | 35% | 0.3 | 48% | 0.522 | 0.459 | 2 |
+
+**What life offers.** `country.prospects(place).under(conditions, who)` tells for
+each person, from 0 to 1, what life would offer if the place were like that from
+now on. It is the function they decide with, without what they are used to and
+without the neighbours. It takes about 19 ns a person, and can be asked for a
+few people only.
+
+| Change | Everybody | Poorest fifth | Richest fifth |
+|---|---|---|---|
+| Levy of 5% | -0.0014 | -0.0018 | -0.0011 |
+| Levy of 10% | -0.0029 | -0.0038 | -0.0022 |
+| Illness down 30% | +0.0078 | +0.0075 | +0.0079 |
+| Illness doubled | -0.0266 | -0.0256 | -0.0271 |
+| Food 10% cheaper | +0.0009 | +0.0017 | +0.0005 |
+| Food three times as dear | -0.1364 | -0.2004 | -0.0802 |
+| Danger of 1% a quarter | -0.0242 | -0.0223 | -0.0257 |
+
+It sees pay, prices, the levy, illness and danger. It doesn't see what a healer,
+a school or a free home is worth to those who would use them: a council that
+weighs those must still reckon that itself.
+
+**Nothing new handed in changes nothing.** A run of 25 years with a danger, illness
+and lower pay comes out the same to the last printed digit as before this step. So do 60
+years of the settlements around these people, and their own tests pass. With
+the levy handed in openly (three lines changed on a copy) their country looks much
+the same, and people can tell what is taken.
+
+**Speed.** No slower, taking turns on the same machine: 133 to 134 ns a person
+with 500,000 people against 133 to 135 before, and 136 ns with ten million, both
+before and after (0.34 s a quarter on 4 cores, 0.9 GB). This machine isn't the one
+step 7 was timed on, and **great places fare much worse on it:** about 0.2 µs a
+person with 20,000 in one place, 0.7 with 80,000 and 0.8 with 200,000, where step 7's
+took 0.16, 0.20 and 0.25. It was the same before this step. I haven't looked into
+why; that memory is slower to reach here is a guess.
+
+**For whoever builds the places:**
+
+- Hand in `levy`, and leave pay as it is. To lower pay as well would take it
+  twice.
+- `earned` is what people got after the levy, `levied` what was taken.
+- **Nobody in office is paid for it.** Guards lose half their pay, and after some
+  years are less satisfied than their neighbours. To pay them takes coins to
+  single homes, which is step 9. Until then, few guards and short terms.
+- The average grievance stands in `place.usual.grievance`, and each person's in
+  their record.
+
+**What came out otherwise than expected:**
+
+- **The levy hurts the poorest about 1.7 times as much as the richest,** not eight
+  times as in the settlements' trial. That one followed people for five years as
+  they grew poorer. This asks them once, about the years they look ahead to.
+- **Poverty drives people out of office.** At first guards left more often than
+  others, because their lost pay weighed more than the office did. What leaving
+  an office costs had to be set at more than twice my first guess.
+
+## 12. Living in settlements (steps 7 and 8 built, 9 proposed)
 
 Another session designs and builds settlements: places that grow by building
 and are run by councils of these people (`settlement_design.md` and
@@ -961,7 +1172,7 @@ Homes, jobs and pay by trade, prices, illness, danger, room with the healer and
 at school, and fees are all handed in for each place. Who is old, rich,
 schooled or bold can be read from the people.
 
-### What doesn't
+### What didn't, before step 7
 
 **People choose where to live by pay, prices and whether a home is free.
 Nothing else a place offers draws anybody or drives them away.** Tried with
@@ -983,7 +1194,9 @@ villages do. Around 1300 towns lived on people from the country.
 
 ### Step 7: choosing a place to live
 
-| | Now | Proposed |
+**Built** (results in section 11). This is what was proposed:
+
+| | Before | Proposed |
 |---|---|---|
 | **Health and danger** | Not weighed, here or elsewhere | In the same question as everything else: how satisfied would I be there? More illness lowers the health they expect, danger the chance of living to enjoy it. No new weight to make up |
 | **Work** | Own trade, or farming | Also the best paid trade with an opening there, as a beginner. Learned trades only for those who read, as at home. The opening is promised with the home |
@@ -1006,7 +1219,7 @@ villages do. Around 1300 towns lived on people from the country.
   1.5 times the usual so that enough would come. With people from the country
   coming too, less will do.
 
-**Large places, too.** Two things take longer the more people live in one place:
+**Large places, too.** (Mostly mended with step 7.) Two things take longer the more people live in one place:
 each birth looks for the father among everybody, and each mourner is checked
 against all who died. With two cities of 16,000 a quarter is not noticeably
 slower. By the code I expect a person's quarter to take several times as long at
@@ -1015,6 +1228,8 @@ A place's people are gone over by one core, so a great city needs quarters in
 the end.
 
 ### Step 8: people who are governed, and who govern
+
+**Built** (results in section 11). This is what was proposed:
 
 Every record has two bytes left. They would go to these two, so it stays at 64
 bytes. After that there is no more room.
@@ -1070,7 +1285,7 @@ reason to come more than a reason to be happy.
 
 ### In what order
 
-**Step 7 first.** Whether places grow hangs on it, whatever kind of council they
+**Step 7 first, then step 8.** (Both are built.) Whether places grow hangs on it, whatever kind of council they
 have, and the settlements' next steps are being tuned against how people move.
 Step 8 is needed for the settlements' step 3 (who has a say). Of step 9, coins to
 single homes are needed by then too; relief, rest and grief by their step 4; more
@@ -1082,7 +1297,8 @@ so.
 1. **Land.** Owning it matters much around 1300, but adds buying, selling and
    inheriting. Until then a farmer is simply paid what is handed in.
    (It belongs with the economy, which is handled separately.)
-2. **Should people hold a grievance** against those who govern them (step 8)?
-   (Proposed: yes, beside satisfaction and not part of it.)
+2. **How strong a grievance should be** (step 8). It is built beside satisfaction
+   and not part of it. The numbers are guesses, to be set against how often
+   places rise up once the settlements read it.
 3. **More trades?** Builders, innkeepers and guards could stay within crafts.
    (Proposed: wait until a building needs them.)

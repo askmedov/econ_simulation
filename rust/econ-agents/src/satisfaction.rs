@@ -76,6 +76,19 @@ pub(crate) fn rested<L: Lanes>(rests: L, s: &Settings) -> L {
     rests / (rests + L::all(s.half_rested))
 }
 
+/// What a quarter adds to people's grievance against those who govern them, for
+/// each whole of their pay that is taken: those feel it most who have little
+/// put by, are hungry, or are worse off than they are used to.
+#[inline(always)]
+pub(crate) fn grieves<L: Lanes>(fed: L, [security, _, standing, _]: [L; 4], used: [L; 4], s: &Settings) -> L {
+    let (all, zero) = (L::all, L::all(0.0));
+    let fallen = (used[0] - security).max(zero) + (used[2] - standing).max(zero);
+    let harder = all(s.grieves_poor) * (all(1.0) - security)
+        + all(s.grieves_hungry) * (all(1.0) - fed)
+        + all(s.grieves_fallen) * fallen;
+    all(s.grieves) * (all(1.0) + harder)
+}
+
 /// How a part feels: a half if it is as usual, more or less by how far it is
 /// from what the person is used to and from what is usual around them.
 #[inline(always)]
@@ -120,6 +133,21 @@ impl<L: Lanes> Measure<L> {
 pub(crate) fn gets_used<L: Lanes>(used: L, x: L, s: &Settings) -> L {
     let change = x - used;
     used + change * L::choose(change.below(L::all(0.0)), L::all(s.used_down), L::all(s.used_up))
+}
+
+/// How well people are, on average, where so much illness is about, against
+/// where there is the usual.
+pub(crate) fn well(illness: f32, s: &Settings) -> f32 {
+    // Each quarter an illness takes a share of their health now and then, and
+    // some of what is missing mends: where the two are even.
+    let health = |illness: f32| {
+        (0..4).fold(1.0f32, |health, _| {
+            let ill = (s.illness * illness * (2.0 - health)).min(1.0);
+            let kept = 1.0 - s.illness_takes * ill;
+            s.mending * kept / (1.0 - (1.0 - s.mending) * kept)
+        })
+    };
+    health(illness) / health(1.0)
 }
 
 /// How many times likelier than the table says death is, for those whose
@@ -169,5 +197,29 @@ mod tests {
         let of = |a_head, goods| standing::<f32>(a_head, goods, 0.5, 0.0, &usual, &s);
         assert!(of(200.0, 20.0) > of(200.0, 10.0) + 0.02);
         assert!(of(400.0, 10.0) > of(200.0, 10.0) + 0.02);
+    }
+
+    #[test]
+    fn where_twice_as_many_fall_ill_people_are_a_little_less_well() {
+        let s = Settings::default();
+        // Against living through it, quarter by quarter.
+        let lived = |illness: f64| {
+            let (mut health, mut sum) = (1.0f64, 0.0);
+            let (luck, n) = (crate::luck::Luck::new(1, 0), 400_000);
+            for quarter in 0..n {
+                let ill = s.illness as f64 * illness * (2.0 - health);
+                health += s.mending as f64 * (1.0 - health);
+                if (luck.draw(quarter, crate::luck::Ask::Ill, 0) as f64) < ill {
+                    health *= 1.0 - s.illness_takes as f64;
+                }
+                sum += health;
+            }
+            sum / n as f64
+        };
+        assert_eq!(well(1.0, &s), 1.0);
+        for illness in [0.0, 0.5, 2.0, 5.0] {
+            let expected = lived(illness) / lived(1.0);
+            assert!((well(illness as f32, &s) as f64 - expected).abs() < 0.01, "{illness} {expected}");
+        }
     }
 }

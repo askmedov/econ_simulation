@@ -37,7 +37,7 @@ pub struct Change {
     pub until: Option<i32>,
     pub places: Which,
     pub what: What,
-    /// What it is multiplied by; of danger, the chance itself.
+    /// What it is multiplied by; of danger and the levy, the share itself.
     pub by: f32,
 }
 
@@ -63,11 +63,13 @@ pub enum What {
     Goods,
     Illness,
     Danger,
+    Levy,
     /// In one trade, or in all of them.
     Pay(Option<usize>),
     Openings(Option<usize>),
-    /// Homes to be had.
+    /// Homes to be had, and newcomers let in.
     Homes,
+    Newcomers,
     /// How many healers have time for, and pupils there are seats for.
     HealerRoom,
     Seats,
@@ -78,7 +80,7 @@ pub enum What {
 
 /// How a script says each of them. (Of pay and openings, those in one trade
 /// too: `pay in crafts`.)
-const NAMES: [(&str, What); 12] = [
+const NAMES: [(&str, What); 13] = [
     ("food", What::Food),
     ("firewood", What::Firewood),
     ("goods", What::Goods),
@@ -86,6 +88,7 @@ const NAMES: [(&str, What); 12] = [
     ("pay", What::Pay(None)),
     ("openings", What::Openings(None)),
     ("homes", What::Homes),
+    ("newcomers", What::Newcomers),
     ("healer room", What::HealerRoom),
     ("seats", What::Seats),
     ("healer fee", What::HealerFee),
@@ -118,9 +121,9 @@ impl Script {
 
     /// Whether every change touches some place of this country.
     pub fn check(&self, country: &Country) -> Result<(), String> {
-        let map = Map::new(country.places.len());
+        let map = country.map();
         let towns: Vec<bool> = country.places.iter().map(|p| p.town).collect();
-        let touches = |c: &Change| (0..towns.len()).any(|number| c.places.has(number, towns[number], &map));
+        let touches = |c: &Change| (0..towns.len()).any(|number| c.places.has(number, towns[number], map));
         match self.changes.iter().find(|c| !touches(c)) {
             Some(change) => Err(format!(
                 "a change ({:?} of {:?}) touches nobody: there are {} places, {} of them towns",
@@ -143,11 +146,11 @@ impl Script {
 
     /// Changes what is handed in for each place this quarter.
     pub fn change(&self, country: &Country, conditions: &mut [Conditions]) {
-        let map = Map::new(country.places.len());
+        let map = country.map();
         let now = |c: &&Change| c.from <= country.quarter && c.until.is_none_or(|until| country.quarter < until);
         for change in self.changes.iter().filter(now) {
             for (number, (conditions, place)) in conditions.iter_mut().zip(&country.places).enumerate() {
-                if change.places.has(number, place.town, &map) {
+                if change.places.has(number, place.town, map) {
                     change.what.change(conditions, change.by);
                 }
             }
@@ -180,9 +183,11 @@ impl What {
             What::Illness => c.illness *= by,
             // (who escapes the one can still meet the other)
             What::Danger => c.danger += by * (1.0 - c.danger),
+            What::Levy => c.levy = by,
             What::Pay(which) => trades(which).for_each(|t| c.pay[t] *= by),
             What::Openings(which) => trades(which).for_each(|t| whole(&mut c.openings[t])),
             What::Homes => whole(&mut c.homes),
+            What::Newcomers => whole(&mut c.newcomers),
             What::HealerRoom => whole(&mut c.healer_room),
             What::Seats => whole(&mut c.school_room),
             What::HealerFee => whole(&mut c.healer_fee),
@@ -210,9 +215,11 @@ fn read_line(line: &str) -> Result<Vec<Change>, String> {
 }
 
 fn read_what(text: &str) -> Result<(What, f32), String> {
-    if let Some(share) = text.strip_prefix("danger ") {
-        let share = read_share(share).ok_or(format!("\"{text}\" is not like \"danger 15%\""))?;
-        return Ok((What::Danger, share));
+    for (name, what) in [("danger", What::Danger), ("levy", What::Levy)] {
+        if let Some(share) = text.strip_prefix(name).filter(|rest| rest.starts_with(' ')) {
+            let share = read_share(share).ok_or(format!("\"{text}\" is not like \"{name} 15%\""))?;
+            return Ok((what, share));
+        }
     }
     let (name, times) = text.rsplit_once(" x").ok_or(format!("\"{text}\" doesn't say how much, as in \"food x3\""))?;
     // (a hundredfold is far beyond anything that has happened to prices)
@@ -225,7 +232,7 @@ fn read_what(text: &str) -> Result<(What, f32), String> {
     let known = || {
         let names: Vec<_> = NAMES.iter().map(|(name, _)| *name).collect();
         let trades = TRADE_NAMES.join(", ");
-        format!("\"{name}\" is none of danger, {}, nor pay or openings in one trade ({trades})", names.join(", "))
+        format!("\"{name}\" is none of danger, levy, {}, nor pay or openings in one trade ({trades})", names.join(", "))
     };
     let (what, trade) = name.split_once(" in ").ok_or_else(known)?;
     let trade = TRADE_NAMES.iter().position(|t| *t == trade.trim()).ok_or_else(known)?;
@@ -351,6 +358,8 @@ mod tests {
         }
         let danger = only("year 1: danger 15%");
         assert_eq!((danger.what, danger.by), (What::Danger, 0.15));
+        let levy = only("year 1: levy 10%");
+        assert_eq!((levy.what, levy.by), (What::Levy, 0.1));
         assert_eq!(only("year 1: pay in crafts x0.5").what, What::Pay(Some(2)));
         assert_eq!(only("year 1: openings in healing x0").what, What::Openings(Some(3)));
 
@@ -384,6 +393,7 @@ mod tests {
             "year 5: food x3,",
             "year 5: danger x2",
             "year 5: danger 130%",
+            "year 5: levy x2",
         ] {
             let error = Script::read(&format!("year 1: food x2\n{wrong}")).unwrap_err();
             assert!(error.starts_with("line 2"), "{wrong}: {error}");
@@ -392,7 +402,7 @@ mod tests {
 
     #[test]
     fn a_share_of_places_is_about_that_share_and_spread_out() {
-        let map = Map::new(1000);
+        let map = Map::even(1000);
         let has = |share: f32, from: usize, to: usize| {
             (from..to).filter(|&number| Which::Share(share).has(number, false, &map)).count()
         };

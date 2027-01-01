@@ -1,11 +1,12 @@
 //! Births and deaths carried out, and what they mean to those who are left:
 //! grief, widowhood, inheriting, orphans taken in.
 
-use crate::conditions::{Answer, Conditions};
+use crate::conditions::{Answer, Conditions, LeftOffice};
 use crate::decide::{weigh, Weighing};
+use crate::finding::{AtHome, Named};
 use crate::life::{Moment, Notes};
 use crate::luck::Ask;
-use crate::person::{Person, Words, APPRENTICED, COARSE, FINE, NOBODY};
+use crate::person::{Person, Words, APPRENTICED, COARSE, FINE, NOBODY, NO_OFFICE};
 use crate::place::Place;
 use crate::settings::{Settings, OLDEST};
 use crate::totals::Totals;
@@ -16,6 +17,8 @@ pub(crate) struct Lists {
     dead: Vec<Dead>,
     /// (home of the dead, home of a child of theirs)
     heirs: Vec<(u16, u16)>,
+    pub named: Named,
+    fathers: Vec<u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -32,12 +35,27 @@ struct Dead {
 /// Children come unless the couple hold back. Each of the two weighs another
 /// child, and holds back if it would leave them worse off by enough to act
 /// on; it takes only one, and works most of the time.
-pub(crate) fn births(place: &mut Place, conditions: &Conditions, moment: &Moment, notes: &Notes, answer: &mut Answer) {
+pub(crate) fn births(
+    place: &mut Place,
+    conditions: &Conditions,
+    moment: &Moment,
+    notes: &mut Notes,
+    answer: &mut Answer,
+) {
     let s = moment.settings;
     let weighed = notes.weighed.as_ref().expect("the place has been looked at");
-    for &number in &notes.mothers {
+    // Where the fathers are, by the order of the mothers.
+    let Lists { named, fathers, .. } = &mut notes.kin;
+    let husbands = notes.mothers.iter().map(|&number| place.people[number as usize].spouse);
+    named.fill(husbands.enumerate().map(|(i, id)| (id, i as u32)));
+    fathers.clear();
+    fathers.resize(notes.mothers.len(), u32::MAX);
+    for (number, p) in place.people.iter().enumerate().filter(|_| !notes.mothers.is_empty()) {
+        named.noted(p.id).for_each(|i| fathers[i] = number as u32);
+    }
+    for (&number, &father) in notes.mothers.iter().zip(&*fathers) {
         let mother = place.people[number as usize];
-        let father = place.people.iter().position(|p| p.id == mother.spouse);
+        let father = (father != u32::MAX).then_some(father as usize);
         let home = weigh(&place.homes[mother.home as usize], conditions);
         let holds_back = |p: &Person| {
             let words = Words::<f32>::of(std::slice::from_ref(p));
@@ -105,10 +123,11 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
     let dying = &notes.dying;
     answer.deaths = dying.len() as u32;
     if dying.is_empty() {
+        notes.at_home.fill(&place.people, place.homes.len());
         return;
     }
     let from = moment.settings.grown * 4;
-    let Lists { dead, heirs } = &mut notes.kin;
+    let Lists { dead, heirs, named, .. } = &mut notes.kin;
     dead.clear();
     heirs.clear();
     for &number in dying {
@@ -116,6 +135,9 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
         let child = p.age(moment.quarter) < from;
         totals.deaths_by_age[(p.years(moment.quarter) as usize).min(OLDEST)] += 1;
         dead.push(Dead { id: p.id, mother: p.mother, father: p.father, home: p.home, child });
+        if p.office != NO_OFFICE {
+            answer.left_office.push(LeftOffice { person: *p, died: true });
+        }
         let home = &mut place.homes[p.home as usize];
         home.members -= 1;
         home.grown -= !child as u16;
@@ -130,39 +152,29 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
         place.people.swap_remove(number as usize);
     }
 
-    // Most people have lost nobody. A small table says so at a glance: under
-    // the last bits of a number, whether anybody whose number ends so has
-    // died, or has lost a child.
-    const MARKS: usize = 1024;
-    const DIED: u8 = 1;
-    const LOST_CHILD: u8 = 2;
-    let mut marks = [0u8; MARKS];
-    let mark = |id: u32| id as usize % MARKS;
-    for d in dead.iter() {
-        marks[mark(d.id)] |= DIED;
-        marks[mark(d.mother)] |= LOST_CHILD;
-        marks[mark(d.father)] |= LOST_CHILD;
-    }
-
     let mourns = |p: &mut Person, apart: bool| {
         let grief = if apart { moment.settings.grief_apart } else { 1.0 };
         p.grief = p.grief.max((grief * COARSE) as u8);
     };
+    // Under each number, the dead who went by it, and those who left a mother
+    // or father who does.
+    named.fill_with_kin(dead.iter().map(|d| [d.id, d.mother, d.father]));
     for p in &mut place.people {
-        let died = marks[mark(p.spouse)] | marks[mark(p.mother)] | marks[mark(p.father)];
-        if died & DIED == 0 && marks[mark(p.id)] & LOST_CHILD == 0 {
+        // (most people have lost nobody)
+        if !named.may_have_any([p.id, p.spouse, p.mother, p.father]) {
             continue;
         }
-        for d in dead.iter() {
-            if p.id == d.mother || p.id == d.father {
-                p.children = p.children.saturating_sub(1);
-                mourns(p, !d.child);
-            }
-            if p.spouse == d.id {
-                p.spouse = NOBODY;
-                mourns(p, false);
-            }
-            if p.mother == d.id || p.father == d.id {
+        for d in named.noted(p.id).map(|i| &dead[i]) {
+            p.children = p.children.saturating_sub(1);
+            mourns(p, !d.child);
+        }
+        let died = |id: u32| named.noted(id).map(|i| dead[i]).find(|d| d.id == id);
+        if died(p.spouse).is_some() {
+            p.spouse = NOBODY;
+            mourns(p, false);
+        }
+        for parent in [p.mother, p.father] {
+            if let Some(d) = died(parent) {
                 mourns(p, p.age(moment.quarter) >= from);
                 heirs.push((d.home, p.home));
             }
@@ -176,10 +188,11 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
             pass_on(place, d.home, heirs, answer);
         }
     }
+    notes.at_home.fill(&place.people, place.homes.len());
     for d in dead.iter() {
         let left = &place.homes[d.home as usize];
         if left.members > 0 && left.grown == 0 {
-            take_in(place, d.home, moment);
+            take_in(place, d.home, &mut notes.at_home, moment);
         }
     }
 }
@@ -213,8 +226,10 @@ fn pass_on(place: &mut Place, home: u16, heirs: &[(u16, u16)], answer: &mut Answ
 /// Children left without a grown person at home go to a grown brother or
 /// sister in the place, or else to a home that luck picks, with what their
 /// own home held.
-fn take_in(place: &mut Place, home: u16, moment: &Moment) {
-    let orphan = *place.people.iter().find(|p| p.home == home).expect("a home with members has people");
+fn take_in(place: &mut Place, home: u16, at_home: &mut AtHome, moment: &Moment) {
+    let children: Vec<usize> = at_home.of(home).collect();
+    let first = children.iter().min().expect("a home with members has people");
+    let orphan = place.people[*first];
     let from = moment.settings.grown * 4;
     let same = |a: u32, b: u32| a != NOBODY && a == b;
     let kin = place.people.iter().find(|p| {
@@ -229,12 +244,15 @@ fn take_in(place: &mut Place, home: u16, moment: &Moment) {
     });
     // (With no grown person left in the whole place, they stay where they are.)
     let Some(to) = to else { return };
-    for p in place.people.iter_mut().filter(|p| p.home == home) {
-        p.home = to;
+    for child in children {
+        place.people[child].home = to;
+        at_home.moves(child, home, to);
     }
     let left = std::mem::take(&mut place.homes[home as usize]);
     let to = &mut place.homes[to as usize];
     to.members += left.members;
+    // (a lodger who takes children in has made it a home)
+    to.lodges = false;
     to.coins += left.coins;
     to.food += left.food;
     to.goods += left.goods;

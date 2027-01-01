@@ -10,6 +10,9 @@
 //! how much to save and to rest, whether to study, to change trade or to move
 //! to another place, whom to marry and whether to have children.
 //!
+//! What they feel about being governed is worked out too, and some hold an
+//! office. What they do about it together is not decided here.
+//!
 //! What is handed in can be changed by a `Script`, and the same country lived
 //! with and without it (`compare`).
 
@@ -17,6 +20,7 @@ pub mod compare;
 pub mod conditions;
 pub mod country;
 mod decide;
+mod finding;
 pub mod founding;
 mod kin;
 mod lanes;
@@ -26,6 +30,7 @@ mod marrying;
 pub mod moving;
 pub mod person;
 pub mod place;
+mod prospects;
 mod satisfaction;
 pub mod script;
 pub mod settings;
@@ -34,10 +39,11 @@ pub mod stand_in;
 pub mod totals;
 pub mod year;
 
-pub use conditions::{Answer, Conditions};
+pub use conditions::{Answer, Conditions, LeftOffice};
 pub use country::Country;
 pub use person::Person;
 pub use place::{Home, Place};
+pub use prospects::Prospects;
 pub use script::Script;
 pub use settings::Settings;
 pub use stand_in::StandIn;

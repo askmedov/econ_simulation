@@ -17,6 +17,16 @@ pub const NOTHING: u8 = 0;
 pub const STUDYING: u8 = 1;
 pub const APPRENTICED: u8 = 2;
 
+/// What somebody does for their place besides their trade (`Person::office`).
+/// Whoever runs the place gives an office to a grown person, or takes it back,
+/// between quarters: here nobody does.
+pub const OFFICES: usize = 5;
+pub const NO_OFFICE: u8 = 0;
+pub const COUNCIL: u8 = 1;
+pub const GUARD: u8 = 2;
+pub const CAPTAIN: u8 = 3;
+pub const RULER: u8 = 4;
+
 /// Nobody: no spouse, or a mother or father not known here.
 pub const NOBODY: u32 = 0;
 
@@ -93,7 +103,7 @@ pub struct Person {
     /// How many quarters' living they would have their home keep in coins, in
     /// tenths.
     pub keeps: u8,
-    /// Farthings they were paid this quarter.
+    /// Farthings they were paid this quarter, after the levy.
     pub earned: u16,
     /// When they came to their place. (For those born there, when they were
     /// born.)
@@ -105,7 +115,12 @@ pub struct Person {
     pub rests: u8,
     /// `NOTHING`, `STUDYING` or `APPRENTICED`.
     pub busy: u8,
-    pub spare: u16,
+    /// `NO_OFFICE`, `COUNCIL`, `GUARD`, `CAPTAIN` or `RULER`. It ends when they
+    /// die or move away (`Answer::left_office`).
+    pub office: u8,
+    /// How they feel about being governed, in 255ths: 0 is no grievance. It
+    /// stands beside satisfaction and is no part of it.
+    pub grievance: u8,
 }
 
 const _: () = assert!(std::mem::size_of::<Person>() == 64);
@@ -237,6 +252,14 @@ impl<L: Lanes> Words<L> {
         L::part::<8>(self.second[7], 0xFF)
     }
     #[inline(always)]
+    pub fn office(&self) -> L::Whole {
+        L::part::<16>(self.second[7], 0xFF)
+    }
+    #[inline(always)]
+    pub fn grievance(&self) -> L {
+        share_of_255(L::shift_right::<24>(self.second[7]))
+    }
+    #[inline(always)]
     pub fn family(&self) -> L {
         share_of_255(L::part::<16>(self.second[3], 0xFF))
     }
@@ -296,6 +319,10 @@ impl<L: Lanes> Words<L> {
         );
     }
 
+    #[inline(always)]
+    pub fn set_grievance(&mut self, grievance: L::Whole) {
+        self.second[7] = L::or(L::and(self.second[7], 0x00FF_FFFF), L::shift_left::<24>(grievance));
+    }
     #[inline(always)]
     pub fn set_rests(&mut self, rests: L) {
         let rests = (rests * L::all(COARSE)).to_whole();
@@ -407,7 +434,8 @@ mod tests {
             used_rest: 13107,
             rests: 102,
             busy: 19,
-            spare: 18,
+            office: 18,
+            grievance: 204,
         };
         let mut words = Words::<f32>::of(&[person]);
         assert_eq!((words.id(), words.spouse(), words.age(10) as i32, words.practice(10)), (1, 4, 310, 30.0));
@@ -417,8 +445,8 @@ mod tests {
         near(&[words.attachment(), words.stayed(10)], &[0.2, 40.0]);
         near(&[words.wish()], &[0.5]);
         near(&words.used(), &[0.4, 0.6, 0.8, 0.2]);
-        near(&[words.rests()], &[0.4]);
-        assert_eq!(words.busy(), 19);
+        near(&[words.rests(), words.grievance()], &[0.4, 0.8]);
+        assert_eq!((words.busy(), words.office()), (19, 18));
         near(&[words.health(), words.urge(), words.family(), words.grief()], &[0.2, 1.0, 0.2, 0.4]);
         assert_eq!((words.children(), words.mind(), words.keeps(), words.earned()), (14.0, 15.0, 16.0, 17.0));
 
@@ -433,12 +461,14 @@ mod tests {
         words.set_urge(2.0);
         words.set_parts([3, 4, 5, 6]);
         words.set_grief(7);
+        words.set_grievance(9);
         words.set_mind_and_keeps(8.0, 1.5);
         words.put_back(&mut copy);
         let mut expected = Person { health: 1, satisfaction: 2, used_security: 0, used_family: 65535, ..person };
         (expected.used_standing, expected.urge, expected.grief, expected.mind) = (0, 16384, 7, 8);
         (expected.provided, expected.security, expected.family, expected.standing) = (3, 4, 5, 6);
         (expected.keeps, expected.used_rest, expected.rests) = (15, 65535, 51);
+        expected.grievance = 9;
         assert_eq!(copy[0], expected);
     }
 }

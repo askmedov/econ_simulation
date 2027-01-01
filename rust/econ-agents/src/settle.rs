@@ -8,9 +8,11 @@ use crate::person::{Person, Words, APPRENTICED, FARMING, FINE, HEALING, NOTHING,
 use crate::place::Place;
 use crate::settings::{Settings, OLDEST};
 
-/// News of what each trade pays this quarter. It isn't believed all at once.
+/// News of what each trade pays this quarter after the levy. It isn't believed
+/// all at once.
 pub(crate) fn hear_of_pay(place: &mut Place, conditions: &Conditions, s: &Settings) {
-    for (told, pay) in place.told_pay.iter_mut().zip(conditions.pay) {
+    place.pay = conditions.take_home();
+    for (told, pay) in place.told_pay.iter_mut().zip(place.pay) {
         *told += s.hears * (pay - *told);
     }
 }
@@ -151,8 +153,8 @@ fn parents_agree(
         |p: &Person| Weighing::of(&Words::<f32>::of(std::slice::from_ref(p)), &home, weighed, &place.usual, moment);
     let cost = cost(&weighing(&child));
     // (a parent in another home doesn't pay, and so isn't asked)
-    let parents = place.people.iter().filter(|p| p.id == child.mother || p.id == child.father);
-    let objects = parents.filter(|p| p.home == child.home).any(|p| {
+    let at_home = notes.at_home.of(child.home).map(|number| &place.people[number]);
+    let objects = at_home.filter(|p| p.id == child.mother || p.id == child.father).any(|p| {
         let weighing = weighing(p);
         weighing.gain_of_paying(cost) < -weighing.threshold * moment.settings.objects
     });
@@ -241,8 +243,9 @@ pub(crate) fn come_of_age(
     notes: &mut Notes,
     answer: &Answer,
 ) {
-    let mut openings: [u32; TRADES] =
+    place.openings_left =
         std::array::from_fn(|t| conditions.openings[t].saturating_sub(answer.got_in[t] + answer.apprenticed[t]));
+    let openings = &mut place.openings_left;
     let queue = &mut notes.queue;
     queue.clear();
     queue.extend(notes.coming_of_age.iter().map(|&number| (turn(0, place.people[number as usize].id, moment), number)));
