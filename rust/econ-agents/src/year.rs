@@ -63,13 +63,14 @@ pub const NEW_TRADE: usize = 6;
 pub const MOVED: usize = 8;
 pub const HUNGRY: usize = 9;
 pub const SATISFACTION: usize = 10;
-pub const HELD: usize = 17;
+pub const GRIEVANCE: usize = 11;
+pub const HELD: usize = 18;
 
 /// People are counted at the year's end. Births, deaths and weddings are per
 /// 1,000 people a year. The ill, those who saw a healer, changed trade
 /// (of the grown), are at school, moved or went hungry are per cent in a
-/// quarter. Satisfaction and its parts go from 0 to 1.
-pub const COLUMNS: [Column; 19] = [
+/// quarter. Satisfaction, its parts and grievance go from 0 to 1.
+pub const COLUMNS: [Column; 20] = [
     Column { line: true, in_per_cent: true, ..column("people", 10, 0, |y| y.last().people as f64) },
     Column { line: true, ..column("births", 6, 1, |y| y.a_thousand(|t| t.births)) },
     column("deaths", 6, 1, |y| y.a_thousand(|t| t.deaths)),
@@ -83,6 +84,7 @@ pub const COLUMNS: [Column; 19] = [
     column("moved%", 6, 2, |y| y.share(|t| t.moved)),
     column("hungry", 6, 1, |y| y.share(|t| t.hungry)),
     Column { line: true, ..column("satisf.", 7, 3, |y| y.average(Totals::average_satisfaction)) },
+    column("griev.", 6, 3, |y| y.average(Totals::average_grievance)),
     Column { line: true, ..column("fed", 5, 2, |y| y.average(Totals::average_provided)) },
     column("health", 6, 2, |y| y.average(Totals::average_health)),
     column("secure", 6, 2, |y| y.average(Totals::average_security)),

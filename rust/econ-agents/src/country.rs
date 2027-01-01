@@ -7,6 +7,7 @@ use crate::life::{self, Moment, Notes};
 use crate::luck::Luck;
 use crate::moving::{self, Map, View};
 use crate::place::Place;
+use crate::prospects::Prospects;
 use crate::settings::{Settings, Tables};
 use crate::totals::Totals;
 use std::sync::Mutex;
@@ -95,7 +96,8 @@ impl Country {
     /// hear of it at once, and come if it is worth it to them, under the
     /// `conditions` it begins with.
     pub fn add_place(&mut self, at: (f32, f32), conditions: &Conditions) -> usize {
-        let place = Place { told_pay: conditions.pay, ..Place::default() };
+        let pay = conditions.take_home();
+        let place = Place { told_pay: pay, pay, ..Place::default() };
         let view = View::of(&place, conditions, &self.settings);
         self.places.push(place);
         self.answers.push(Answer::default());
@@ -116,6 +118,7 @@ impl Country {
     /// which would be a mistake in the rules.
     pub fn live_a_quarter(&mut self, conditions: &[Conditions]) -> Totals {
         assert_eq!(conditions.len(), self.places.len(), "each place needs its conditions");
+        assert!(conditions.iter().all(|c| (0.0..=1.0).contains(&c.levy)), "a levy is a share of pay");
         assert!(self.quarter < i16::MAX as i32 - 200, "dates are kept in two bytes");
         self.set_ids_aside();
         let moment = Moment {
@@ -152,6 +155,18 @@ impl Country {
         (self.people, self.coins) = (totals.people, totals.coins_held);
         self.quarter += 1;
         totals
+    }
+
+    /// What life in a place offers its people, whatever is done there (see
+    /// `Prospects`).
+    pub fn prospects(&self, place: usize) -> Prospects<'_> {
+        let moment = Moment {
+            settings: &self.settings,
+            tables: &self.tables,
+            luck: Luck::new(self.seed, self.quarter),
+            quarter: self.quarter,
+        };
+        Prospects::of(&self.places[place], moment, self.eight)
     }
 
     /// Makes sure each place has numbers for as many children as could be born

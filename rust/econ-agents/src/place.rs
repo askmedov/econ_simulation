@@ -51,6 +51,8 @@ pub struct Usual {
     /// Farthings held a head, and pieces of goods owned.
     pub a_head: f32,
     pub goods: f32,
+    /// Against those who govern them, from 0 to 1 (`Person::grievance`).
+    pub grievance: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -58,9 +60,11 @@ pub struct Place {
     pub people: Vec<Person>,
     pub homes: Vec<Home>,
     pub usual: Usual,
-    /// What people here think each trade pays. It takes them a while to
-    /// believe that pay has changed.
+    /// What people here think each trade pays, after the levy. It takes them a
+    /// while to believe that pay has changed.
     pub told_pay: [f32; TRADES],
+    /// What it paid this quarter, after the levy.
+    pub(crate) pay: [f32; TRADES],
     /// Grown people in each trade.
     pub workers: [u32; TRADES],
     /// Children learning each trade from a master, and those who will take it up

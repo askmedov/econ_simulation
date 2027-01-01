@@ -3,14 +3,19 @@
 //! The agents touch the world only here, so any economy that can fill in
 //! `Conditions` and take `Answer` can hold them.
 
-use crate::person::TRADES;
+use crate::person::{Person, TRADES};
 
 /// How a place is this quarter. Coins are counted in farthings (a quarter of
 /// a penny), always whole.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Conditions {
-    /// What a practised worker in full health earns in a quarter, by trade.
+    /// What a practised worker in full health earns in a quarter, by trade,
+    /// before the levy.
     pub pay: [f32; TRADES],
+    /// The share of all pay that is taken, from 0 to 1, by whoever governs the
+    /// place. (Were it hidden in lower pay, nobody could tell it from bad
+    /// times.)
+    pub levy: f32,
     /// Farthings for what a grown person eats in a quarter.
     pub food_price: u32,
     /// Farthings for the firewood a grown person needs in a quarter.
@@ -50,6 +55,7 @@ impl Default for Conditions {
     fn default() -> Conditions {
         Conditions {
             pay: [190.0, 180.0, 220.0, 300.0, 260.0],
+            levy: 0.0,
             food_price: 60,
             firewood_price: 10,
             goods_price: 12,
@@ -67,6 +73,21 @@ impl Default for Conditions {
     }
 }
 
+impl Conditions {
+    /// What is left of the pay in each trade after the levy.
+    pub(crate) fn take_home(&self) -> [f32; TRADES] {
+        self.pay.map(|pay| pay * (1.0 - self.levy))
+    }
+}
+
+/// Somebody who held an office until they died or moved away, as they were
+/// then.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LeftOffice {
+    pub person: Person,
+    pub died: bool,
+}
+
 /// What a place's people did this quarter.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Answer {
@@ -76,8 +97,9 @@ pub struct Answer {
     /// The work they did (and children helping), in thousandths of a practised
     /// worker in full health.
     pub work: [u64; TRADES],
-    /// Farthings they were paid.
+    /// Farthings they were paid, after the levy; and the farthings levied.
     pub earned: i64,
+    pub levied: i64,
     /// Food and firewood bought, in thousandths of a grown person's quarter;
     /// goods in pieces.
     pub food_bought: u64,
@@ -138,6 +160,7 @@ pub struct Answer {
     pub held_back: u32,
     pub births: u32,
     pub deaths: u32,
+    pub left_office: Vec<LeftOffice>,
 }
 
 impl Answer {

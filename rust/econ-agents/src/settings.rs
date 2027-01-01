@@ -1,6 +1,6 @@
 //! Every number of the rules, and the tables worked out from them.
 
-use crate::person::TRADES;
+use crate::person::{OFFICES, TRADES};
 
 /// Ages have a table entry each year up to this one, which stands for all
 /// beyond it.
@@ -218,6 +218,35 @@ pub struct Settings {
     pub step_child: f32,
     pub holding_back_works: f32,
 
+    // --- Being governed, and governing ---
+    /// By office (none, council, guard, captain, ruler): the share of their
+    /// days it takes (half of those people usually work, for all but the council),
+    /// and what it adds to standing.
+    pub office_takes: [f32; OFFICES],
+    pub office_stands: [f32; OFFICES],
+    /// What leaving a place costs those who hold an office there, besides that.
+    /// (Days lost make them poorer, which alone would drive them out.)
+    pub office_keeps: f32,
+    /// How much grievance a quarter brings for each whole of their pay that is
+    /// taken, to people with plenty put by. To those with nothing put by it
+    /// brings `grieves_poor` times as much again, to the starving
+    /// `grieves_hungry` times, and so many times as much for each whole by which
+    /// security and standing are below what they are used to.
+    pub grieves: f32,
+    pub grieves_poor: f32,
+    pub grieves_hungry: f32,
+    pub grieves_fallen: f32,
+    /// Those who hold an office feel this share of it.
+    pub grieves_in_office: f32,
+    /// The share of a grievance left after a quarter.
+    pub grievance_left: f32,
+    /// What the greatest grievance adds to the gain in moving to where nothing
+    /// is taken. (Where as much is taken as here, it adds nothing.)
+    pub grievance_drives: f32,
+    /// Farthings held a head and goods owned in an ordinary home, to judge
+    /// standing by where neighbours are to be left out (`Prospects`).
+    pub ordinary: (f32, f32),
+
     // --- News, and the healer ---
     /// How far, each quarter, what people think a trade pays goes toward what
     /// it does.
@@ -338,6 +367,17 @@ impl Default for Settings {
             start_with: 1.0,
             step_child: 0.1,
             holding_back_works: 0.75,
+            office_takes: [0.0, 0.1, 0.35, 0.35, 0.35],
+            office_stands: [0.0, 0.15, 0.05, 0.2, 0.3],
+            office_keeps: 0.05,
+            grieves: 0.22,
+            grieves_poor: 10.0,
+            grieves_hungry: 10.0,
+            grieves_fallen: 10.0,
+            grieves_in_office: 0.3,
+            grievance_left: 0.75,
+            grievance_drives: 0.03,
+            ordinary: (600.0, 60.0),
             hears: 0.4,
             healer_mends: 0.5,
         }
@@ -383,12 +423,16 @@ pub struct Tables {
     pub sound_health: ByAge,
     /// What an urge must pass for a big change, by decisiveness in 255ths.
     pub threshold: [f32; 256],
+    /// By office (padded, so that any number is in the table).
+    pub office_takes: [f32; 8],
+    pub office_stands: [f32; 8],
     /// The age, in quarters, from which no woman has children.
     pub past_children: f32,
 }
 
 impl Tables {
     pub fn new(settings: &Settings) -> Tables {
+        let by_office = |of: &[f32; OFFICES]| std::array::from_fn(|office| of.get(office).copied().unwrap_or(0.0));
         let by_age = |value: &dyn Fn(i32) -> f32| std::array::from_fn(|age| value(age as i32));
         Tables {
             death: by_age(&|age| quarterly(from_age(&settings.deaths, age))),
@@ -397,6 +441,8 @@ impl Tables {
             threshold: std::array::from_fn(|d| {
                 settings.threshold * settings.decisive.powf(1.0 - 2.0 * d as f32 / 255.0)
             }),
+            office_takes: by_office(&settings.office_takes),
+            office_stands: by_office(&settings.office_stands),
             past_children: (0..=OLDEST as i32)
                 .rfind(|&age| from_age(&settings.births, age) > 0.0)
                 .map_or(0, |age| age + 1) as f32

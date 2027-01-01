@@ -208,5 +208,5 @@ fn the_ready_made_scripts_can_be_read() {
         script.check(&country).unwrap();
         read_all += 1;
     }
-    assert_eq!(read_all, 4);
+    assert_eq!(read_all, 5);
 }

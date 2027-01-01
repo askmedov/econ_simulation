@@ -1,0 +1,2 @@
+# A tenth of all pay is taken for five years, with nothing given in return.
+years 5-9: levy 10%

@@ -1,12 +1,12 @@
 //! Births and deaths carried out, and what they mean to those who are left:
 //! grief, widowhood, inheriting, orphans taken in.
 
-use crate::conditions::{Answer, Conditions};
+use crate::conditions::{Answer, Conditions, LeftOffice};
 use crate::decide::{weigh, Weighing};
 use crate::finding::{AtHome, Named};
 use crate::life::{Moment, Notes};
 use crate::luck::Ask;
-use crate::person::{Person, Words, APPRENTICED, COARSE, FINE, NOBODY};
+use crate::person::{Person, Words, APPRENTICED, COARSE, FINE, NOBODY, NO_OFFICE};
 use crate::place::Place;
 use crate::settings::{Settings, OLDEST};
 use crate::totals::Totals;
@@ -135,6 +135,9 @@ pub(crate) fn deaths(place: &mut Place, moment: &Moment, notes: &mut Notes, answ
         let child = p.age(moment.quarter) < from;
         totals.deaths_by_age[(p.years(moment.quarter) as usize).min(OLDEST)] += 1;
         dead.push(Dead { id: p.id, mother: p.mother, father: p.father, home: p.home, child });
+        if p.office != NO_OFFICE {
+            answer.left_office.push(LeftOffice { person: *p, died: true });
+        }
         let home = &mut place.homes[p.home as usize];
         home.members -= 1;
         home.grown -= !child as u16;

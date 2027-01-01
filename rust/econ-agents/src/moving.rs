@@ -11,12 +11,12 @@
 //! anyway: to do so one more time, for the few who move, took about a fifth
 //! of the whole quarter.
 
-use crate::conditions::{Answer, Conditions};
+use crate::conditions::{Answer, Conditions, LeftOffice};
 use crate::decide::{Around, Weighing};
 use crate::finding::Named;
 use crate::life::{Moment, Notes};
 use crate::luck::{Ask, Luck};
-use crate::person::{Person, Words, FARMING, HEALING, NOBODY, NOTHING, TEACHING, TRADES};
+use crate::person::{Person, Words, FARMING, HEALING, NOBODY, NOTHING, NO_OFFICE, TEACHING, TRADES};
 use crate::place::{Home, Place, LODGERS_A_HOME, MOST_HOMES};
 use crate::satisfaction::{esteem, well};
 use crate::settings::Settings;
@@ -43,6 +43,7 @@ pub(crate) struct View {
     /// As in `decide::Life`.
     well: f32,
     danger: f32,
+    levy: f32,
     people: u32,
 }
 
@@ -59,6 +60,7 @@ impl View {
             rooms: let_in && (homes || rooms_left(place.lodgers) > 0),
             well: well(conditions.illness, s),
             danger: 0.5 * conditions.danger,
+            levy: conditions.levy,
             people: place.people.len() as u32,
         }
     }
@@ -219,6 +221,8 @@ pub(crate) struct Offers {
     /// As in `decide::Life`.
     pub well: [f32; HEARD],
     pub danger: [f32; HEARD],
+    /// By what share less is taken of people's pay there than here.
+    pub freer: [f32; HEARD],
     /// The share of new couples who find no home here and would there.
     pub homes_to_marry: [f32; HEARD],
     /// 1 if it has homes to be had, a half if only rooms.
@@ -228,8 +232,9 @@ pub(crate) struct Offers {
 }
 
 impl Offers {
-    pub fn of(place: &Place, conditions: &Conditions, around: &Around, s: &Settings) -> Offers {
-        let mut offers = Offers {
+    /// Nowhere to go.
+    pub fn none() -> Offers {
+        Offers {
             pay: [0.0; HEARD * 8],
             new_trade: [FARMING as u8; HEARD * 2],
             new_pay: [0.0; HEARD * 2],
@@ -243,10 +248,15 @@ impl Offers {
             unknown: [0.0; HEARD],
             well: [1.0; HEARD],
             danger: [0.0; HEARD],
+            freer: [0.0; HEARD],
             homes_to_marry: [0.0; HEARD],
             can: [0.0; HEARD],
             any: false,
-        };
+        }
+    }
+
+    pub fn of(place: &Place, conditions: &Conditions, around: &Around, s: &Settings) -> Offers {
+        let mut offers = Offers::none();
         let paid = |pay: &[f32; TRADES]| pay.iter().zip(place.workers).map(|(pay, n)| pay * n as f32).sum::<f32>();
         let paid_here = paid(&place.told_pay).max(1.0);
         let looked_up_to = esteem(&place.told_pay);
@@ -279,6 +289,8 @@ impl Offers {
             offers.journey[slot] = (s.journey * distance).min(s.journey_most).round();
             offers.unknown[slot] = distance / (distance + s.half_unknown);
             (offers.well[slot], offers.danger[slot]) = (view.well, view.danger);
+            let taken = if conditions.levy > 0.0 { view.levy / conditions.levy } else { 1.0 };
+            offers.freer[slot] = (1.0 - taken).max(0.0);
             offers.homes_to_marry[slot] = if view.homes { place.short_of_homes } else { 0.0 };
             offers.can[slot] = if view.homes { 1.0 } else { 0.5 };
             offers.any = true;
@@ -642,6 +654,10 @@ pub(crate) fn come_and_go(place: &mut Place, moment: &Moment, named: &mut Named,
         answer.journeys += party.journey;
         answer.took_along += party.coins - party.journey;
     }
+    // (Somebody may have been given an office after they had asked to go.)
+    for p in numbers.iter().map(|&number| &place.people[number as usize]).filter(|p| p.office != NO_OFFICE) {
+        answer.left_office.push(LeftOffice { person: *p, died: false });
+    }
     // (The last in the list takes the room of each: from the back, so that
     // the numbers still to come stay right.)
     for &number in numbers.iter().rev() {
@@ -664,8 +680,8 @@ pub(crate) fn come_and_go(place: &mut Place, moment: &Moment, named: &mut Named,
         answer.brought += coins;
         for mut p in party.people {
             (p.home, p.mind, p.urge, p.children, p.came) = (number, 0, 0, 0, moment.quarter as i16);
-            // (school and master are left behind)
-            p.busy = NOTHING;
+            // (school, master, office and those who governed are left behind)
+            (p.busy, p.office, p.grievance) = (NOTHING, NO_OFFICE, 0);
             place.add_person(p);
         }
     }

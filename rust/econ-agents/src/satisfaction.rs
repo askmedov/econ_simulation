@@ -76,6 +76,19 @@ pub(crate) fn rested<L: Lanes>(rests: L, s: &Settings) -> L {
     rests / (rests + L::all(s.half_rested))
 }
 
+/// What a quarter adds to people's grievance against those who govern them, for
+/// each whole of their pay that is taken: those feel it most who have little
+/// put by, are hungry, or are worse off than they are used to.
+#[inline(always)]
+pub(crate) fn grieves<L: Lanes>(fed: L, [security, _, standing, _]: [L; 4], used: [L; 4], s: &Settings) -> L {
+    let (all, zero) = (L::all, L::all(0.0));
+    let fallen = (used[0] - security).max(zero) + (used[2] - standing).max(zero);
+    let harder = all(s.grieves_poor) * (all(1.0) - security)
+        + all(s.grieves_hungry) * (all(1.0) - fed)
+        + all(s.grieves_fallen) * fallen;
+    all(s.grieves) * (all(1.0) + harder)
+}
+
 /// How a part feels: a half if it is as usual, more or less by how far it is
 /// from what the person is used to and from what is usual around them.
 #[inline(always)]

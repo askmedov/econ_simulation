@@ -27,7 +27,9 @@ pub struct Totals {
     /// Couples who married.
     pub weddings: u64,
     /// Farthings and food (thousandths of a grown person's quarter).
+    /// What they earned is after the levy.
     pub earned: i64,
+    pub levied: i64,
     pub spent: i64,
     pub unclaimed_coins: i64,
     pub coins_held: i64,
@@ -41,6 +43,7 @@ pub struct Totals {
     pub(crate) family: u64,
     pub(crate) standing: u64,
     pub(crate) rests: u64,
+    pub(crate) grievance: u64,
 }
 
 impl Default for Totals {
@@ -59,6 +62,7 @@ impl Default for Totals {
             moved: 0,
             weddings: 0,
             earned: 0,
+            levied: 0,
             spent: 0,
             unclaimed_coins: 0,
             coins_held: 0,
@@ -71,6 +75,7 @@ impl Default for Totals {
             family: 0,
             standing: 0,
             rests: 0,
+            grievance: 0,
         }
     }
 }
@@ -81,6 +86,7 @@ impl Totals {
         self.births += answer.births as u64;
         self.deaths += answer.deaths as u64;
         self.earned += answer.earned;
+        self.levied += answer.levied;
         self.moved += answer.came as u64;
         self.weddings += answer.weddings as u64;
         self.saw_healer += answer.saw_healer as u64;
@@ -107,6 +113,7 @@ impl Totals {
         self.moved += other.moved;
         self.weddings += other.weddings;
         self.earned += other.earned;
+        self.levied += other.levied;
         self.spent += other.spent;
         self.unclaimed_coins += other.unclaimed_coins;
         self.coins_held += other.coins_held;
@@ -119,6 +126,7 @@ impl Totals {
         self.family += other.family;
         self.standing += other.standing;
         self.rests += other.rests;
+        self.grievance += other.grievance;
     }
 
     fn a_grown_person(&self, sum: u64, whole: f32) -> f64 {
@@ -147,5 +155,8 @@ impl Totals {
     /// The share of their days they rest.
     pub fn average_rest(&self) -> f64 {
         self.a_grown_person(self.rests, COARSE)
+    }
+    pub fn average_grievance(&self) -> f64 {
+        self.a_grown_person(self.grievance, COARSE)
     }
 }

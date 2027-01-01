@@ -8,9 +8,11 @@ use crate::person::{Person, Words, APPRENTICED, FARMING, FINE, HEALING, NOTHING,
 use crate::place::Place;
 use crate::settings::{Settings, OLDEST};
 
-/// News of what each trade pays this quarter. It isn't believed all at once.
+/// News of what each trade pays this quarter after the levy. It isn't believed
+/// all at once.
 pub(crate) fn hear_of_pay(place: &mut Place, conditions: &Conditions, s: &Settings) {
-    for (told, pay) in place.told_pay.iter_mut().zip(conditions.pay) {
+    place.pay = conditions.take_home();
+    for (told, pay) in place.told_pay.iter_mut().zip(place.pay) {
         *told += s.hears * (pay - *told);
     }
 }
