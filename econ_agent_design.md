@@ -3,7 +3,7 @@
 Status: **steps 1 to 9 built** (section 11): people live, and decide
 on healers, saving, their trade, where to live, whom to marry, whether to have
 children, school, and how much to rest. The code is in
-`rust/econ-agents`. One more step, people who turn to crime (10), is proposed in
+`rust/econ-agents`. One more small step, crime (10), is proposed in
 section 12 and not built. Written December 2026, last changed January 2027.
 
 - **Decided** marks what the user has settled.
@@ -1395,126 +1395,43 @@ Better rest pleases those who live there for a few years at most, until they are
 used to it. With step 7 it also draws newcomers, for whom it is new. So it is a
 reason to come more than a reason to be happy.
 
-### Step 10: people who turn to crime
+### Step 10: crime, kept small
 
 **Decided by the user:** raiders shouldn't just happen, like a bad harvest. They
-come from the most disgruntled of the people: "So basically it's crime." And, as
-their settlements' session passed on: "harsh rulers usually have much stronger
-policing systems and punishment". That is controlled for on the settlements'
-side; the agents must feel it.
+come from the most disgruntled of the people: "So basically it's crime." And it
+should stay a small thing: it happens sometimes, but there is more to do than this.
 
-**Proposed: all the rest.** It starts from the settlements' design
-(`settlement_design.md`, section 19) and a trial made there. Nothing is built.
+**Proposed: the rest.** Nothing is built.
 
-**Where the line runs:** who turns to crime and who gives it up is the agents'.
-What people do to each other is the settlements': bands, whom they rob, what
-they get, guards, punishment.
+- **Who:** only those from 16 to 49 who have had enough, which is worked out from
+  what the record holds:
 
-#### Who thinks of it
+  > had enough = grievance + (1 - provided) + half of how far security and standing
+  > are below what they are used to (at most 1), and above 0.25
 
-> had enough = grievance + (1 - provided) + half of how far security and standing
-> are below what they are used to (at most 1)
-
-- **Below 0.25 nobody thinks of crime,** however well it would pay. In the trial 1
-  adult in 200 was above it in ordinary times, and 1 in 9 late in a hard famine.
-  Without this bar a dear harvest tempted a third of all adults, most of them
-  not disgruntled at all.
-- It is worked out from what the record holds, for those **aged 16 to 49**. Who is
-  studying, apprenticed or in office doesn't think of it, nor does anybody in the
-  two quarters after a big change, as with other big steps.
-- `Person::had_enough()` tells it, so that a council can count them too.
-
-#### Two crimes
-
-| | Stealing | Living by robbery |
-|---|---|---|
-| **What it is** | Once, from a neighbour. They keep work and home | In place of their work, until they give it up |
-| **What they see in it** | So many more coins in the home's purse | So much a quarter in place of pay. Less if they are in poor health; skill in a trade doesn't count |
-| **What they lose** | Nothing else | Their trade and what they have learned in it, and how it is looked up to |
-| **Being caught** | The chance, and what is done to those caught, this once | The same every quarter, for them alone |
-| **Conscience** | c x (1 - had enough) x (0.5 + attachment) x 2 x caution | The same, x (1 + their children) |
-| **Size of the step** (section 6) | 0.2, as for a healer: decided on the spot | 1.5, as for moving: an urge builds up first |
-
-- Both are weighed like everything else: **how satisfied would I be if I did
-  this?** `c` starts at 0.05. That is a guess. For comparison, the most attached
-  lose 0.027 by leaving their place.
-- **Children hold people back from robbery but not from stealing.** (My change to the
-  settlements' design.) Most who have had enough are poor parents, and hungry
-  children are why they would steal.
-- **Fear and conscience are two things.** Having had enough lessens conscience and
-  never fear. Otherwise the angriest places would stay the most criminal however
-  well they are policed. Fear is the chance of being caught times what follows:
-  dying, lost health, a fine. The cautious feel it up to twice as much, the
-  boldest hardly at all.
-- **Caution counts by itself,** in conscience too. Without it the trial's robbers were
-  more cautious than others, because the cautious value coins most.
-
-#### Living by robbery, and giving it up
-
-- **Their place in their trade is free for others.** They aren't counted among the
-  workers, aren't paid, and pay no levy.
-- **Each quarter they weigh it against work:** any trade with an opening, or the
-  land, where there is always work. They start there as beginners. The bar of 0.25
-  doesn't count here but conscience does, and it weighs more as they calm down. So
-  a wave should fade once the famine is over.
-- **Who moves away gives it up.** They arrive as others do, and can turn to it again
-  there, if they have had enough there too.
-- **A married person needs the other's consent** to live by robbery, as for moving.
-  The other weighs the home's income, the danger of losing them and the shame, and
-  agrees unless clearly worse off. Nobody asks before stealing once.
-- **If they are killed,** it is as with any death: the family grieves and inherits,
-  and children left alone are taken in.
-
-#### Those who fear it
-
-- **Thieves make everybody less secure.** A place hands in the share of what a home
-  holds that it may expect to lose in a quarter. What is held then counts for less,
-  both in how secure people feel and when they choose where to live or whether to
-  save.
-- **Killed by raiders:** the place can hand in names, or a danger for all. A danger is
-  foreseen, and people flee it; names aren't.
-- **Robbed in spite of a levy:** a levy should buy safety. So it would bring up to
-  twice the grievance where much is stolen. **Off to begin with,** because it could
-  feed itself: robbery, grievance, more robbers. To be tried with the settlements
-  first.
-
-- **Harsh punishment makes people bitter.** A place hands in how harshly it punishes,
-  from 0 to 1. That adds to everybody's grievance each quarter, as the levy does:
-  at 1 as much as a levy of 10% (a guess). So order can be bought with fear as
-  long as the guards are there, and the anger is still around for a year or two when
-  they are gone.
-
-#### Handed in and told
+  In the settlements' trial that was 1 adult in 200 in ordinary times, and 1 in 9
+  late in a hard famine.
+- **What:** one choice, for one quarter: rob others. They keep their work and home.
+  They do it if the coins are worth more to them than their conscience and the risk.
+  Having had enough lessens conscience but not fear, and the cautious fear more.
+- **What follows is the settlements':** whom they rob, whether they go in bands, who is
+  caught, and what is done to them. Coins change hands through step 9's payments.
 
 | Handed in, for each place | Usual | |
 |---|---|---|
-| `stealing`, `robbing` | 0 | Farthings one theft brings, and robbery in a quarter. At 0 nobody can |
-| `thief_caught`, `robber_caught` | 0 | The chance of being caught in a quarter |
-| `punished`: `killed`, `hurt`, `health`, `fine` | 0 | What those who are caught expect: the share killed, the share hurt and how much of their health that takes, and the farthings of a fine. (Being banished isn't foreseen) |
-| `harshness` | 0 | How harshly people are punished here, 0 to 1, for the grievance |
-| `thieves_take` | 0 | The share of what a home holds that it may expect to lose in a quarter |
-| `sentences` | None | For each: who, and `Killed`, `Hurt` (how much of their health), `Banished` or `Stopped` |
+| `crime_brings` | 0 | Farthings it brings in a quarter. At 0 nobody can |
+| `crime_risk` | 0 | The chance of being caught, times how bad that is (1 is death). High under a harsh ruler |
+| `killed` | None | People who died of it, robbed or robber, by number |
 
 | Comes back | |
 |---|---|
-| `stole` | Who stole this quarter, by number |
-| `robbers` | Who lives by robbery, by number |
-| `not_done` | Sentences that couldn't be carried out: nobody of that number lives here, or no place would take them |
+| `robbers` | Who robs this quarter, by number |
 
-- **Coins go through step 9's payments,** a quarter later: taken from those robbed,
-  paid to the thief or robber. So they add up, and nothing is made or lost. Fines
-  are payments too.
-- **The banished** go to the best of the places they have heard of that has a home or
-  a room, whether or not they can pay the journey. Husband or wife and small
-  children go along. If no place has room, they stay, and that is told.
-- **The hurt** lose health, and mend as from any illness.
+No new room in the record, and next to no time.
 
-#### Room and time
-
-- **No new room in the record.** Living by robbery is one more value of `busy`, and
-  one more change to have on one's mind. Stealing leaves no trace.
-- **Little time in ordinary times.** The bar is a few sums for all, and hardly anybody
-  passes it. In a famine about one in nine needs the full weighing. To be measured.
+**Left out on purpose:** robbery as a way of life, a spouse's consent, banishing,
+fear of thieves when choosing where to live, and grievance over harsh punishment or
+over being robbed. Any of them can be added if it is missed.
 
 ### How we would know it works
 
@@ -1530,14 +1447,7 @@ they get, guards, punishment.
 | A levy with nothing in return | Grievance rises, most among the poor; it fades once the levy ends |
 | On the council | They work less and leave less often |
 | Coins to one home, food for the poor | Every coin and portion accounted for; only the needy fed |
-| Who robs (10) | All have had enough; they are bolder and poorer than others |
-| Ordinary times (10) | About one adult in 1,000 lives by robbery |
-| Famine (10) | Many more steal and rob, the hungry first. Back to usual within about three years |
-| Food for the hungry in that famine (10) | Less stealing |
-| Robbery pays less, or is more dangerous (10) | Some go back to work, as beginners |
-| Twice the chance of being caught (10) | Less crime, among the angriest too; the cautious give it up first |
-| Harsh punishment for some years, then none (10) | Little crime while it lasts, grievance up; more crime for a while once it ends |
-| A robber killed, banished or stopped (10) | People and coins still add up; the banished live elsewhere with their family |
+| Crime (10) | Rare in ordinary times: about one adult in 1,000. More in a famine, and back to usual within about three years. Less where the risk is higher |
 | Speed | One place of 2,500, 20,000, 80,000 and 200,000 people: a person's quarter within a fifth of the same. Ten million people below 300 ns |
 
 ### In what order
@@ -1549,10 +1459,8 @@ single homes are needed by then too; relief, rest and grief by their step 4; mor
 trades only once a building needs them. Each step is built when the user says
 so.
 
-**Step 10 in two parts,** if the user wants it: first stealing, robbery and the
-sentences, tried with made-up gains and dangers; then, once the settlements hand
-in real ones, the numbers set to fit (conscience, the bar, a levy that doesn't buy
-safety). Until it is there, the settlements keep their chance raiders.
+**Step 10** is small, and nothing else waits for it. Until it is there, the
+settlements use a stand-in of their own.
 
 ## 13. Still open
 
@@ -1565,7 +1473,3 @@ safety). Until it is there, the settlements keep their chance raiders.
 3. **When to use the new trades.** Builders, innkeepers and guards can stay within
    crafts until the settlements hand in pay and openings for them. There is no
    room for a ninth trade.
-4. **Crime** (step 10). Three choices of mine, for the user to settle: that a
-   husband or wife must consent to robbery; that children hold people back from
-   robbing but not from stealing; that being robbed in spite of a levy adds to
-   grievance, but only once it is clear that this doesn't feed itself.
