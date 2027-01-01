@@ -1398,7 +1398,10 @@ reason to come more than a reason to be happy.
 ### Step 10: people who turn to crime
 
 **Decided by the user:** raiders shouldn't just happen, like a bad harvest. They
-come from the most disgruntled of the people: "So basically it's crime."
+come from the most disgruntled of the people: "So basically it's crime." And, as
+their settlements' session passed on: "harsh rulers usually have much stronger
+policing systems and punishment". That is controlled for on the settlements'
+side; the agents must feel it.
 
 **Proposed: all the rest.** It starts from the settlements' design
 (`settlement_design.md`, section 19) and a trial made there. Nothing is built.
@@ -1428,7 +1431,7 @@ they get, guards, punishment.
 | **What it is** | Once, from a neighbour. They keep work and home | In place of their work, until they give it up |
 | **What they see in it** | So many more coins in the home's purse | So much a quarter in place of pay. Less if they are in poor health; skill in a trade doesn't count |
 | **What they lose** | Nothing else | Their trade and what they have learned in it, and how it is looked up to |
-| **Being caught** | The chance, times how bad it is, as a danger this once | The same every quarter, as a danger to them alone |
+| **Being caught** | The chance, and what is done to those caught, this once | The same every quarter, for them alone |
 | **Conscience** | c x (1 - had enough) x (0.5 + attachment) x 2 x caution | The same, x (1 + their children) |
 | **Size of the step** (section 6) | 0.2, as for a healer: decided on the spot | 1.5, as for moving: an urge builds up first |
 
@@ -1438,7 +1441,12 @@ they get, guards, punishment.
 - **Children hold people back from robbery but not from stealing.** (My change to the
   settlements' design.) Most who have had enough are poor parents, and hungry
   children are why they would steal.
-- **Caution counts by itself,** in conscience. Without it the trial's robbers were
+- **Fear and conscience are two things.** Having had enough lessens conscience and
+  never fear. Otherwise the angriest places would stay the most criminal however
+  well they are policed. Fear is the chance of being caught times what follows:
+  dying, lost health, a fine. The cautious feel it up to twice as much, the
+  boldest hardly at all.
+- **Caution counts by itself,** in conscience too. Without it the trial's robbers were
   more cautious than others, because the cautious value coins most.
 
 #### Living by robbery, and giving it up
@@ -1470,13 +1478,20 @@ they get, guards, punishment.
   feed itself: robbery, grievance, more robbers. To be tried with the settlements
   first.
 
+- **Harsh punishment makes people bitter.** A place hands in how harshly it punishes,
+  from 0 to 1. That adds to everybody's grievance each quarter, as the levy does:
+  at 1 as much as a levy of 10% (a guess). So order can be bought with fear as
+  long as the guards are there, and the anger is still around for a year or two when
+  they are gone.
+
 #### Handed in and told
 
 | Handed in, for each place | Usual | |
 |---|---|---|
 | `stealing`, `robbing` | 0 | Farthings one theft brings, and robbery in a quarter. At 0 nobody can |
 | `thief_caught`, `robber_caught` | 0 | The chance of being caught in a quarter |
-| `thief_pays`, `robber_pays` | 0 | How bad that is, from 0 to 1 (death) |
+| `punished`: `killed`, `hurt`, `health`, `fine` | 0 | What those who are caught expect: the share killed, the share hurt and how much of their health that takes, and the farthings of a fine. (Being banished isn't foreseen) |
+| `harshness` | 0 | How harshly people are punished here, 0 to 1, for the grievance |
 | `thieves_take` | 0 | The share of what a home holds that it may expect to lose in a quarter |
 | `sentences` | None | For each: who, and `Killed`, `Hurt` (how much of their health), `Banished` or `Stopped` |
 
@@ -1520,6 +1535,8 @@ they get, guards, punishment.
 | Famine (10) | Many more steal and rob, the hungry first. Back to usual within about three years |
 | Food for the hungry in that famine (10) | Less stealing |
 | Robbery pays less, or is more dangerous (10) | Some go back to work, as beginners |
+| Twice the chance of being caught (10) | Less crime, among the angriest too; the cautious give it up first |
+| Harsh punishment for some years, then none (10) | Little crime while it lasts, grievance up; more crime for a while once it ends |
 | A robber killed, banished or stopped (10) | People and coins still add up; the banished live elsewhere with their family |
 | Speed | One place of 2,500, 20,000, 80,000 and 200,000 people: a person's quarter within a fifth of the same. Ten million people below 300 ns |
 
