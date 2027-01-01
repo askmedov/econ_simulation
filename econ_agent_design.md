@@ -1407,10 +1407,11 @@ should stay a small thing: it happens sometimes, but there is more to do than th
   what the record holds:
 
   > had enough = grievance + (1 - provided) + half of how far security and standing
-  > are below what they are used to (at most 1), and above 0.25
+  > are below what they are used to (at most 1), and above 0.12
 
-  In the settlements' trial that was 1 adult in 200 in ordinary times, and 1 in 9
-  late in a hard famine.
+  The settlements' session has tried this with a stand-in of its own. By its
+  results, a bar of 0.25 lets hardly anybody through in quiet times, and about 6
+  adults in 1,000 are above 0.1.
 - **What:** one choice, for one quarter: rob others. They keep their work and home.
   They do it if the coins are worth more to them than their conscience and the risk.
   Having had enough lessens conscience but not fear, and the cautious fear more.
@@ -1428,6 +1429,10 @@ should stay a small thing: it happens sometimes, but there is more to do than th
 | `robbers` | Who robs this quarter, by number |
 
 No new room in the record, and next to no time.
+
+**To start from,** also from that stand-in: conscience 0.008 x (1 - had enough) x
+(0.5 + attachment) x (1 + children); fear the risk x (0.4 + 1.2 x caution). Watch
+that not too many rob in a famine: there it was a tenth of all adults at first.
 
 **Left out on purpose:** robbery as a way of life, a spouse's consent, banishing,
 fear of thieves when choosing where to live, and grievance over harsh punishment or
