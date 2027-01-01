@@ -119,6 +119,8 @@ impl Country {
     pub fn live_a_quarter(&mut self, conditions: &[Conditions]) -> Totals {
         assert_eq!(conditions.len(), self.places.len(), "each place needs its conditions");
         assert!(conditions.iter().all(|c| (0.0..=1.0).contains(&c.levy)), "a levy is a share of pay");
+        let some = |x: f32| x.is_finite() && x >= 0.0;
+        assert!(conditions.iter().all(|c| some(c.rest_gives) && some(c.comfort)), "rest and comfort are 0 or more");
         assert!(self.quarter < i16::MAX as i32 - 200, "dates are kept in two bytes");
         self.set_ids_aside();
         let moment = Moment {
@@ -149,7 +151,7 @@ impl Country {
         assert_eq!(totals.people, self.people + totals.births - totals.deaths, "people add up");
         assert_eq!(
             totals.coins_held,
-            self.coins + totals.earned - totals.spent - totals.unclaimed_coins,
+            self.coins + totals.earned + totals.given - totals.taken - totals.spent - totals.unclaimed_coins,
             "coins add up"
         );
         (self.people, self.coins) = (totals.people, totals.coins_held);

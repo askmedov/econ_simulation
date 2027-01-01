@@ -6,9 +6,9 @@
 //! order they are taken in can't matter. Then everybody decides (`decide`),
 //! and what they asked for is granted as far as there is room (`settle`).
 
-use crate::conditions::{Answer, Conditions};
+use crate::conditions::{Answer, Conditions, Payment};
 use crate::decide::{self, Around, Weighed};
-use crate::finding::AtHome;
+use crate::finding::{AtHome, Named};
 use crate::kin;
 use crate::lanes::{self, Lanes, Wholes};
 use crate::luck::{Ask, Luck};
@@ -64,6 +64,8 @@ pub(crate) struct Notes {
     /// The homes of those who ask to move.
     pub marked: Vec<bool>,
     pub queue: Vec<(u64, u32)>,
+    /// The homes that couldn't buy all the food they need.
+    hungry: Vec<Hungry>,
     pub homes: Vec<HomeRow>,
     /// What everybody in the place weighs alike.
     pub weighed: Option<Weighed>,
@@ -168,6 +170,7 @@ fn go_over<L: Lanes>(
     match step {
         Step::Live => {
             work::<L>(place, conditions, moment, answer);
+            make_payments(place, conditions, &mut notes.kin.named, answer);
             keep_houses(place, conditions, moment.settings, notes, answer, totals);
             live::<L>(place, conditions, moment, notes, totals);
         }
@@ -213,7 +216,8 @@ fn work<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, a
     let schooling_does = by_trade(&s.schooling_does);
     let one = all(1.0);
     for home in &mut place.homes {
-        (home.earned, home.need, home.members, home.grown, home.keeps) = (0, 0, 0, 0, 0.0);
+        (home.earned, home.besides, home.need) = (0, 0, 0);
+        (home.members, home.grown, home.keeps) = (0, 0, 0.0);
     }
     let (mut effort_of, mut pay_of, mut need_of): (Wholes, Wholes, Wholes) = Default::default();
     let from = s.grown * 4;
@@ -265,6 +269,36 @@ fn work<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, a
     (place.workers, place.apprentices) = (answer.workers, answer.apprentices);
 }
 
+/// Coins to and from the homes of those who are named, in the order they are
+/// listed. What is taken can come out of this quarter's pay.
+fn make_payments(place: &mut Place, conditions: &Conditions, named: &mut Named, answer: &mut Answer) {
+    let payments = &conditions.payments;
+    if payments.is_empty() {
+        return;
+    }
+    named.fill(payments.iter().enumerate().map(|(i, payment)| (payment.person, i as u32)));
+    let mut home_of = vec![None; payments.len()];
+    for p in place.people.iter().filter(|p| named.may_have_any([p.id])) {
+        named.noted(p.id).for_each(|i| home_of[i] = Some(p.home));
+    }
+    for (payment, home) in payments.iter().zip(home_of) {
+        let mut made = 0;
+        if let Some(home) = home.map(|home| &mut place.homes[home as usize]) {
+            made = payment.coins.max(-(home.coins + home.earned as i64));
+            // (below 0 for a moment, if it comes out of the pay)
+            home.coins += made;
+            if payment.lasting {
+                home.besides = (home.besides as i64 + made).clamp(i32::MIN as i64, i32::MAX as i64) as i32;
+            }
+        }
+        answer.given += made.max(0);
+        answer.taken += (-made).max(0);
+        if made != payment.coins {
+            answer.unpaid.push(Payment { coins: payment.coins - made, ..*payment });
+        }
+    }
+}
+
 /// Buys up to `wanted` thousandths at `price` a thousand with at most
 /// `purse`. Gives what was got and what it cost.
 fn buy(wanted: u32, price: u32, purse: i64) -> (u32, i64) {
@@ -278,11 +312,64 @@ fn buy(wanted: u32, price: u32, purse: i64) -> (u32, i64) {
     (got as u32, (got * price + 999) / 1000)
 }
 
-/// Shares of the need for food and firewood that a home met.
+/// Shares of the need for food and firewood that a home met, and the food it
+/// still lacks, in thousandths of what a grown person eats in a quarter.
 struct Met {
     fed: f32,
     warm: f32,
+    lacks: u32,
 }
+
+/// A home that lacks food.
+struct Hungry {
+    fed: f32,
+    number: u32,
+    lacks: u32,
+}
+
+/// Shares `relief` (food for so many grown people) out among the homes that are
+/// `hungry`: first to the hungriest, until they are fed as well as the next, and
+/// then to all of these alike. Each home's row is told how it is fed now.
+fn relieve(
+    hungry: &mut [Hungry],
+    relief: u32,
+    homes: &[Home],
+    rows: &mut [HomeRow],
+    answer: &mut Answer,
+    totals: &mut Totals,
+) {
+    hungry.sort_unstable_by(|a, b| a.fed.total_cmp(&b.fed).then(a.number.cmp(&b.number)));
+    let mut left = relief as u64 * 1000;
+    // How well those who get any are fed in the end.
+    let (mut fed, mut need, mut eaten) = (1.0, 0.0f64, 0.0f64);
+    for (i, home) in hungry.iter().enumerate() {
+        let needs = homes[home.number as usize].need;
+        need += needs as f64;
+        eaten += (needs - home.lacks) as f64;
+        let next = hungry.get(i + 1).map_or(1.0, |next| next.fed as f64);
+        if need * next - eaten >= left as f64 {
+            fed = (eaten + left as f64) / need;
+            break;
+        }
+    }
+    for home in hungry {
+        let Home { need, members, .. } = homes[home.number as usize];
+        let wanted = if fed < 1.0 { (fed * need as f64) as u32 } else { need };
+        let gets = (wanted.saturating_sub(need - home.lacks) as u64).min(left);
+        if gets == 0 {
+            continue;
+        }
+        left -= gets;
+        answer.relief_used += gets;
+        answer.relieved += members as u32;
+        let now = if gets == home.lacks as u64 { 1.0 } else { 1.0 - (home.lacks - gets as u32) as f32 / need as f32 };
+        rows[home.number as usize][0] = now;
+        totals.hungry -= if home.fed < ENOUGH && now >= ENOUGH { members as u64 } else { 0 };
+    }
+}
+
+/// Those with less than this share of the food they need count as hungry.
+const ENOUGH: f32 = 0.9;
 
 /// The home takes in its pay, buys and eats: first the food it lacks, then
 /// firewood, then food to keep, then goods for part of what it holds beyond
@@ -323,7 +410,7 @@ fn keep_house(home: &mut Home, conditions: &Conditions, s: &Settings, answer: &m
     answer.goods_bought += goods as u64;
     answer.goods_spent += goods_cost;
     let share = |of: u32| if of == home.need { 1.0 } else { of as f32 / home.need as f32 };
-    Met { fed: share(eaten), warm: share(wood) }
+    Met { fed: share(eaten), warm: share(wood), lacks: home.need - eaten }
 }
 
 /// What `live` needs to know of a home: how it is fed and warmed, the
@@ -350,7 +437,8 @@ fn keep_houses(
     notes.homes.clear();
     let (mut grown, mut a_head, mut goods) = (0.0f64, 0.0f64, 0.0f64);
     (place.households, place.lodgers) = (0, 0);
-    for home in &mut place.homes {
+    notes.hungry.clear();
+    for (number, home) in place.homes.iter_mut().enumerate() {
         if home.members == 0 {
             notes.homes.push([0.0; 8]);
             continue;
@@ -359,10 +447,16 @@ fn keep_houses(
         let met = keep_house(home, conditions, s, answer);
         let row = reckon(home, &met, conditions);
         notes.homes.push(row);
-        totals.hungry += if met.fed < 0.9 { home.members as u64 } else { 0 };
+        if met.lacks > 0 {
+            notes.hungry.push(Hungry { fed: met.fed, number: number as u32, lacks: met.lacks });
+        }
+        totals.hungry += if met.fed < ENOUGH { home.members as u64 } else { 0 };
         grown += home.grown as f64;
         a_head += home.grown as f64 * row[3] as f64;
         goods += home.grown as f64 * row[4] as f64;
+    }
+    if conditions.relief > 0 {
+        relieve(&mut notes.hungry, conditions.relief, &place.homes, &mut notes.homes, answer, totals);
     }
     answer.lodgers = place.lodgers;
     place.households += place.lodgers.div_ceil(LODGERS_A_HOME);
@@ -372,7 +466,8 @@ fn keep_houses(
 }
 
 /// Security, family, standing and rest, each from 0 to 1. `office` is what
-/// theirs adds to standing.
+/// theirs adds to standing, and `rest_gives` what a day's rest does.
+#[allow(clippy::too_many_arguments)]
 #[inline(always)]
 fn parts<L: Lanes>(
     people: &Words<L>,
@@ -380,6 +475,7 @@ fn parts<L: Lanes>(
     age: L,
     esteem: L,
     office: L,
+    rest_gives: f32,
     usual: &Usual,
     s: &Settings,
 ) -> [L; 4] {
@@ -394,7 +490,7 @@ fn parts<L: Lanes>(
         satisfaction::security(quarters, s).within(0.0, 1.0),
         family.within(0.0, 1.0),
         (satisfaction::standing(a_head, goods, esteem, schooled, usual, s) + office).within(0.0, 1.0),
-        satisfaction::rested(people.rests(), s),
+        satisfaction::rested(people.rests() * all(rest_gives), s),
     ]
 }
 
@@ -454,6 +550,7 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
     let (zero, one) = (all(0.0), all(1.0));
     let esteem = esteem(&conditions.pay);
     let levy = all(conditions.levy);
+    let grief_left = all(s.grief_left.powf(conditions.comfort));
     notes.dying.clear();
     notes.mothers.clear();
 
@@ -501,7 +598,7 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
         let office = words.office();
         let stands = L::look_up(&tables.office_stands, office);
         let [security, family, standing, rest] =
-            parts(&words, &home, L::from_whole(age), looked_up_to, stands, &place.usual, s);
+            parts(&words, &home, L::from_whole(age), looked_up_to, stands, conditions.rest_gives, &place.usual, s);
         let measure = Measure::of(&words, s);
         let satisfaction = provided * now * measure.together([security, family, standing, rest], &place.usual);
 
@@ -510,7 +607,7 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
         let coarse = [provided, security, family, standing].map(|x| (x * all(COARSE)).to_whole());
         let [used_security, used_family, used_standing, used_rest] = measure.used;
         // (rounded down, so that it fades away in the end)
-        let grief = (words.grief() * all(s.grief_left) * all(COARSE) - all(0.5)).max(zero).to_whole();
+        let grief = (words.grief() * grief_left * all(COARSE) - all(0.5)).max(zero).to_whole();
         // Being governed. (A child isn't asked.)
         let adds = levy * satisfaction::grieves(fed, [security, family, standing, rest], measure.used, s);
         let adds = adds * L::choose(L::same(office, L::whole(NO_OFFICE as u32)), one, all(s.grieves_in_office));
@@ -547,6 +644,7 @@ fn live<L: Lanes>(place: &mut Place, conditions: &Conditions, moment: &Moment, n
             family: mine.average_family() as f32,
             standing: mine.average_standing() as f32,
             rest: mine.average_rest() as f32,
+            rest_gives: conditions.rest_gives,
             grievance: mine.average_grievance() as f32,
             ..notes.usual
         };
@@ -569,7 +667,7 @@ pub(crate) fn settle_in(place: &mut Place, conditions: &Conditions, moment: &Mom
     let s = moment.settings;
     let esteem = esteem(&conditions.pay);
     work::<f32>(place, conditions, moment, &mut Answer::default());
-    let provided = Met { fed: 1.0, warm: 1.0 };
+    let provided = Met { fed: 1.0, warm: 1.0, lacks: 0 };
     let rows: Vec<HomeRow> = place.homes.iter().map(|home| reckon(home, &provided, conditions)).collect();
     place.pay = conditions.take_home();
     place.told_pay = place.pay;
@@ -577,12 +675,27 @@ pub(crate) fn settle_in(place: &mut Place, conditions: &Conditions, moment: &Mom
     let grown = place.people.iter().filter(|p| is_grown(p)).count().max(1) as f32;
     let average =
         |of: usize| place.people.iter().filter(|p| is_grown(p)).map(|p| rows[p.home as usize][of]).sum::<f32>() / grown;
-    let mut usual = Usual { a_head: average(3), goods: average(4), rest: s.usual_rest, ..Usual::default() };
+    let mut usual = Usual {
+        a_head: average(3),
+        goods: average(4),
+        rest: s.usual_rest,
+        rest_gives: conditions.rest_gives,
+        ..Usual::default()
+    };
     for p in &mut place.people {
         let is_grown = is_grown(p);
         let looked_up_to = esteem[p.trade as usize];
         let age = p.age(moment.quarter) as f32;
-        let parts = parts(&Words::<f32>::of(&[*p]), &rows[p.home as usize], age, looked_up_to, 0.0, &usual, s);
+        let parts = parts(
+            &Words::<f32>::of(&[*p]),
+            &rows[p.home as usize],
+            age,
+            looked_up_to,
+            0.0,
+            conditions.rest_gives,
+            &usual,
+            s,
+        );
         [p.used_security, p.used_family, p.used_standing, p.used_rest] = parts.map(|x| (x * FINE + 0.5) as u16);
         if is_grown {
             usual.security += parts[0] / grown;

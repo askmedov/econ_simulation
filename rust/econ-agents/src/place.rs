@@ -27,6 +27,9 @@ pub struct Home {
     pub goods: u32,
     // This quarter's, worked out afresh each time:
     pub earned: u32,
+    /// Farthings it can count on each quarter besides, or has to pay
+    /// (`Payment::lasting`).
+    pub besides: i32,
     /// What its people need, in the same thousandths (of food, and of
     /// firewood).
     pub need: u32,
@@ -41,18 +44,34 @@ pub struct Home {
 }
 
 /// What is usual among a place's grown people: the averages of last quarter.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Usual {
     pub security: f32,
     pub family: f32,
     pub standing: f32,
-    /// The share of their days they rest.
+    /// The share of their days they rest, and how much a day of it gave them.
     pub rest: f32,
+    pub rest_gives: f32,
     /// Farthings held a head, and pieces of goods owned.
     pub a_head: f32,
     pub goods: f32,
     /// Against those who govern them, from 0 to 1 (`Person::grievance`).
     pub grievance: f32,
+}
+
+impl Default for Usual {
+    fn default() -> Usual {
+        Usual {
+            security: 0.0,
+            family: 0.0,
+            standing: 0.0,
+            rest: 0.0,
+            rest_gives: 1.0,
+            a_head: 0.0,
+            goods: 0.0,
+            grievance: 0.0,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]

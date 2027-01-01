@@ -10,7 +10,7 @@ use crate::person::{Person, TRADES};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Conditions {
     /// What a practised worker in full health earns in a quarter, by trade,
-    /// before the levy.
+    /// before the levy. (A trade that isn't there pays nothing.)
     pub pay: [f32; TRADES],
     /// The share of all pay that is taken, from 0 to 1, by whoever governs the
     /// place. (Were it hidden in lower pay, nobody could tell it from bad
@@ -27,6 +27,16 @@ pub struct Conditions {
     /// The chance of being killed this quarter by what doesn't ask how healthy
     /// one is, a plague or a war (0 = the usual).
     pub danger: f32,
+    /// How much a day's rest gives (1 = the usual): more where there is a
+    /// tavern, a green or a feast to spend it at.
+    pub rest_gives: f32,
+    /// How many times as fast as usual grief passes, as where there is a church.
+    pub comfort: f32,
+    /// Food for so many grown people for the quarter, for those who can't buy
+    /// what they need, the hungriest first. What nobody needs isn't used.
+    pub relief: u32,
+    /// Coins to and from the homes of some of its people.
+    pub payments: Vec<Payment>,
     /// How many more each trade has room for this quarter: grown people and
     /// apprentices alike.
     pub openings: [u32; TRADES],
@@ -54,13 +64,17 @@ impl Default for Conditions {
     /// depends on the place (see `StandIn`).
     fn default() -> Conditions {
         Conditions {
-            pay: [190.0, 180.0, 220.0, 300.0, 260.0],
+            pay: [190.0, 180.0, 220.0, 300.0, 260.0, 0.0, 0.0, 0.0],
             levy: 0.0,
             food_price: 60,
             firewood_price: 10,
             goods_price: 12,
             illness: 1.0,
             danger: 0.0,
+            rest_gives: 1.0,
+            comfort: 1.0,
+            relief: 0,
+            payments: Vec::new(),
             openings: [0; TRADES],
             homes: 0,
             newcomers: u32::MAX,
@@ -78,6 +92,21 @@ impl Conditions {
     pub(crate) fn take_home(&self) -> [f32; TRADES] {
         self.pay.map(|pay| pay * (1.0 - self.levy))
     }
+}
+
+/// Coins paid to somebody's home, or taken from it: what a mill earns its
+/// owner, a guard's wages, rent. Once pay has come in, and before anything is
+/// bought.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Payment {
+    /// The number somebody goes by (`Person::id`).
+    pub person: u32,
+    /// Farthings: to their home, or from it if below 0. Never more is taken
+    /// than it holds.
+    pub coins: i64,
+    /// Whether they can count on as much every quarter, as on rent or wages, or
+    /// it is for this once, as a gift or a fine.
+    pub lasting: bool,
 }
 
 /// Somebody who held an office until they died or moved away, as they were
@@ -100,6 +129,16 @@ pub struct Answer {
     /// Farthings they were paid, after the levy; and the farthings levied.
     pub earned: i64,
     pub levied: i64,
+    /// Farthings paid to homes and taken from them (`Conditions::payments`), and
+    /// what is left of those that couldn't be made, or not in full: the home
+    /// held too little, or nobody of that number lives here any more.
+    pub given: i64,
+    pub taken: i64,
+    pub unpaid: Vec<Payment>,
+    /// Food given to those who couldn't buy it, in thousandths of a grown
+    /// person's quarter, and how many people live in the homes that got some.
+    pub relief_used: u64,
+    pub relieved: u32,
     /// Food and firewood bought, in thousandths of a grown person's quarter;
     /// goods in pieces.
     pub food_bought: u64,
