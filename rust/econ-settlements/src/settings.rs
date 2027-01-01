@@ -255,8 +255,10 @@ pub struct Governing {
     pub fear_of_guards: f32,
     pub rise_from: f32,
     pub worth_of_a_guard: f32,
-    /// What is left to families of their standing, and how fast a rising is
+    /// For how many years those who were thrown out can't sit again; what is
+    /// left to other families of their standing; and how fast a rising is
     /// forgotten, in a year.
+    pub out_for: i32,
     pub keeps_after_rising: f32,
     pub risen_fades: f32,
 }
@@ -312,6 +314,7 @@ impl Default for Governing {
             fear_of_guards: 3.0,
             rise_from: 0.15,
             worth_of_a_guard: 6.0,
+            out_for: 20,
             keeps_after_rising: 0.2,
             risen_fades: 0.05,
         }

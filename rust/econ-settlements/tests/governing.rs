@@ -165,6 +165,36 @@ fn villages_of(world: &World) -> Vec<usize> {
 }
 
 #[test]
+fn whoever_is_thrown_out_does_not_sit_again_for_a_generation() {
+    // (where only family counts a few sit for long, and are thrown out)
+    let weights = Rule::Aristocracy.held().expect("it can be held");
+    let mut world = found(40_000, 1, |s| (s.governing.weights, s.governing.anger) = (weights, 12.0));
+    let sit = |world: &World, at: usize| -> HashSet<u32> {
+        world.settlements.list[at].council.seats.iter().map(|seat| seat.id).collect()
+    };
+    let places = world.settlements.list.len();
+    let mut out: Vec<(usize, usize, HashSet<u32>)> = Vec::new();
+    for year in 1..=40 {
+        let before: Vec<(HashSet<u32>, u16)> =
+            (0..places).map(|at| (sit(&world, at), world.settlements.list[at].council.risings)).collect();
+        live(&mut world, 1);
+        for (at, (sat, risings)) in before.into_iter().enumerate() {
+            let x = &world.settlements.list[at];
+            let won = x.chronicle.iter().rev().take(4).any(|event| {
+                matches!(event.what, What::Rose { won: true, .. }) && event.quarter > (year as i32 - 1) * 4
+            });
+            if x.council.risings > risings && won {
+                out.push((year, at, sat));
+            }
+        }
+        for (then, at, sat) in &out {
+            assert!(year - then >= 20 || sit(&world, *at).is_disjoint(sat), "one of them is back in place {at}");
+        }
+    }
+    assert!(out.len() > 10, "{} councils were thrown out", out.len());
+}
+
+#[test]
 fn guards_keep_most_of_the_danger_away_when_raiders_come() {
     // Everywhere all the time, so that it can be seen in a few years.
     let deaths = |helps: f32| {

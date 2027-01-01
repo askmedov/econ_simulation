@@ -47,6 +47,8 @@ pub struct Council {
     pub risings: u16,
     /// Years sat, by who sat, in order of their numbers; it fades.
     sat: Vec<(u32, f32)>,
+    /// Who was thrown out, and until which quarter they can't sit again.
+    thrown_out: Vec<(u32, i32)>,
     /// Whether everybody is to be heard next spring, whoever's turn it is.
     hears_all: bool,
     asked: Asked,
@@ -71,6 +73,7 @@ impl Default for Council {
             risen: 0.0,
             risings: 0,
             sat: Vec::new(),
+            thrown_out: Vec::new(),
             hears_all: false,
             asked: Asked::default(),
             weights: None,
@@ -266,6 +269,7 @@ impl Settlement {
         self.council.sat.iter_mut().for_each(|x| x.1 *= 1.0 - g.families_fade);
         self.council.sat.retain(|x| x.1 > 0.05);
         self.council.risen *= 1.0 - g.risen_fades;
+        self.council.thrown_out.retain(|x| x.1 > quarter);
 
         let raiders = self.kind >= Kind::Village && draw(luck, number as u32, Draw::Raiders) < g.raiders;
         let their_turn = (quarter / 4 + number as i32) % g.sits_for == 0;
@@ -355,7 +359,8 @@ impl Settlement {
         for &(wants, at) in &say.may_sit {
             let at = at as usize;
             let (p, has) = (&place.people[say.numbers[at] as usize], say.say[at]);
-            if wants + draw(luck, p.id, Draw::Stands) <= 1.0 {
+            let thrown_out = || self.council.thrown_out.iter().any(|x| x.0 == p.id);
+            if wants + draw(luck, p.id, Draw::Stands) <= 1.0 || thrown_out() {
                 continue;
             }
             let rules = self.council.ruled && p.id == self.council.captain;
@@ -540,9 +545,14 @@ impl Settlement {
         let c = &mut self.council;
         c.risings += 1;
         if won {
+            // Those who sat are nobody now, and for a generation. Other
+            // families keep a little of their standing.
+            let sat = c.seats.iter().map(|seat| seat.id).chain((c.captain != NOBODY).then_some(c.captain));
+            c.thrown_out.extend(sat.map(|id| (id, quarter + s.out_for * 4)));
+            c.sat.retain(|x| !c.thrown_out.iter().any(|out| out.0 == x.0));
+            c.sat.iter_mut().for_each(|x| x.1 *= s.keeps_after_rising);
             c.nobody_rules();
             c.seats.clear();
-            c.sat.iter_mut().for_each(|x| x.1 *= s.keeps_after_rising);
             c.risen = 1.0;
         }
         won

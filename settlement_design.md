@@ -1,14 +1,14 @@
 # Settlements that grow, build and govern themselves: a design
 
-Status: **steps 1 and 2 of 7 are built** (`rust/econ-settlements`, December
-2026): the places themselves, the industries they stand by, and a purse that
-builds and repairs. Nobody governs them yet. Sections 16 and 17 have what each
-step does and what came of it. The rest is still a design.
+Status: **steps 1 to 3 of 7 are built** (`rust/econ-settlements`, December 2026
+and January 2027): the places themselves, the industries they stand by, a purse
+that builds and repairs, and councils of real people. Sections 16 to 18 have
+what each step does and what came of it. The rest is still a design.
 
 - **Decided** marks what the user has settled. The rest is proposed, and open
   to change.
 - Every number is a starting guess to calibrate, except those said to be
-  measured (sections 11, 12, 16 and 17).
+  measured (sections 11, 12 and 16 to 18).
 - The people are designed and built apart from this, in `econ_agent_design.md`
   and the crate `rust/econ-agents`, by another session. "The agents" below
   means them.
@@ -189,8 +189,9 @@ Coins come in from a levy on pay (0 to 10%, set by the council), and later from
 tolls and market dues. They go out on upkeep first, then on people the council
 pays, then on new works, then on relief.
 
-Built in step 2: the levy, upkeep and new works, by a fixed rule instead of a
-council (section 17). Not yet: people it pays, relief, tolls and dues.
+Built: the levy, upkeep and new works (section 17), and guards and what those
+who govern spend on themselves (section 18). Not yet: pay for people in office,
+relief, tolls and dues.
 
 From the trial's earnings (125 to 131 farthings a head each quarter):
 
@@ -209,6 +210,9 @@ Every coin is in one of three hands: people's, a purse's, or the world outside.
 They must add up every quarter, as the agents' coins do now.
 
 ## 6. Who runs it
+
+*Built in step 3, but for what section 18 lists as left out. Where the two
+differ, section 18 is what was built.*
 
 **Decided:** who governs is not a choice from a list. It should come about
 naturally, and still be something one can lean or hold (below). What a council
@@ -380,8 +384,8 @@ and leaves it as it is, but for the few small things listed below.
 | Wells, drains, crowding | Illness about |
 | Roads, mill, granary | Prices |
 | Healer, hospital, school | Room and fees; the council pays the difference |
-| Levy | Pay after the levy |
-| Who has a say, and who sits | Read from the people of the place |
+| Levy | The share of pay that is levied, by itself (since the agents' step 7), so that people can hold it against those who govern |
+| Who has a say, and who sits | Read from the people of the place. Who holds an office is written into the person (since their step 8) |
 | War, raiders, walls | Danger (new in the agents' step 6) |
 
 **Would need something small from the agents' session:**
@@ -390,7 +394,7 @@ and leaves it as it is, but for the few small things listed below.
 |---|---|---|
 | Found a country with empty sites in it | It makes places of any size but none that is empty. (Step 1 does without) | 5 |
 | How much a day's rest gives, by place | Entertainment. One number a place; no new field in a person | 4 |
-| Coins paid into or taken from one home | So that owners earn from mills, taverns and rented homes, and rulers from the purse. Without it nobody can grow rich (section 12) | 3 |
+| Coins paid into or taken from one home (the agents' step 9, not agreed yet) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse. Without it nobody can grow rich (section 12), and rule by merchants doesn't come about (section 18) | 3, left out |
 | Movers hear of health, healers, rest and danger, not only pay, prices and homes | In the trial 30% less illness drew nobody, and nobody flees a plague | 4 |
 | Where places lie, handed in | Now a square grid. Roads and rivers need a real map | 5 |
 
@@ -558,8 +562,8 @@ Each step ends with results and waits for a go-ahead, as with the agents.
    greatest lack"). It is the yardstick for councils. With it, the industries
    settlements live by. **Built (section 17).**
 3. **Who has a say:** councils of real people, seats and votes, guards, seizing
-   power and rising up, leaning and holding. Owners of mills and taverns. The
-   chronicle.
+   power and rising up, leaning and holding. The chronicle. **Built (section
+   18),** but for owners of mills and taverns, which need the agents' step 9.
 4. **Entertainment, war and safety,** and movers who hear of them.
 5. **New settlements:** roads and travellers, roadside houses, hamlets, ruins.
    Turning people away.
@@ -569,12 +573,11 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 ## 15. Still open
 
 1. **Owning things.** Rule by the rich needs people to own what earns: mills,
-   taverns, rented houses, in time land. The buildings can come with step 3, but
-   coins must then reach single homes, which needs the agents' session. Land is
-   already on that session's list of open questions.
-2. **How often should people rise up?** Proposed, as a mark to calibrate by: a
-   village once in several generations, and about one place in ten under one
-   ruler.
+   taverns, rented houses, in time land. Coins must then reach single homes,
+   which is step 9 of the agents' design, proposed there and not agreed yet.
+2. **More to choose from.** Everything a council can build so far is well worth
+   its cost, so all of them build much the same (section 18). Step 4's taverns,
+   churches and walls should be the first real choices.
 
 3. **What the country wants made.** For now a fixed amount a head. The older
    engine works out prices, exports, and coal taking over as woods run short.
@@ -793,11 +796,174 @@ only, so there is room to spread the work before councils add to it.
 
 - **What the country wants is fixed,** at so much a head. Bad years, war or dear
   firewood don't change it yet (section 15).
-- **People don't see the levy,** only lower pay, since that is all the agents take
-  in so far. Their design proposes to hand it in by itself, so that people can
-  hold it against those who govern them (`econ_agent_design.md`, section 12,
-  steps 7 to 9 there). Our step 3 needs that.
+- **People didn't see the levy** in this step, only lower pay. Since the agents'
+  step 7 it is handed in by itself (section 18).
 - **Mining is no more dangerous than other work** so far. That needs danger by
   trade from the agents' session, as a mining trade of its own would.
 - **What is made isn't carried anywhere.** Coal is as good far from a river as
   beside one until roads and rivers matter, in step 5.
+
+## 18. Step 3 as built (January 2027)
+
+```
+cargo run --release -p econ-settlements -- run --people 1m --years 200 --chronicle 0
+cargo run --release -p econ-settlements -- run --government dictatorship
+cargo run --release -p econ-settlements -- run --government "dictatorship in place 12" --chronicle 12
+cargo run --release -p econ-settlements -- run --lean "family 3"
+```
+
+`--chronicle` tells what happened in a place, by its number, or in the largest
+(0). `--government` holds every place, or one, to democracy, aristocracy,
+merchants, clergy or dictatorship; `none` goes back to step 2's fixed rule.
+`--lean` lets one source of a say count more or less than by itself: heads,
+wealth, learning, family or force.
+
+### First, fitted to the agents' steps 7 and 8
+
+- **The levy is handed in by itself,** and the agents say what was levied. The
+  purse no longer reckons it from lower pay.
+- **Many customers raise craftsmen's pay by a quarter at most,** not by half.
+  With the agents' new movers, this kept the trades in the towns in balance (96 to
+  97% of full towns' livings taken); more or less made little difference.
+
+### What a council does
+
+Nothing stores what kind of government a place has. Each spring, from a hamlet
+up:
+
+| | Rule |
+|---|---|
+| **Say** | Everybody of 14 or more has a part of each source in section 6. Heads count for less the larger the place, learning for more. Force grows with the guards, and is all the captain's |
+| **Name** | As in section 6. "A few" are 5% of the grown or fewer who hold half of the say. It changes after five years |
+| **Seats** | 1 in a hamlet, 5, 12 or 24 above. For three years, and sooner if something happens: danger, a rising, a lost leader, conditions 10% better or worse. Whoever has a fifth of the say can't be left out |
+| **Works** | Each on the council weighs what a building would bring *them* against what it costs them in levy, as the agents themselves would judge it. The unschooled misjudge by up to 30%, the patient care more for what lasts. More than half of the say decides |
+| **For themselves** | Each asks for the share of all pay that is best for them. It is worth more the larger their own say and ambition, and less the more people grumble and the fewer guards there are. The middle one is taken. It grows by a point of pay a year at most, and half of it is spent in the place |
+| **Guards** | 5% of the grown while raiders are about, and about 4% for a ruler at any time. Each costs half a worker's pay in arms and keep |
+| **Levy** | What works, guards and they themselves take: 10% at most |
+
+**Raiders** come to a village or town about once in 65 years, for three years.
+Then somebody on the council leads the guards. Afterwards they send them home, or,
+if bold and ambitious enough, keep them and rule.
+
+**A ruler** who dies or leaves is followed by a child of theirs who is as bold,
+or by nobody.
+
+**A rising:** people count how much is taken, how much of it is given back, how
+little say they have, how many guards there are and how many neighbours join.
+15% of the grown must rise, and more where there are guards. If they win, those
+who sat have no standing left and can't sit again for 20 years; other families
+keep a fifth of theirs; and heads count for more for a generation.
+
+### What came of it
+
+**Left free,** one, few and many all rule somewhere (6 runs of 50,000 people,
+villages and towns):
+
+| | Share of places, over a century | Levy | For themselves | Guards | People in it |
+|---|---|---|---|---|---|
+| Many: democracy | 68% | 1.3% | 0.2% | 0.3% of the grown | 550 |
+| A few: aristocracy | 22% | 1.8% | 0.6% | 0.7% | 1,110 |
+| One: dictatorship | 11% | 4.8% | 1.7% | 3.5% | 730 |
+
+- **That is the mark we set:** about one place in ten under one ruler (section
+  15). It stays near that in a country of a million for 200 years (8 to 11%).
+- **Places change.** In a century three in four villages and towns are governed
+  in two or three ways.
+- **Larger places fall to a few families,** since fewer of their people can meet.
+- **Of those who lead the guards, more than half keep them.** Half of those rule
+  for six years or less, the longest for 76. One in four hands over to a child.
+- **A village wins a rising once in about 270 years.** Every one was against a
+  ruler. Nearly as many fail.
+- **Nobody was ruled by merchants.** People own too much alike as long as nothing
+  can be owned but coins and goods.
+
+**The same villages, held to one or another** (every third village of 50,000
+people, 12 pairs of runs, 40 years):
+
+| Held to | People, against democracy | Levy | For themselves | Won risings in 40 years |
+|---|---|---|---|---|
+| Democracy | | 1.0% | 0.0% | 0 |
+| Clergy | 0.6% fewer (±0.4) | 1.3% | 0.2% | 0 |
+| Aristocracy | 1.2% fewer (±0.6) | 1.5% | 0.4% | 0 |
+| Dictatorship | **9.1% fewer (±0.8)** | 4.8% | 1.4% | 3.6, or one in 11 years |
+| Nothing (free) | 1.1% fewer (±0.3) | 1.7% | 0.4% | 0.2 |
+
+Under a ruler slightly fewer fall ill, so it isn't that. More likely it is the
+levy, and the grievance over it, which is six times what it is in a democracy.
+How much is due to each wasn't measured.
+
+**Held and leaned,** everywhere, for a century (4 runs each of 50,000 people):
+
+| | What they become |
+|---|---|
+| Held to democracy, aristocracy, clergy or dictatorship | 100% stay so |
+| Held to merchants | Reads as democracy, for the reason above |
+| Family counts 3 times | 90% aristocracies, not 24% |
+| Heads count 3 times | 87% democracies, not 65% |
+| Learning counts 5 times | 72% rule by clergy, not 0% |
+| Wealth counts 5 times | 86% democracies |
+| Force counts 3 times | 23% dictatorships, not 11%; they take more and last longer |
+
+**Against step 2's fixed rule** a country has 3% fewer people after a century
+(58,200 and 59,800), and 1.6% of pay is levied, not 0.8%. Most of the difference
+is guards and what those who govern take. Held to democracy, it has 1% fewer.
+
+**A village's story,** as it came out of one run:
+
+```
+Place 27, a village of 897 people in the plain:
+  year   7: raiders are about
+  year   7: Matilda Townsend (farmer, 37) leads the guards
+  year  10: the danger is past, but Matilda Townsend (farmer, 40) keeps the guards, and rules
+  year  13: 54% of the grown rise against Matilda Townsend (farmer, 43), and throw them out
+  ...
+  year  47: John Swift (teacher, 48) leads the guards
+  year  50: the danger is past, but John Swift (teacher, 51) keeps the guards, and rules
+  year  57: one has the say, who has the guards
+  year  60: John Swift (teacher, 61) dies, and their child Geoffrey Crane (farmer, 34) rules
+  year  65: 71% of the grown rise against Geoffrey Crane (farmer, 39), and throw them out
+  year  69: the many have the say
+  year 116: a few families have the say
+```
+
+(Names are made up from a person's number. Children seldom had their parents'
+second name around 1300.)
+
+**Speed:** the settlements now add 6 to 7% to the agents' time, over the 5%
+aimed at: about 7% at 500,000 people, 6% at five million, 6.6% at ten million.
+Nearly all of it is the spring meeting, most of that fetching everybody from
+memory once more. It was 15% at first. What brought it down: seats for three
+years, one pass over the people instead of several, councils shared out among
+the cores, and a faster search for new markets.
+
+### Tests
+
+36, run with `cargo test -p econ-settlements`. `tests/governing.rs` has what
+section 13 asks of councils: free, held and leaned; one ruler against many; a
+council against the fixed rule; locally only; who holds an office; guards
+against raiders; and those thrown out.
+
+### Set right on the way
+
+1. **New rulers took all they could at once,** and fell within a year. What they
+   take now grows by a point a year at most.
+2. **A few hamlets threw out the same family every spring for decades,** and had
+   it back by the next. A rising took from everybody's standing alike. Now those
+   who sat lose theirs, and can't sit for 20 years.
+
+### Worth knowing
+
+- **Councils differ in what they take, hardly in what they build.** Wells,
+  streets, schools and hospitals are so well worth their cost that nearly every
+  council wants them all, patient or not. Only roads are refused now and then, by
+  4 to 10%, and mills by 1 to 3%.
+  The thriftiest fifth levy 1.7%, the least thrifty 2.2%. So "patient and
+  impatient councils build different things" (section 13) doesn't hold yet.
+- **Guessed, since the agents can't tell:** what homes to be had, a healer's house
+  and a school are worth to people.
+- **Left out,** and still in section 6's design: owners of mills and taverns, and
+  pay for guards and rulers (both need the agents' step 9); refusing the levy, and
+  lowering it or letting more people in because of grumbling, beyond taking less
+  for themselves; a hall for themselves. Turning strangers away is step 5's.
+- **Guards still work at their trade** and aren't paid. Only their arms and keep
+  cost something.
