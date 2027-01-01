@@ -2,10 +2,12 @@
 //! change from quarter to quarter.
 
 use crate::building::{Building, BUILDINGS};
+use crate::chronicle::{Event, What};
+use crate::council::Council;
 use crate::industry::{Industry, INDUSTRIES};
 use crate::kind::Kind;
 use crate::land::Site;
-use crate::settings::Settings;
+use crate::settings::{Governing, Settings};
 use econ_agents::person::{FARMING, HEALING, TEACHING, TRADES, WOODCUTTING};
 use econ_agents::{Answer, Conditions, Place};
 
@@ -39,6 +41,10 @@ pub struct Purse {
     /// is new.
     pub upkeep: f32,
     pub works: f32,
+    /// The same for the guards, and for what those who have a say spend on
+    /// themselves.
+    pub guards: f32,
+    pub court: f32,
 }
 
 impl Purse {
@@ -80,8 +86,10 @@ pub struct Settlement {
     pub time_to_build: f32,
     pub falling: f32,
 
-    // --- The purse ---
+    // --- Who runs it ---
     pub purse: Purse,
+    pub council: Council,
+    pub chronicle: Vec<Event>,
 
     // --- Whom it lives off, looked at once a year ---
     /// How far its market is, in steps on the map.
@@ -173,6 +181,15 @@ impl Settlement {
         }
     }
 
+    /// As many of them as the council agrees to have, if there is one.
+    fn wanted(&self, what: Building, s: &Settings) -> f32 {
+        if self.council.sits() && self.council.wants[what as usize] <= 0.0 {
+            0.0
+        } else {
+            self.needed(what, s)
+        }
+    }
+
     /// The share of what is needed of a building that stands, 0 to 1.
     pub fn share(&self, what: Building, s: &Settings) -> f32 {
         let enough_for = self.stands[what as usize] * s.plan(what).serves;
@@ -191,7 +208,8 @@ impl Settlement {
             + self.city_people / s.city_custom
             + self.jobs.iter().sum::<f32>()
             + self.purse.upkeep
-            + self.purse.works;
+            + self.purse.works
+            + (self.purse.guards + self.purse.court) * s.governing.made_here;
         livings[HEALING] = (grown * s.healers).min(houses(Building::HealersHouse));
         livings[TEACHING] = (grown * s.teachers).min(houses(Building::School));
         livings
@@ -260,12 +278,22 @@ impl Settlement {
             food_price: whole(usual.food_price, food),
             goods_price: whole(usual.goods_price, goods),
             illness: usual.illness * self.illness(s),
+            danger: (usual.danger + self.raiders_kill(grown, &s.governing)).min(1.0),
             openings,
             homes: self.homes_to_be_had(s),
             healer_room: (place.workers[HEALING] as f32 * patients) as u32,
             school_room: (place.workers[TEACHING] as f32 * s.pupils) as u32,
             ..usual.clone()
         }
+    }
+
+    /// The chance of being killed by raiders this quarter.
+    fn raiders_kill(&self, grown: f32, s: &Governing) -> f32 {
+        if self.council.danger == 0 {
+            return 0.0;
+        }
+        let guarded = self.council.guards as f32 / (grown * s.guards_in_danger).max(1.0);
+        s.raiders_kill * (1.0 - s.guards_help * guarded.min(1.0))
     }
 
     /// Homes for new couples and newcomers: those that stand empty, and those
@@ -278,7 +306,15 @@ impl Settlement {
     /// A quarter has been lived under these `conditions`: homes were built and
     /// fell down, the levy was raised and spent, and it may have become
     /// something else.
-    pub(crate) fn go_on(&mut self, place: &Place, conditions: &Conditions, answer: &Answer, s: &Settings) {
+    pub(crate) fn go_on(
+        &mut self,
+        place: &Place,
+        conditions: &Conditions,
+        answer: &Answer,
+        quarter: i32,
+        s: &Settings,
+    ) {
+        let (kind, known_for, stood) = (self.kind, self.known_for, self.stands);
         self.people = place.people.len() as u32;
         // (Homes left in this quarter can be had from the next one on.)
         self.lived_in = place.households + answer.new_homes;
@@ -306,6 +342,18 @@ impl Settlement {
         self.take_in(answer.levied, answer.earned + answer.levied, conditions.pay[CRAFTS], s);
         self.build(grown * s.hands + craftsmen * s.craftsmen_for_hire, s);
         self.judge(s);
+
+        if self.kind != kind {
+            self.tell(quarter, What::Became { kind: self.kind, rose: self.kind > kind });
+        }
+        if let Some(industry) = self.known_for.filter(|_| known_for.is_none()) {
+            self.tell(quarter, What::KnownFor(industry));
+        }
+        for what in Building::ALL.into_iter().filter(|&what| stood[what as usize] < 0.5) {
+            if self.stands[what as usize] >= 0.5 && what > Building::Well {
+                self.tell(quarter, What::Built(what));
+            }
+        }
     }
 
     /// The purse takes in what was `levied` of all that people were `paid`,
@@ -319,19 +367,19 @@ impl Settlement {
 
     /// Workers' quarters it takes each quarter to keep up what is needed.
     pub fn upkeep(&self, s: &Settings) -> f32 {
-        let of = |what: Building| self.stands[what as usize].min(self.needed(what, s)) * s.plan(what).cost;
+        let of = |what: Building| self.stands[what as usize].min(self.wanted(what, s)) * s.plan(what).cost;
         Building::ALL.map(of).iter().sum::<f32>() * s.wear
     }
 
     /// Workers' quarters it would take to build all that is lacking.
     pub fn lacking(&self, s: &Settings) -> f32 {
-        let of = |what: Building| (self.needed(what, s) - self.stands[what as usize]).max(0.0) * s.plan(what).cost;
+        let of = |what: Building| (self.wanted(what, s) - self.stands[what as usize]).max(0.0) * s.plan(what).cost;
         Building::ALL.map(of).iter().sum::<f32>()
     }
 
     /// Once a year: the levy is what upkeep takes, and enough to have what is
-    /// lacking in some years, with something in reserve; and no more. (Until
-    /// there is a council to settle it.)
+    /// lacking in some years, with something in reserve; and no more. (Where
+    /// there is no council to settle it.)
     pub(crate) fn settle_levy(&mut self, s: &Settings) {
         let (upkeep, lacking) = (self.upkeep(s), self.lacking(s));
         let purse = &mut self.purse;
@@ -341,13 +389,14 @@ impl Settlement {
         purse.levy = purse.held.unwrap_or(levy.clamp(0.0, s.levy_most));
     }
 
-    /// The purse pays for upkeep, and then for what is lacking most, one thing
-    /// at a time, as far as its coins and the `hands` for hire go. What is no
-    /// longer needed falls into ruin.
+    /// The purse pays for upkeep, then for guards and for those who have a say,
+    /// and then for what is lacking most (to a council, what it wants most),
+    /// one thing at a time, as far as its coins and the `hands` for hire go.
+    /// What is no longer needed falls into ruin.
     fn build(&mut self, hands: f32, s: &Settings) {
         let wage = self.purse.wage.max(1.0);
         let affords = |coins: i64| (coins.max(0) as f32 / wage).min(hands);
-        let needed = Building::ALL.map(|what| self.needed(what, s));
+        let needed = Building::ALL.map(|what| self.wanted(what, s));
         let all = self.upkeep(s);
         let upkeep = all.min(affords(self.purse.coins));
         let kept_up = if all > 0.0 { upkeep / all } else { 1.0 };
@@ -360,6 +409,15 @@ impl Settlement {
             }
         }
         self.purse.spend(((upkeep * wage) as i64).min(self.purse.coins));
+        let for_court = self.council.court * self.purse.paid;
+        let mut pays = |coins: f32| {
+            let coins = (coins as i64).min(self.purse.coins);
+            self.purse.spend(coins);
+            coins as f32 / wage
+        };
+        let guards = pays(self.council.guards as f32 * s.governing.guard_costs * wage);
+        let court = pays(for_court);
+        (self.purse.guards, self.purse.court) = (guards, court);
 
         // (Half of the reserve is kept for upkeep in bad times.)
         let spare = self.purse.coins - (0.5 * s.reserve * all * wage) as i64;
@@ -407,7 +465,11 @@ impl Settlement {
 
     /// (Of several as great, the first in the list.)
     fn greatest_lack(&self, s: &Settings) -> Option<Building> {
-        let lacks = Building::ALL.map(|what| (what, self.lack(what, s)));
+        let lacks = Building::ALL.map(|what| {
+            let lack = self.lack(what, s);
+            let wanted = self.council.wants[what as usize];
+            (what, if self.council.sits() { (lack > 0.0) as u32 as f32 * wanted } else { lack })
+        });
         lacks.into_iter().filter(|(_, lack)| *lack > 0.0).reduce(|a, b| if b.1 > a.1 { b } else { a }).map(|(w, _)| w)
     }
 

@@ -14,9 +14,10 @@ fn live(world: &mut World, years: usize) {
 
 #[test]
 fn a_run_comes_out_the_same_on_any_number_of_cores_and_with_other_luck_differently() {
+    // (enough people for the settlements too to be shared out)
     let after = |cores, seed| {
-        let mut world = World::found(60_000, Settings::default(), seed, cores);
-        live(&mut world, 12);
+        let mut world = World::found(350_000, Settings::default(), seed, cores);
+        live(&mut world, 6);
         world
     };
     let (one, four, other) = (after(1, 1), after(4, 1), after(4, 2));

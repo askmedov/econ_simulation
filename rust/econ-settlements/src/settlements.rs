@@ -1,15 +1,19 @@
 //! All the settlements of a country, and how they depend on each other.
 
 use crate::building::Building;
+use crate::chronicle::What;
+use crate::council::Given;
 use crate::industry::{Industry, INDUSTRIES};
 use crate::kind::{Kind, KINDS};
 use crate::land::{self, Site};
 use crate::reach::{new_markets, Areas, Cities, Map};
+use crate::say::RULES;
 use crate::settings::Settings;
 use crate::settlement::{Settlement, CRAFTS};
 use econ_agents::luck::{Ask, Luck};
 use econ_agents::person::{FARMING, TRADES, WOODCUTTING};
 use econ_agents::{Conditions, Country, Place};
+use std::sync::Mutex;
 
 /// Among the places its people have heard of, which one is the town they trade
 /// in. (As `econ_agents::moving` has it.)
@@ -26,6 +30,9 @@ pub struct Settlements {
     pub settings: Settings,
     /// Quarters since the start.
     quarter: i32,
+    seed: u64,
+    /// How many people each had a year ago.
+    a_year_ago: Vec<u32>,
 }
 
 /// How many there are of each kind, and what stands in them.
@@ -40,6 +47,8 @@ pub struct Census {
     /// Homes built and fallen down since the start.
     pub built: u64,
     pub fallen: u64,
+    /// Of villages, towns and cities with a council, how many are governed how.
+    pub ruled: [u32; RULES],
     /// The share of all pay that is levied.
     pub levied: f64,
     /// Farthings in all purses, and raised and spent since the start.
@@ -77,7 +86,9 @@ impl Settlements {
             |(number, (place, site))| Settlement::found(place, site, [draw(number, 0), draw(number, 1)], &settings);
         let list: Vec<Settlement> = both.map(found).collect();
         let (areas, cities) = (Areas::default(), Cities::default());
-        let mut all = Settlements { list, map, areas, cities, wanted: [1.0; INDUSTRIES], settings, quarter: 0 };
+        let a_year_ago = list.iter().map(|x| x.people).collect();
+        let mut all =
+            Settlements { list, map, areas, cities, wanted: [1.0; INDUSTRIES], settings, quarter: 0, seed, a_year_ago };
         all.look_around();
         // (Only now is it known how far each one's market is.)
         for settlement in &mut all.list {
@@ -104,15 +115,32 @@ impl Settlements {
     pub fn go_on(&mut self, country: &mut Country, conditions: &[Conditions]) {
         self.quarter += 1;
         assert_eq!(self.quarter, country.quarter, "settlements and people live the same quarters");
-        let both = country.places.iter_mut().zip(&country.answers);
-        for ((settlement, (place, answer)), conditions) in self.list.iter_mut().zip(both).zip(conditions) {
-            settlement.go_on(place, conditions, answer, &self.settings);
+        // (not the luck its people have)
+        let luck = Luck::new(self.seed ^ 0x5E77_1E55, self.quarter);
+        let s = &self.settings;
+        let (seen, quarter) = (&*country, self.quarter);
+        let given = share_out(&mut self.list, country.cores, seen.people(), |number, settlement, given| {
+            let (place, answer) = (&seen.places[number], &seen.answers[number]);
+            settlement.go_on(place, &conditions[number], answer, quarter, s);
+            given.extend(settlement.lose(&answer.left_office, place, quarter, &luck, &s.governing));
+        });
+        give(country, given);
+        for (settlement, place) in self.list.iter().zip(&mut country.places) {
             place.town = settlement.kind >= Kind::Town;
         }
         let year_is_over = self.quarter % 4 == 0;
         if year_is_over {
             self.look_around();
-            self.list.iter_mut().for_each(|settlement| settlement.settle_levy(&self.settings));
+            let (s, seen, before) = (&self.settings, &*country, &self.a_year_ago);
+            let given = share_out(&mut self.list, country.cores, seen.people(), |number, settlement, given| {
+                let lost = 1.0 - settlement.people as f32 / before[number].max(1) as f32;
+                if lost >= 0.15 && before[number] >= s.people_from[Kind::Village as usize] {
+                    settlement.tell(quarter, What::Lost((lost * 100.0) as u8));
+                }
+                given.extend(settlement.hold_council(seen, number, &conditions[number], &luck, s));
+            });
+            give(country, given);
+            self.a_year_ago = self.list.iter().map(|x| x.people).collect();
         }
         // (The agents make up whom they have heard of as they live the first quarter.)
         if year_is_over || self.quarter == 1 {
@@ -130,7 +158,8 @@ impl Settlements {
         self.cities.renew(&self.map, &self.areas, (s.city_opens, s.city_keeps), town);
         // Those that are being laid out count as there when others are planned.
         let planned: Vec<bool> = self.list.iter().map(|x| x.has_market() || x.market_wanted).collect();
-        let mut areas = Areas::of(&self.map, &people, &planned);
+        let as_it_is = planned == has_market;
+        let mut areas = if as_it_is { self.areas.clone() } else { Areas::of(&self.map, &people, &planned) };
         let village = |place: usize| self.list[place].kind >= Kind::Village && !planned[place];
         let new = new_markets(&self.map, &people, &mut areas, (s.market_opens, s.market_keeps), village);
         for (place, settlement) in self.list.iter_mut().enumerate() {
@@ -190,6 +219,9 @@ impl Settlements {
         for (number, x) in self.list.iter().enumerate() {
             census.settlements[x.kind as usize] += 1;
             census.people[x.kind as usize] += x.people as u64;
+            if x.kind >= Kind::Village && x.council.sits() {
+                census.ruled[x.council.rule as usize] += 1;
+            }
             if x.people > census.largest.1 {
                 census.largest = (number, x.people);
             }
@@ -249,4 +281,50 @@ fn fit_trades(place: &mut Place, livings: [f32; TRADES]) {
         })
         .collect();
     place.people.iter_mut().for_each(|p| p.trade = trades[p.home as usize]);
+}
+
+/// Who is given which office, and where.
+type Offices = Vec<(u32, Given)>;
+
+fn give(country: &mut Country, offices: Offices) {
+    for (place, (number, office)) in offices {
+        country.places[place as usize].people[number as usize].office = office;
+    }
+}
+
+/// Settlements a core takes at a time, and people in a country too small to be
+/// worth sharing out.
+const AT_A_TIME: usize = 32;
+const TOO_FEW: u64 = 300_000;
+
+/// Goes over all settlements, shared out among cores. Each sees to itself only,
+/// so it makes no difference which core takes it. Gives back the offices that
+/// change hands.
+fn share_out(
+    list: &mut [Settlement],
+    cores: usize,
+    people: u64,
+    see_to: impl Fn(usize, &mut Settlement, &mut Vec<Given>) + Sync,
+) -> Offices {
+    let lots = Mutex::new(list.chunks_mut(AT_A_TIME).enumerate());
+    let work = || {
+        let (mut offices, mut given) = (Offices::new(), Vec::new());
+        loop {
+            let Some((lot, settlements)) = lots.lock().expect("no core has failed").next() else { break offices };
+            for (k, settlement) in settlements.iter_mut().enumerate() {
+                let number = lot * AT_A_TIME + k;
+                see_to(number, settlement, &mut given);
+                offices.extend(given.drain(..).map(|given| (number as u32, given)));
+            }
+        }
+    };
+    if cores == 1 || people < TOO_FEW {
+        return work();
+    }
+    std::thread::scope(|scope| {
+        let others: Vec<_> = (1..cores).map(|_| scope.spawn(work)).collect();
+        let mut offices = work();
+        others.into_iter().for_each(|other| offices.extend(other.join().expect("no core has failed")));
+        offices
+    })
 }

@@ -3,7 +3,8 @@
 use clap::{Args, Parser, Subcommand};
 use econ_agents::year::{Column, Year, BIRTHS, COLUMNS, DEATHS, MOVED, SATISFACTION, YEAR};
 use econ_agents::Script;
-use econ_settlements::{Building, Industry, Kind, Settings, Terrain, World};
+use econ_settlements::chronicle::Who;
+use econ_settlements::{Building, Industry, Kind, Rule, Settings, Source, Terrain, World};
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -42,6 +43,20 @@ enum Command {
         /// usual, such as "coal 3"; may be given several times
         #[arg(long, value_name = "INDUSTRY TIMES", value_parser = wanted)]
         wanted: Vec<(Industry, f32)>,
+        /// Hold places to a government: democracy, aristocracy, merchants,
+        /// clergy or dictatorship; or "none", for no councils but a fixed rule.
+        /// For one place only, write "dictatorship in place 12"; may be given
+        /// several times
+        #[arg(long, value_name = "NAME", value_parser = government)]
+        government: Vec<Government>,
+        /// Let one source of a say count more or less than it does by itself,
+        /// such as "family 3" (of heads, wealth, learning, family and force);
+        /// may be given several times
+        #[arg(long, value_name = "SOURCE TIMES", value_parser = lean)]
+        lean: Vec<(Source, f32)>,
+        /// Tell what happened in a place, by its number; 0 for the largest
+        #[arg(long, value_name = "PLACE")]
+        chronicle: Vec<usize>,
         /// Draw maps in the end: of the settlements, and of the land
         #[arg(long)]
         map: bool,
@@ -88,28 +103,94 @@ fn count(text: &str) -> Result<usize, String> {
 
 /// Reads "coal 3".
 fn wanted(text: &str) -> Result<(Industry, f32), String> {
-    let (name, times) = text.trim().split_once([' ', '=']).ok_or(format!("{text} is not written like \"coal 3\""))?;
-    let industry = Industry::ALL.into_iter().find(|i| i.name() == name);
-    let industry = industry.ok_or_else(|| {
-        format!("no industry is called {name}; there are {}", Industry::ALL.map(Industry::name).join(", "))
-    })?;
+    named(text, "coal 3", &Industry::ALL.map(|i| (i.name(), i)))
+}
+
+/// Reads "family 3".
+fn lean(text: &str) -> Result<(Source, f32), String> {
+    named(text, "family 3", &Source::ALL.map(|s| (s.name(), s)))
+}
+
+/// Reads one of these names, and how many times.
+fn named<T: Copy>(text: &str, like: &str, names: &[(&str, T)]) -> Result<(T, f32), String> {
+    let wrong = || format!("{text} is not written like \"{like}\"");
+    let (name, times) = text.trim().split_once([' ', '=']).ok_or_else(wrong)?;
     let times = times.trim().parse().ok().filter(|times: &f32| times.is_finite() && *times >= 0.0);
-    Ok((industry, times.ok_or(format!("{text} is not written like \"coal 3\""))?))
+    Ok((find(name, names)?, times.ok_or_else(wrong)?))
+}
+
+fn find<T: Copy>(name: &str, names: &[(&str, T)]) -> Result<T, String> {
+    let found = names.iter().find(|(known, _)| *known == name).map(|x| x.1);
+    found.ok_or_else(|| {
+        let known: Vec<&str> = names.iter().map(|x| x.0).collect();
+        format!("nothing is called {name} here; there are {}", known.join(", "))
+    })
+}
+
+/// Who is held to what: everybody, or the place with this number (the first is
+/// 1). No rule: no councils.
+#[derive(Clone, Copy)]
+struct Government {
+    rule: Option<Rule>,
+    place: Option<usize>,
+}
+
+/// Reads "democracy", "none" or "dictatorship in place 12".
+fn government(text: &str) -> Result<Government, String> {
+    let (name, place) = match text.trim().split_once(" in place ") {
+        Some((name, place)) => (name, Some(place)),
+        None => (text.trim(), None),
+    };
+    let place = place.map(|place| match place.trim().parse() {
+        Ok(number @ 1..) => Ok(number),
+        _ => Err(format!("{place} is not the number of a place")),
+    });
+    let place = place.transpose()?;
+    let held = Rule::ALL.into_iter().filter(|rule| rule.held().is_some());
+    let mut names: Vec<(&str, Option<Rule>)> = held.map(|rule| (rule.name(), Some(rule))).collect();
+    if place.is_none() {
+        names.push(("none", None));
+    }
+    Ok(Government { rule: find(name, &names)?, place })
 }
 
 fn main() -> ExitCode {
     let done = match Cli::parse().command {
-        Command::Run { how, people, years, every, seed, event, levy, wanted, map } => Script::read(&event.join("\n"))
-            .and_then(|script| {
+        Command::Run { how, people, years, every, seed, event, levy, wanted, government, lean, chronicle, map } => {
+            Script::read(&event.join("\n")).and_then(|script| {
                 let levy_held = levy.map(|percent| (percent / 100.0).clamp(0.0, 0.9));
-                let settings = Settings { levy_held, ..Settings::default() };
+                let mut settings = Settings { levy_held, ..Settings::default() };
+                let everywhere: Vec<&Government> = government.iter().filter(|held| held.place.is_none()).collect();
+                if everywhere.len() + !lean.is_empty() as usize > 1 {
+                    return Err("everybody can be held to one government only, and leaned only if held to none".into());
+                }
+                lean.iter().for_each(|&(source, times)| settings.governing.weights[source as usize] = times);
+                for held in everywhere {
+                    match held.rule.and_then(Rule::held) {
+                        Some(weights) => settings.governing.weights = weights,
+                        None => settings.governing.councils = false,
+                    }
+                }
                 let mut world = World::found(people, settings, seed, how.cores());
                 wanted.iter().for_each(|&(industry, times)| world.settlements.wanted[industry as usize] = times);
+                let places = world.settlements.list.len();
+                let none = |number: usize| format!("there is no place {number}: there are {places}");
+                for held in &government {
+                    if let (Some(number), Some(rule)) = (held.place, held.rule) {
+                        let place = world.settlements.list.get_mut(number - 1).ok_or_else(|| none(number))?;
+                        place.council.weights = rule.held();
+                    }
+                }
+                if let Some(&number) = chronicle.iter().find(|&&number| number > places) {
+                    return Err(none(number));
+                }
                 script.check(&world.country)?;
                 world.script = script;
-                run(world, years, every.max(1), map);
+                run(&mut world, years, every.max(1), map);
+                chronicle.iter().for_each(|&number| tell(&world, number));
                 Ok(())
-            }),
+            })
+        }
         Command::Time { how, people, quarters } => {
             people.iter().for_each(|&people| time(people, quarters.max(1), how.cores()));
             Ok(())
@@ -126,13 +207,13 @@ fn main() -> ExitCode {
 
 const OF_PEOPLE: [usize; 4] = [BIRTHS, DEATHS, MOVED, SATISFACTION];
 
-fn run(mut world: World, years: usize, every: usize, map: bool) {
+fn run(world: &mut World, years: usize, every: usize, map: bool) {
     let start = Instant::now();
     let kinds = || Kind::ALL.iter().map(|k| k.name().split(' ').next().unwrap());
     let heads: Vec<String> = kinds().map(|k| format!("{k:>8}")).collect();
     let theirs = OF_PEOPLE.map(|c| format!("{:>7}", COLUMNS[c].name));
     println!(
-        "{:>5} {:>9} | {} | {:>7} {:>7} {:>7} | {:>6} {:>6} {:>7} | {:>5} {:>5} | {}",
+        "{:>5} {:>9} | {} | {:>7} {:>7} {:>7} | {:>6} {:>6} {:>7} | {:>5} {:>5} | {:>5} {:>5} {:>5} | {}",
         "year",
         "people",
         heads.join(" "),
@@ -144,22 +225,26 @@ fn run(mut world: World, years: usize, every: usize, map: bool) {
         "crafts%",
         "levy%",
         "purse",
+        "many%",
+        "few%",
+        "one%",
         theirs.join(" ")
     );
-    report(&world, 0, None);
+    report(world, 0, None);
     for year in 1..=years {
         let quarters: Vec<_> = (0..YEAR).map(|_| world.live_a_quarter()).collect();
         if year % every == 0 || year == years {
-            report(&world, year, Some(Year::of(&quarters, &world.country)));
+            report(world, year, Some(Year::of(&quarters, &world.country)));
         }
     }
     println!();
-    by_size(&world);
-    by_country(&world);
-    by_industry(&world);
-    largest(&world, 8);
+    by_size(world);
+    by_rule(world);
+    by_country(world);
+    by_industry(world);
+    largest(world, 8);
     if map {
-        draw(&world);
+        draw(world);
     }
     println!("{} quarters in {:.2} s", years * YEAR, start.elapsed().as_secs_f64());
 }
@@ -174,8 +259,13 @@ fn report(world: &World, year: usize, lived: Option<Year>) {
         let Column { decimals, .. } = COLUMNS[c];
         lived.map_or(format!("{:>7}", ""), |year| format!("{:>7.decimals$}", year.0[c]))
     });
+    // (of villages, towns and cities with a council)
+    let governed: u32 = census.ruled.iter().sum();
+    let ruled = |rules: &[Rule]| {
+        rules.iter().map(|&rule| census.ruled[rule as usize]).sum::<u32>() as f32 * 100.0 / governed.max(1) as f32
+    };
     println!(
-        "{year:>5} {:>9} | {} | {:>7.1} {markets:>7} {:>7} | {:>6} {:>6.1} {:>7.1} | {:>5.2} {:>5.0} | {}",
+        "{year:>5} {:>9} | {} | {:>7.1} {markets:>7} {:>7} | {:>6} {:>6.1} {:>7.1} | {:>5.2} {:>5.0} | {:>5.1} {:>5.1} {:>5.1} | {}",
         census.all_people(),
         counts.join(" "),
         census.in_towns() * 100.0,
@@ -185,6 +275,9 @@ fn report(world: &World, year: usize, lived: Option<Year>) {
         workers(2) * 100.0 / all.max(1.0),
         census.levied * 100.0,
         census.purses as f64 / census.all_people().max(1) as f64,
+        ruled(&[Rule::Democracy]),
+        ruled(&[Rule::Aristocracy, Rule::Merchants, Rule::Clergy]),
+        ruled(&[Rule::Lordship, Rule::Dictatorship]),
         theirs.join(" ")
     );
 }
@@ -237,6 +330,52 @@ fn by_size(world: &World) {
             average(&|x| x.purse.coins as f32) / average(&|x| x.people as f32),
             stands.join(" ")
         );
+    }
+}
+
+/// Who has the say, and what comes of it.
+fn by_rule(world: &World) {
+    println!("\nBy who has the say, an average village, town or city:");
+    println!(
+        "{:>15} {:>8} {:>7} {:>6} {:>12} {:>7} {:>10} {:>8} {:>6}",
+        "", "how many", "people", "levy%", "themselves%", "guards", "grievance", "risings", "years"
+    );
+    let now = world.country.quarter;
+    for rule in Rule::ALL {
+        let of = || {
+            let both = world.settlements.list.iter().zip(&world.country.places);
+            both.filter(|(x, _)| x.kind >= Kind::Village && x.council.sits() && x.council.rule == rule)
+        };
+        let n = of().count() as f32;
+        if n == 0.0 {
+            continue;
+        }
+        let average = |what: &dyn Fn(&econ_settlements::Settlement) -> f32| of().map(|(x, _)| what(x)).sum::<f32>() / n;
+        println!(
+            "{:>15} {n:>8} {:>7.0} {:>6.2} {:>12.2} {:>7.1} {:>10.3} {:>8.1} {:>6.0}",
+            rule.name(),
+            average(&|x| x.people as f32),
+            average(&|x| x.purse.levy * 100.0),
+            average(&|x| x.council.court * 100.0),
+            average(&|x| x.council.guards as f32),
+            of().map(|(_, p)| p.usual.grievance).sum::<f32>() / n,
+            average(&|x| x.council.risings as f32),
+            average(&|x| (now - x.council.since) as f32 / 4.0),
+        );
+    }
+}
+
+/// What happened in the place with this number, or in the largest.
+fn tell(world: &World, number: usize) {
+    let number = if number == 0 { world.settlements.census().largest.0 } else { number - 1 };
+    let (x, place) = (&world.settlements.list[number], &world.country.places[number]);
+    println!("\nPlace {}, a {} of {} people in the {}:", number + 1, x.kind.name(), x.people, x.site.terrain.name());
+    x.chronicle.iter().for_each(|event| println!("  {event}"));
+    let sits = |p: &&econ_agents::Person| x.council.seats.iter().any(|seat| seat.id == p.id);
+    let sit: Vec<String> =
+        place.people.iter().filter(sits).map(|p| Who::of(p, world.country.quarter).to_string()).collect();
+    if !sit.is_empty() {
+        println!("  Now on its council: {}", sit.join(", "));
     }
 }
 
@@ -320,7 +459,8 @@ fn largest(world: &World, n: usize) {
         let grown = place.workers.iter().sum::<u32>() as f32;
         let livings = x.livings(grown, &world.settlements.settings);
         println!(
-            "{number:>6} {:>11} {:>7} {:>9} {:>7} {:>6} {:>10} {:>9} {:>11.0} {:>8.0} {:>13.0} {:>11.0}",
+            "{:>6} {:>11} {:>7} {:>9} {:>7} {:>6} {:>10} {:>9} {:>11.0} {:>8.0} {:>13.0} {:>11.0}",
+            number + 1,
             x.kind.name(),
             x.site.terrain.name(),
             x.known_for.map_or("", Industry::name),

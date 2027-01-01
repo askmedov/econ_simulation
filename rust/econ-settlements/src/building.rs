@@ -5,7 +5,7 @@
 //! there is something to fear.)
 
 /// In the order neighbours see to them, as long as there is no council.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Building {
     /// Plots for more homes.
     Street,
@@ -37,6 +37,11 @@ impl Building {
         Building::School,
         Building::Hospital,
     ];
+
+    /// Whether most of the good it does comes years later.
+    pub(crate) fn lasts(self) -> bool {
+        matches!(self, Building::Drains | Building::Road | Building::School | Building::Hospital)
+    }
 
     pub fn name(self) -> &'static str {
         ["street", "well", "market place", "drains", "healer's house", "mill", "road", "school", "hospital"]

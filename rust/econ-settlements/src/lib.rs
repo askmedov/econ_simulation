@@ -7,25 +7,31 @@
 //! in how many came of it. What isn't local (what food or a craftsman's work
 //! is worth in the country) still comes from outside.
 //!
-//! Built so far, steps 1 and 2: the land and the industries places live off,
+//! Built so far, steps 1 to 3: the land and the industries places live off,
 //! homes, buildings, kinds from a roadside house to a major city, what crowding
-//! costs, and a purse that pays for upkeep and new works. There is no council
-//! yet: the levy and what is built follow a fixed rule.
+//! costs, a purse that pays for upkeep and new works, and councils of real
+//! people who decide on both. Who has how much of a say comes about by itself
+//! ([`say`]); a place tells what happened in it ([`chronicle`]).
 
 pub mod building;
+pub mod chronicle;
+pub mod council;
 pub mod industry;
 pub mod kind;
 pub mod land;
 pub mod reach;
+pub mod say;
 pub mod settings;
 pub mod settlement;
 pub mod settlements;
 pub mod world;
 
 pub use building::Building;
+pub use council::Council;
 pub use industry::Industry;
 pub use kind::Kind;
 pub use land::Terrain;
+pub use say::{Rule, Source};
 pub use settings::Settings;
 pub use settlement::{Purse, Settlement};
 pub use settlements::{Census, Settlements};

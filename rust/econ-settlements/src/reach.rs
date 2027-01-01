@@ -1,6 +1,8 @@
 //! Who trades where: each place at the market nearest to it, each market town
 //! with the city nearest to it.
 
+use std::ops::Range;
+
 /// Where places lie: row by row on a square map, one step from each other.
 /// (The agents reckon their journeys on the same one, `econ_agents::moving`.
 /// It is theirs alone, so it is drawn again here.)
@@ -27,6 +29,16 @@ impl Map {
         let apart = |a: usize, b: usize| a.abs_diff(b) as f32;
         let (east, south) = (apart(a % self.across, b % self.across), apart(a / self.across, b / self.across));
         (east * east + south * south).sqrt()
+    }
+
+    /// How far each place of a part of a row is from another.
+    fn distances(&self, row: Range<usize>, to: usize) -> impl Iterator<Item = (usize, f32)> {
+        let (x, y) = (to % self.across, to / self.across);
+        let (first, south) = (row.start % self.across, (row.start / self.across).abs_diff(y) as f32);
+        row.enumerate().map(move |(k, from)| {
+            let east = (first + k).abs_diff(x) as f32;
+            (from, (east * east + south * south).sqrt())
+        })
     }
 
     /// Calls `each` with every place exactly `ring` columns or rows away (not
@@ -72,14 +84,29 @@ impl Map {
         best
     }
 
-    /// Calls `each` with every place nearer to `from` than `reach`.
-    fn within(&self, from: usize, reach: f32, mut each: impl FnMut(usize)) {
-        for ring in 0..=(reach as usize).min(self.across) {
-            self.ring(from, ring, |to, far| {
-                if far < reach {
-                    each(to)
-                }
-            });
+    /// Calls `each` with every place nearer to `from` than `reach` (the
+    /// distance of some place, or infinite), a part of a row at a time.
+    fn within(&self, from: usize, reach: f32, mut each: impl FnMut(Range<usize>)) {
+        let (x, y) = (from % self.across, from / self.across);
+        // (squares of distances are whole numbers)
+        let square = if reach.is_finite() { (reach * reach).round() as usize } else { usize::MAX };
+        let rows = self.places.div_ceil(self.across);
+        let mut wide = self.across;
+        for south in (0..rows).take_while(|south| south * south < square) {
+            while wide * wide + south * south >= square {
+                wide -= 1;
+            }
+            let row = |y: usize| {
+                let first = y * self.across;
+                let end = (first + (x + wide + 1).min(self.across)).min(self.places);
+                (first + x.saturating_sub(wide)).min(end)..end
+            };
+            if south <= y {
+                each(row(y - south));
+            }
+            if south > 0 && y + south < rows {
+                each(row(y + south));
+            }
         }
     }
 }
@@ -115,7 +142,7 @@ impl Areas {
         let mut come = vec![0.0; people.len()];
         for (place, &living) in people.iter().enumerate().filter(|(_, living)| **living > 0) {
             let reach = if self.market[place] == NOWHERE { f32::INFINITY } else { self.far[place] };
-            map.within(place, reach, |to| come[to] += living as f32);
+            map.within(place, reach, |row| come[row].iter_mut().for_each(|come| *come += living as f32));
         }
         come
     }
@@ -142,13 +169,15 @@ pub fn new_markets(
     for place in chances {
         nearer.clear();
         lost.clear();
-        map.within(place, farthest, |from| {
-            let market = areas.market[from];
-            if market == NOWHERE || map.distance(from, place) < areas.far[from] {
-                nearer.push(from);
-                match lost.iter_mut().find(|(m, _)| *m == market) {
-                    Some((_, lost)) => *lost += people[from] as f32,
-                    None => lost.push((market, people[from] as f32)),
+        map.within(place, farthest, |row| {
+            for (from, far) in map.distances(row, place) {
+                let market = areas.market[from];
+                if market == NOWHERE || far < areas.far[from] {
+                    nearer.push(from);
+                    match lost.iter_mut().find(|(m, _)| *m == market) {
+                        Some((_, lost)) => *lost += people[from] as f32,
+                        None => lost.push((market, people[from] as f32)),
+                    }
                 }
             }
         });
@@ -258,6 +287,26 @@ mod tests {
         }
         assert_eq!(areas.custom[11] + areas.custom[77], 1000.0);
         assert_eq!(Areas::of(&map, &people, &[false; 100]).market[5], NOWHERE);
+    }
+
+    #[test]
+    fn all_within_reach_are_found_and_no_others() {
+        for places in [1, 7, 90, 100] {
+            let map = Map::new(places);
+            for from in 0..places {
+                let far = (0..places).map(|to| map.distance(from, to)).chain([f32::INFINITY]);
+                for reach in far {
+                    let mut found = Vec::new();
+                    map.within(from, reach, |row| {
+                        map.distances(row.clone(), from).for_each(|(to, far)| assert_eq!(far, map.distance(to, from)));
+                        found.extend(row);
+                    });
+                    found.sort_unstable();
+                    let near: Vec<usize> = (0..places).filter(|&to| map.distance(from, to) < reach).collect();
+                    assert_eq!(found, near, "nearer to {from} than {reach}, of {places}");
+                }
+            }
+        }
     }
 
     #[test]

@@ -5,6 +5,7 @@ use crate::building::{Building, BUILDINGS};
 use crate::industry::{self, Found, Industry, INDUSTRIES};
 use crate::kind::{Kind, KINDS};
 use crate::land::{Country, Terrain, TERRAINS};
+use crate::say::{Weights, SOURCES};
 use econ_agents::founding::Founding;
 
 /// What one of a building takes, and whom it is for.
@@ -149,6 +150,172 @@ pub struct Settings {
     pub lost_below: f32,
     /// How much of a building is enough for a kind that has to have it.
     pub enough: f32,
+
+    pub governing: Governing,
+}
+
+/// Who has a say, what they weigh, and what people put up with.
+#[derive(Clone, Debug)]
+pub struct Governing {
+    /// Whether there are councils at all. Without, the levy and what is built
+    /// follow a fixed rule: upkeep, then the greatest lack.
+    pub councils: bool,
+    /// How much each source of a say counts (see `Source`).
+    pub weights: Weights,
+
+    // --- Where a say comes from ---
+    /// Up to so many can meet and be heard. How strong their meeting is then,
+    /// and how strong where somebody rules alone.
+    pub can_meet: f32,
+    pub meets: f32,
+    pub meets_if_ruled: f32,
+    /// Farthings that a hundredth of a piece of goods counts for as wealth.
+    pub goods_worth: f32,
+    /// How strong learning is, for every doubling beyond 25 people.
+    pub writes: f32,
+    /// How strong families can become, and after how many years sat by all
+    /// together they are half that; the share of it that children have from
+    /// their parents; and how fast it fades, in a year.
+    pub families: f32,
+    pub families_from: f32,
+    pub from_parents: f32,
+    pub families_fade: f32,
+    /// How strong guards are against their share of the grown, and the most.
+    pub armed: f32,
+    pub armed_most: f32,
+    /// A few are fewer than this share (and two more).
+    pub few: f32,
+    /// Years until it is called something else.
+    pub called_after: u8,
+
+    // --- Who sits ---
+    /// Seats in each kind, and the years they are for; from what age, and after how many quarters in the
+    /// place, one may sit; and how ambitious and attached together one must be
+    /// (each from 0 to 1) to think of it at all. Nobody with more than this
+    /// share of the say is left out.
+    pub seats: [usize; KINDS],
+    pub sits_for: i32,
+    pub sits_from: i32,
+    pub sits_after: i32,
+    pub would_rather_not: f32,
+    pub cannot_be_left_out: f32,
+
+    // --- What they decide ---
+    /// The most they levy.
+    pub levy_most: f32,
+    /// How far out somebody unschooled can be in what a building will bring,
+    /// and how many quarters of school it takes to know.
+    pub misjudges: f32,
+    pub schooled: f32,
+    /// What it offers each, from 0 to 1, to have homes to be had, a healer's
+    /// house and a school. (The agents can't tell.)
+    pub worth_of_homes: f32,
+    pub worth_of_healer: f32,
+    pub worth_of_school: f32,
+    /// What it is worth to have e times one's pay to spend on oneself; and by
+    /// how much of all pay at most that grows in a year.
+    pub comfort: f32,
+    pub court_grows: f32,
+    /// How much a council dreads what a levy does to people, how much more
+    /// where they already have a grievance or have risen lately, and how guards
+    /// calm it.
+    pub dread: f32,
+    pub dread_grows: f32,
+    pub guards_calm: f32,
+    /// Workers' quarters that a guard's arms and keep take in a quarter.
+    pub guard_costs: f32,
+    /// The share of what is spent on themselves that is made in the place.
+    pub made_here: f32,
+
+    // --- Raiders and guards ---
+    /// The chance in a year that raiders come to a village or town, the years
+    /// they stay about, and the chance of being killed by them in a quarter;
+    /// the share of the grown a council wants as guards then, and how much of
+    /// the danger they take away.
+    pub raiders: f32,
+    pub raiders_stay: u8,
+    pub raiders_kill: f32,
+    pub guards_in_danger: f32,
+    pub guards_help: f32,
+    /// How ambitious and daring one must be to keep the guards, from 0 to 1,
+    /// and how much that varies with the day; the share of the grown a ruler
+    /// keeps as guards; and from what age a child can rule after them.
+    pub bold_from: f32,
+    pub boldness_varies: f32,
+    pub ruler_keeps: f32,
+    pub rules_from: i32,
+
+    // --- Having had enough ---
+    /// How a grievance turns into anger, and how much of it a levy rouses that
+    /// is all given back.
+    pub anger: f32,
+    pub levy_alone: f32,
+    /// How much guards are feared; the share of the grown who have to rise
+    /// where there are none; and how many a guard is worth.
+    pub fear_of_guards: f32,
+    pub rise_from: f32,
+    pub worth_of_a_guard: f32,
+    /// What is left to families of their standing, and how fast a rising is
+    /// forgotten, in a year.
+    pub keeps_after_rising: f32,
+    pub risen_fades: f32,
+}
+
+impl Default for Governing {
+    fn default() -> Governing {
+        Governing {
+            councils: true,
+            weights: [1.0; SOURCES],
+            can_meet: 60.0,
+            meets: 0.7,
+            meets_if_ruled: 0.35,
+            goods_worth: 0.12,
+            writes: 0.04,
+            families: 0.8,
+            families_from: 60.0,
+            from_parents: 0.5,
+            families_fade: 0.03,
+            armed: 30.0,
+            armed_most: 3.0,
+            few: 0.05,
+            called_after: 5,
+            seats: [0, 0, 1, 5, 12, 24],
+            sits_for: 3,
+            sits_from: 25,
+            sits_after: 20,
+            would_rather_not: 1.0,
+            cannot_be_left_out: 0.2,
+            levy_most: 0.1,
+            misjudges: 0.3,
+            schooled: 16.0,
+            worth_of_homes: 0.0137,
+            worth_of_healer: 0.001,
+            worth_of_school: 0.001,
+            comfort: 0.02,
+            court_grows: 0.01,
+            dread: 0.4,
+            dread_grows: 10.0,
+            guards_calm: 20.0,
+            guard_costs: 0.5,
+            made_here: 0.5,
+            raiders: 0.015,
+            raiders_stay: 3,
+            raiders_kill: 0.003,
+            guards_in_danger: 0.05,
+            guards_help: 0.8,
+            bold_from: 0.6,
+            boldness_varies: 0.4,
+            ruler_keeps: 0.04,
+            rules_from: 18,
+            anger: 4.0,
+            levy_alone: 0.3,
+            fear_of_guards: 3.0,
+            rise_from: 0.15,
+            worth_of_a_guard: 6.0,
+            keeps_after_rising: 0.2,
+            risen_fades: 0.05,
+        }
+    }
 }
 
 impl Settings {
@@ -258,6 +425,7 @@ impl Default for Settings {
             lost_after: 20,
             lost_below: 2.0 / 3.0,
             enough: 0.8,
+            governing: Governing::default(),
         }
     }
 }
