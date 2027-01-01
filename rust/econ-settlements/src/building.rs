@@ -1,8 +1,7 @@
 //! What can stand in a settlement, besides homes.
 //!
-//! Only what changes something its people feel. (Taverns, greens and churches
-//! wait until a place can say how much a day's rest gives there; walls until
-//! there is something to fear.)
+//! Only what changes something its people feel. (Taverns and greens wait until a
+//! place can say how much a day's rest gives there.)
 
 /// In the order neighbours see to them, as long as there is no council.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

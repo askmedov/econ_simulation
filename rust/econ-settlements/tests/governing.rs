@@ -28,7 +28,7 @@ fn share(world: &World, rules: &[Rule]) -> f32 {
 }
 
 const ONE: [Rule; 2] = [Rule::Lordship, Rule::Dictatorship];
-const FEW: [Rule; 3] = [Rule::Aristocracy, Rule::Merchants, Rule::Clergy];
+const FEW: [Rule; 3] = [Rule::Aristocracy, Rule::Merchants, Rule::Scholars];
 const MANY: [Rule; 1] = [Rule::Democracy];
 
 #[test]
@@ -71,7 +71,7 @@ fn a_place_held_to_a_government_keeps_it_and_one_leaned_is_only_likelier_to_have
         live(&mut world, 40);
         world
     };
-    for rule in [Rule::Democracy, Rule::Aristocracy, Rule::Clergy, Rule::Dictatorship] {
+    for rule in [Rule::Democracy, Rule::Aristocracy, Rule::Scholars, Rule::Dictatorship] {
         let world = after(&|s| s.governing.weights = rule.held().expect("it can be held"));
         assert!(share(&world, &[rule]) > 0.95, "{} where held to {}", share(&world, &[rule]), rule.name());
     }

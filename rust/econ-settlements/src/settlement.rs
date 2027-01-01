@@ -483,8 +483,8 @@ impl Settlement {
     /// Whether it has the people and buildings a kind takes, if it takes
     /// `share` of the people.
     fn is_fit_for(&self, kind: Kind, share: f32, s: &Settings) -> bool {
-        // (A village also has its church, and a city walls and a great work,
-        // once those can be built.)
+        // (A village also has its green, and a city its great work, once those
+        // can be built.)
         let has = |what: Building| self.share(what, s) >= s.enough;
         self.people as f32 >= s.people_from[kind as usize] as f32 * share
             && (kind < Kind::Hamlet || has(Building::Well))

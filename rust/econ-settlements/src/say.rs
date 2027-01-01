@@ -51,7 +51,7 @@ pub enum Rule {
     /// A few, mostly by what they own.
     Merchants,
     /// A few, mostly by what they have learned.
-    Clergy,
+    Scholars,
     /// One, mostly as the family they are.
     Lordship,
     /// One, mostly by force.
@@ -62,10 +62,10 @@ pub const RULES: usize = 6;
 
 impl Rule {
     pub const ALL: [Rule; RULES] =
-        [Rule::Democracy, Rule::Aristocracy, Rule::Merchants, Rule::Clergy, Rule::Lordship, Rule::Dictatorship];
+        [Rule::Democracy, Rule::Aristocracy, Rule::Merchants, Rule::Scholars, Rule::Lordship, Rule::Dictatorship];
 
     pub fn name(self) -> &'static str {
-        ["democracy", "aristocracy", "merchants", "clergy", "lordship", "dictatorship"][self as usize]
+        ["democracy", "aristocracy", "merchants", "scholars", "lordship", "dictatorship"][self as usize]
     }
 
     /// The weights that hold a place to it, for the names that stand for some.
@@ -74,7 +74,7 @@ impl Rule {
             Rule::Democracy => Some(Source::Heads.alone()),
             Rule::Aristocracy => Some(Source::Family.alone()),
             Rule::Merchants => Some(Source::Wealth.alone()),
-            Rule::Clergy => Some(Source::Learning.alone()),
+            Rule::Scholars => Some(Source::Learning.alone()),
             Rule::Lordship => None,
             Rule::Dictatorship => Some(Source::Force.alone()),
         }
@@ -202,7 +202,7 @@ impl Say {
                 match () {
                     () if family >= wealth.max(learning) => Rule::Aristocracy,
                     () if wealth >= learning => Rule::Merchants,
-                    () => Rule::Clergy,
+                    () => Rule::Scholars,
                 }
             }
         };

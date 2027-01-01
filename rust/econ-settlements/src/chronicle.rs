@@ -118,7 +118,7 @@ impl fmt::Display for Event {
                 Rule::Democracy => "the many have the say",
                 Rule::Aristocracy => "a few families have the say",
                 Rule::Merchants => "a few rich have the say",
-                Rule::Clergy => "a few learned have the say",
+                Rule::Scholars => "a few learned have the say",
                 Rule::Lordship => "one family has the say",
                 Rule::Dictatorship => "one has the say, who has the guards",
             }),

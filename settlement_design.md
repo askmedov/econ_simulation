@@ -40,6 +40,10 @@ them: a council whose only care is life in their own place.
 9. A council may turn people away.
 10. **Settlements are tied to the major industries.** At least some stand where
     the farming, the coal mining or other production is done.
+11. **No religion and no war for now** (1 January 2027). Both were this design's
+    own additions, not asked for: churches, cathedrals and pilgrims, and war and
+    town walls. They are taken out of the plan. What sections 11, 12 and 16 to 18
+    say of them is only a record of what was thought or built then.
 
 ## 2. The kinds
 
@@ -47,9 +51,9 @@ them: a council whose only care is life in their own place.
 |---|---|---|---|---|
 | Roadside house | Up to 30 | Travellers | A tavern | None: its keeper decides |
 | Hamlet | 30 to 200 | Land | A well | 1, an elder |
-| Village | 200 to 1,500 | Land, a few crafts | Wells, a church or green | 5 |
+| Village | 200 to 1,500 | Land, a few crafts | Wells, a green | 5 |
 | Town | 1,500 to 15,000 | A market others come to | Market place, paved streets | 12 |
-| Major city | Over 15,000 | Many towns' custom, and government | Walls, a hospital, one great work | 24 |
+| Major city | Over 15,000 | Many towns' custom, and government | A hospital, one great work | 24 |
 
 - **A kind is earned.** A settlement moves up once it has had the people *and*
   the buildings for a year. People without a market are only a big village.
@@ -165,14 +169,12 @@ the people already feel; what would only be decoration is left out.
 | **Entertainment** | | | |
 | Tavern | 4 | Any | A day's rest is worth more |
 | Green, games and feast days | 1 | Hamlet | The same, a little |
-| Church | 100 | Village | The same, and grief passes sooner |
 | Yearly fair | 5 a year | Village | The same, brings travellers; also illness |
 | Bathhouse, playhouse | 30 to 40 | Town | A day's rest is worth more |
 | **Safety** | | | |
 | Watch, 1 for 500 people | Their pay | Town | Less theft, fires caught early |
-| Walls | 750 round 2,500 people, 2,100 round 20,000 | Town | Safety in war; growth inside gets crowded |
 | **Great works** | | | |
-| Cathedral, university, great hall | 1,000 to 5,000 | City | Fame, travellers, work for decades |
+| University, great hall | 1,000 to 5,000 | City | Fame, travellers, work for decades |
 
 - **Who builds:** homes, taverns, mills and workshops are private. Somebody
   pays for them, owns them and earns from them; their children inherit. That is
@@ -180,7 +182,7 @@ the people already feel; what would only be decoration is left out.
   is the council's.
 - **Building takes hands.** It is done by the place's own craftsmen, so only so
   much can go up in a year. For now builders and innkeepers count as crafts.
-- **Great works outlast their builders.** A cathedral is begun by one council
+- **Great works outlast their builders.** A university is begun by one council
   and finished, or abandoned, by its grandchildren.
 
 ## 5. The purse
@@ -204,7 +206,7 @@ From the trial's earnings (125 to 131 farthings a head each quarter):
 So a 2% levy keeps up buildings worth about **one worker's quarter a head**, and
 5% about two and a half. Everything a village might want from the table comes to
 about 230, under half a unit a head: within reach in ten to fifteen years. A
-cathedral takes a city's whole 2% levy for five years, or a fifth of it for 25.
+great hall takes a city's whole 2% levy for five years, or a fifth of it for 25.
 
 Every coin is in one of three hands: people's, a purse's, or the world outside.
 They must add up every quarter, as the agents' coins do now.
@@ -230,7 +232,7 @@ only this: everybody grown has a **say**, some more than others. "Democracy" and
 | **Wealth** | By what they own | Wealth gathers in few hands; the purse borrows from them | Fortunes are split or lost |
 | **Learning** | By schooling | There is more to write down: a larger place, a fuller purse | Few can read |
 | **Family** | Those who have sat, and half of it to their children | The same families keep sitting | They lose their seats (over about 30 years) |
-| **Force** | Whoever commands the armed men | Guards are hired: in a war, against raiders, or against neighbours | Guards are sent home, or thrown out |
+| **Force** | Whoever commands the armed men | Guards are hired against raiders | Guards are sent home, or thrown out |
 
 Each source is as strong as what stands behind it in the simulation: how many
 meet, who owns what, who sat when, how many guards are paid. A person's say is
@@ -247,7 +249,7 @@ Read off the result, for reports and the chronicle:
 | One person | Family | A lordship that passes to the heir |
 | A few | Family | Aristocracy |
 | A few | Wealth | Rule by merchants |
-| A few | Learning | Rule by clerks or clergy |
+| A few | Learning | Rule by scholars |
 | Many | Heads | Democracy: a village meeting, or an elected council |
 
 Most places will be a mixture, and drift between these. A name changes only once
@@ -293,7 +295,7 @@ they back, and whether they have had enough.
    think well of, each with the weight of their say.
 2. **Each councillor** puts forward the work that scores best to them. Traits
    the agents already have make them differ: the patient lean to drains and
-   schools, the cautious to granaries and walls, the thrifty to a low levy, the
+   schools, the cautious to granaries, the thrifty to a low levy, the
    ambitious to great works. The unschooled can be 30% out in what a work will
    bring.
 3. **They vote** with the weight of the say behind them. A work needs more than
@@ -329,9 +331,9 @@ Each source has a weight in the settings, for the country or for one place:
 
 So "what if this town were a dictatorship?" is a paired run: the same people and
 the same luck, once held and once free. Ready names (`democracy`,
-`aristocracy`, `dictatorship`, `merchants`, `clergy`) are only shorthand for
+`aristocracy`, `dictatorship`, `merchants`, `scholars`) are only shorthand for
 these five numbers. (A place held as a dictatorship is given a captain and a few
-guards to begin with, since in peace nobody would command any.)
+guards to begin with, since without raiders nobody would command any.)
 
 ## 7. How settlements begin and end
 
@@ -341,8 +343,8 @@ guards to begin with, since in peace nobody would command any.)
 | Hamlet | On empty land near a full village | Those with no home or land to be had clear new fields |
 | Village or town | From one of these | By growing. A market place needs enough people nearer to it than to any other |
 
-- **Ends:** when the last people leave. Homes fall down in a few years, a church
-  stands for a century. The site stays on the map as a ruin, and is cheaper to
+- **Ends:** when the last people leave. Homes fall down in a few years, a stone
+  hall stands for a century. The site stays on the map as a ruin, and is cheaper to
   settle again.
 - **Tested:** in the trial, empty sites with a few homes to be had filled up by
   themselves. With three homes they stayed at 5 people, a roadside house. Where
@@ -361,8 +363,8 @@ My pick of what adds most for its cost comes first.
 | **What a place remembers** | A rising, a good ruler, a famine nobody prepared for: it colours what people there put up with, for a generation | Middle |
 | **Borrowing** | A council borrows from its rich to build now. Their children collect | Middle |
 | **Quarters of a city** | Rich and poor quarters, each with its own well, illness and voice on the council | With cities |
-| **Rivalry** | A town that sees a neighbour's cathedral wants one. This bends "locally only", so only if you want it | Later |
-| **Pilgrims and students** | A shrine or university gives a poor site a living | Later |
+| **Rivalry** | A town that sees a neighbour's great hall wants one. This bends "locally only", so only if you want it | Later |
+| **Students** | A university gives a poor site a living | Later |
 | **Lords and charters** | The land has an owner; a town buys its freedom | Later |
 
 ## 9. How it joins the agents
@@ -386,7 +388,7 @@ and leaves it as it is, but for the few small things listed below.
 | Healer, hospital, school | Room and fees; the council pays the difference |
 | Levy | The share of pay that is levied, by itself (since the agents' step 7), so that people can hold it against those who govern |
 | Who has a say, and who sits | Read from the people of the place. Who holds an office is written into the person (since their step 8) |
-| War, raiders, walls | Danger (new in the agents' step 6) |
+| Raiders | Danger (new in the agents' step 6) |
 
 **Would need something small from the agents' session:**
 
@@ -394,7 +396,7 @@ and leaves it as it is, but for the few small things listed below.
 |---|---|---|
 | Found a country with empty sites in it | It makes places of any size but none that is empty. (Step 1 does without) | 5 |
 | How much a day's rest gives, by place | Entertainment. One number a place; no new field in a person | 4 |
-| Coins paid into or taken from one home (the agents' step 9, not agreed yet) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse. Without it nobody can grow rich (section 12), and rule by merchants doesn't come about (section 18) | 3, left out |
+| Coins paid into or taken from one home (the agents' step 9, built in a pull request of its own and not merged yet) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse. Without it nobody can grow rich (section 12), and rule by merchants doesn't come about (section 18) | 3, left out |
 | Movers hear of health, healers, rest and danger, not only pay, prices and homes | In the trial 30% less illness drew nobody, and nobody flees a plague | 4 |
 | Where places lie, handed in | Now a square grid. Roads and rivers need a real map | 5 |
 
@@ -564,7 +566,8 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 3. **Who has a say:** councils of real people, seats and votes, guards, seizing
    power and rising up, leaning and holding. The chronicle. **Built (section
    18),** but for owners of mills and taverns, which need the agents' step 9.
-4. **Entertainment, war and safety,** and movers who hear of them.
+4. **Entertainment:** taverns, greens and feast days, fairs, and movers who hear
+   of them. (It was to have churches, war and walls too. See decision 11.)
 5. **New settlements:** roads and travellers, roadside houses, hamlets, ruins.
    Turning people away.
 6. **Cities:** fine crafts, great works, quarters.
@@ -572,14 +575,18 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 
 ## 15. Still open
 
-1. **Owning things.** Rule by the rich needs people to own what earns: mills,
+1. **Raiders.** They came with step 3, as this design's own idea, and are the one
+   piece of armed conflict that is built. Without them nobody hires guards, so
+   nobody can seize power: left free for a century, 72% of villages and towns are
+   then democracies, 28% aristocracies and none dictatorships, nobody rises, and
+   1.0% of pay is levied, not 1.6% (4 runs of 50,000 people). Keep them, or not?
+2. **Owning things.** Rule by the rich needs people to own what earns: mills,
    taverns, rented houses, in time land. Coins must then reach single homes,
-   which is step 9 of the agents' design, proposed there and not agreed yet.
-2. **More to choose from.** Everything a council can build so far is well worth
+   which the agents' step 9 makes possible. It is built, and not merged yet.
+3. **More to choose from.** Everything a council can build so far is well worth
    its cost, so all of them build much the same (section 18). Step 4's taverns,
-   churches and walls should be the first real choices.
-
-3. **What the country wants made.** For now a fixed amount a head. The older
+   greens and fairs should be the first real choices.
+4. **What the country wants made.** For now a fixed amount a head. The older
    engine works out prices, exports, and coal taking over as woods run short.
    Joining the two would let those decide which towns rise.
 
@@ -814,7 +821,7 @@ cargo run --release -p econ-settlements -- run --lean "family 3"
 
 `--chronicle` tells what happened in a place, by its number, or in the largest
 (0). `--government` holds every place, or one, to democracy, aristocracy,
-merchants, clergy or dictatorship; `none` goes back to step 2's fixed rule.
+merchants, scholars or dictatorship; `none` goes back to step 2's fixed rule.
 `--lean` lets one source of a say count more or less than by itself: heads,
 wealth, learning, family or force.
 
@@ -883,7 +890,7 @@ people, 12 pairs of runs, 40 years):
 | Held to | People, against democracy | Levy | For themselves | Won risings in 40 years |
 |---|---|---|---|---|
 | Democracy | | 1.0% | 0.0% | 0 |
-| Clergy | 0.6% fewer (±0.4) | 1.3% | 0.2% | 0 |
+| Scholars | 0.6% fewer (±0.4) | 1.3% | 0.2% | 0 |
 | Aristocracy | 1.2% fewer (±0.6) | 1.5% | 0.4% | 0 |
 | Dictatorship | **9.1% fewer (±0.8)** | 4.8% | 1.4% | 3.6, or one in 11 years |
 | Nothing (free) | 1.1% fewer (±0.3) | 1.7% | 0.4% | 0.2 |
@@ -896,11 +903,11 @@ How much is due to each wasn't measured.
 
 | | What they become |
 |---|---|
-| Held to democracy, aristocracy, clergy or dictatorship | 100% stay so |
+| Held to democracy, aristocracy, scholars or dictatorship | 100% stay so |
 | Held to merchants | Reads as democracy, for the reason above |
 | Family counts 3 times | 90% aristocracies, not 24% |
 | Heads count 3 times | 87% democracies, not 65% |
-| Learning counts 5 times | 72% rule by clergy, not 0% |
+| Learning counts 5 times | 72% rule by scholars, not 0% |
 | Wealth counts 5 times | 86% democracies |
 | Force counts 3 times | 23% dictatorships, not 11%; they take more and last longer |
 

@@ -44,7 +44,7 @@ enum Command {
         #[arg(long, value_name = "INDUSTRY TIMES", value_parser = wanted)]
         wanted: Vec<(Industry, f32)>,
         /// Hold places to a government: democracy, aristocracy, merchants,
-        /// clergy or dictatorship; or "none", for no councils but a fixed rule.
+        /// scholars or dictatorship; or "none", for no councils but a fixed rule.
         /// For one place only, write "dictatorship in place 12"; may be given
         /// several times
         #[arg(long, value_name = "NAME", value_parser = government)]
@@ -276,7 +276,7 @@ fn report(world: &World, year: usize, lived: Option<Year>) {
         census.levied * 100.0,
         census.purses as f64 / census.all_people().max(1) as f64,
         ruled(&[Rule::Democracy]),
-        ruled(&[Rule::Aristocracy, Rule::Merchants, Rule::Clergy]),
+        ruled(&[Rule::Aristocracy, Rule::Merchants, Rule::Scholars]),
         ruled(&[Rule::Lordship, Rule::Dictatorship]),
         theirs.join(" ")
     );
