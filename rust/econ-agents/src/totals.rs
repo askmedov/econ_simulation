@@ -37,6 +37,8 @@ pub struct Totals {
     pub coins_held: i64,
     pub food_held: u64,
     pub relief_used: u64,
+    /// Those who robbed others.
+    pub robbers: u64,
     /// Grown people as the quarter went, and sums over them.
     pub grown: u64,
     pub(crate) health: u64,
@@ -73,6 +75,7 @@ impl Default for Totals {
             coins_held: 0,
             food_held: 0,
             relief_used: 0,
+            robbers: 0,
             grown: 0,
             health: 0,
             satisfaction: 0,
@@ -96,6 +99,7 @@ impl Totals {
         self.given += answer.given;
         self.taken += answer.taken;
         self.relief_used += answer.relief_used;
+        self.robbers += answer.robbers.len() as u64;
         self.moved += answer.came as u64;
         self.weddings += answer.weddings as u64;
         self.saw_healer += answer.saw_healer as u64;
@@ -126,6 +130,7 @@ impl Totals {
         self.given += other.given;
         self.taken += other.taken;
         self.relief_used += other.relief_used;
+        self.robbers += other.robbers;
         self.spent += other.spent;
         self.unclaimed_coins += other.unclaimed_coins;
         self.coins_held += other.coins_held;

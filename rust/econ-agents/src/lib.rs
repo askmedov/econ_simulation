@@ -19,6 +19,7 @@
 pub mod compare;
 pub mod conditions;
 pub mod country;
+mod crime;
 mod decide;
 mod finding;
 pub mod founding;

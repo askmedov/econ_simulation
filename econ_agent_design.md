@@ -1,10 +1,9 @@
 # People who each decide for themselves: a design
 
-Status: **steps 1 to 9 built** (section 11): people live, and decide
+Status: **steps 1 to 10 built** (section 11): people live, and decide
 on healers, saving, their trade, where to live, whom to marry, whether to have
 children, school, and how much to rest. The code is in
-`rust/econ-agents`. One more small step, crime (10), is proposed in
-section 12 and not built. Written December 2026, last changed January 2027.
+`rust/econ-agents`. Written December 2026, last changed January 2027.
 
 - **Decided** marks what the user has settled.
 - The rest is proposed, and open to change.
@@ -291,6 +290,7 @@ The agents are a part, not a whole economy. Each quarter, for each place:
 | Coins to and from the homes of named people | What was paid and taken, and what couldn't be |
 | Food for those who can't buy it | How much was used, and how many people it reached |
 | How much a day's rest gives, and how fast grief passes | |
+| What robbing others brings, and how risky it is; who is killed | Who robs |
 
 - **Five trades:** farming, woodcutting, crafts, healing, teaching. Three more
   (building, innkeeping, guarding) are there only where pay and openings for
@@ -478,6 +478,7 @@ change.
    life in a place offers. Built; results below.
 9. **What buildings and owners need:** coins to single homes, food for the poor,
    better rest, comfort in grief, three more trades. Built; results below.
+10. **Crime,** kept small. Built; results below.
 
 With the first six the agents stand on their own. What else they need to live
 in settlements is in section 12. **Handled separately:** an economy
@@ -1282,7 +1283,46 @@ against 810, over six runs each that differ by more than that). Places of up to
   to marry. All get and pay them, though.
 - People don't hear of relief or comfort elsewhere, so neither draws anybody.
 
-## 12. Living in settlements (steps 7 to 9 built, 10 proposed)
+### Step 10: what was built and measured (January 2027)
+
+**Each person decides for themselves whether to rob others,** each quarter, if they
+have had enough (section 12). `robbers` tells who does. Nobody can unless
+`crime_brings` is handed in.
+
+They weigh it as everything else: the coins at home against the risk of losing the
+years ahead, which the cautious fear up to four times as much as the boldest. Off
+that comes conscience, 0.008 x (1 - had enough) x (0.5 + attachment) x (1 +
+children). It is a small step, as seeing a healer is (0.2).
+
+Tried with 400 farthings a quarter to be had and a risk of 2%, and with the coins
+taken from the well-off homes of the same place a quarter later:
+
+| Robbers in 1,000 grown people | |
+|---|---|
+| Quiet times, a levy of 3% | 0.05 |
+| Two years of food at twice its price | 16 |
+| The year after, and the next | 0.8, then 0.1 |
+| A levy of 20% | 6.5 |
+| The same at no risk | 28 |
+| The same at a risk of 30%, as under a harsh ruler | 0.2 |
+| The levy of 20% gone, over the next three years | 0.9 |
+
+- **So it happens sometimes,** mostly in bad times or under a heavy levy, and passes
+  with them. In quiet times there is less than the one in 1,000 first aimed at.
+  `robs_above` and `conscience` in `settings.rs` are what to change for more.
+- **Robbers are bolder:** 0.36 in caution, against 0.50 of others who have had enough.
+- **Those named in `killed` die** with the others of that quarter: mourned, inherited
+  from, their children taken in.
+- **Nothing handed in changes nothing:** the same run as before comes out identical.
+- **Speed:** no slower in ordinary times. In a famine, with many to weigh it, a quarter
+  takes about a fifth longer. (The machine was busy or slower that day: about 340 ns
+  a person for the code before and after alike, where it was 130 before.)
+
+**For whoever builds the places:** pay robbers and charge the robbed through
+`payments` in the next quarter. Somebody who moved away meanwhile comes back in
+`unpaid`.
+
+## 12. Living in settlements (steps 7 to 10 built)
 
 Another session designs and builds settlements: places that grow by building
 and are run by councils of these people (`settlement_design.md` and
@@ -1400,8 +1440,9 @@ reason to come more than a reason to be happy.
 **Decided by the user:** raiders shouldn't just happen, like a bad harvest. They
 come from the most disgruntled of the people: "So basically it's crime." And it
 should stay a small thing: it happens sometimes, but there is more to do than this.
+Every person decides for themselves.
 
-**Proposed: the rest.** Nothing is built.
+**Built** (results in section 11). This is what was proposed:
 
 - **Who:** only those from 16 to 49 who have had enough, which is worked out from
   what the record holds:
@@ -1452,7 +1493,7 @@ over being robbed. Any of them can be added if it is missed.
 | A levy with nothing in return | Grievance rises, most among the poor; it fades once the levy ends |
 | On the council | They work less and leave less often |
 | Coins to one home, food for the poor | Every coin and portion accounted for; only the needy fed |
-| Crime (10) | Rare in ordinary times: about one adult in 1,000. More in a famine, and back to usual within about three years. Less where the risk is higher |
+| Crime (10) | Rare in ordinary times. More in a famine, and back to usual within about three years. Less where the risk is higher |
 | Speed | One place of 2,500, 20,000, 80,000 and 200,000 people: a person's quarter within a fifth of the same. Ten million people below 300 ns |
 
 ### In what order
@@ -1464,8 +1505,7 @@ single homes are needed by then too; relief, rest and grief by their step 4; mor
 trades only once a building needs them. Each step is built when the user says
 so.
 
-**Step 10** is small, and nothing else waits for it. Until it is there, the
-settlements use a stand-in of their own.
+**Step 10** is small, and takes the place of the settlements' own stand-in.
 
 ## 13. Still open
 
