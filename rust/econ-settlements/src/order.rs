@@ -78,8 +78,8 @@ impl Risk {
     }
 }
 
-/// What its people know of crime in a place: all that is to be handed in to the
-/// agents, once they decide on it themselves (step 10 of their design).
+/// What its people know of crime in a place. (The agents will ask for less, once
+/// they decide on it themselves: what it brings, and the risk.)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Temptation {
     /// Farthings that one theft brings, and living by robbery in a quarter.

@@ -49,7 +49,7 @@ them: a council whose only care is life in their own place.
     disgruntled of the people themselves: it is crime (section 19).
 13. **Harsh rulers have much stronger policing and punishment** (1 January 2027),
     and that must be accounted for by itself (section 20). Who turns to crime is
-    the agents' part.
+    the agents' part. Crime is to stay a small thing (as told to their session).
 
 ## 2. The kinds
 
@@ -403,7 +403,7 @@ and leaves it as it is, but for the few small things listed below.
 | Found a country with empty sites in it | It makes places of any size but none that is empty. (Step 1 does without) | 5 |
 | How much a day's rest gives, by place | Entertainment. One number a place; no new field in a person | 4 |
 | Coins paid into or taken from one home (**there since the agents' step 9;** used for theft, loot and fines) | So that owners earn from mills, taverns and rented homes, and rulers and guards from the purse. Without it nobody can grow rich (section 12), and rule by merchants doesn't come about (section 18) | 3, left out |
-| Who steals, who lives by robbery, and doing to named people what they are sentenced to | In place of section 20's stand-in. Designed as the agents' step 10 | Next |
+| Who robs this quarter, told what it brings and what the risk is; and the death of named people | In place of section 20's stand-in. Designed as the agents' step 10 | Next |
 | Movers hear of health, healers, rest and danger, not only pay, prices and homes | In the trial 30% less illness drew nobody, and nobody flees a plague | 4 |
 | Where places lie, handed in | Now a square grid. Roads and rivers need a real map | 5 |
 
@@ -588,8 +588,10 @@ Each step ends with results and waits for a go-ahead, as with the agents.
 ## 15. Still open
 
 1. **Who turns to crime** is a stand-in's work until the agents' step 10 is built.
-   Then `tempted.rs` goes, and everything in section 20 has to be measured again,
-   above all whether crime still feeds itself slowly.
+   It is smaller than the stand-in: one choice for one quarter, with two numbers
+   handed in and no stealing beside robbery. Then `tempted.rs` goes, what section 20
+   has for thieves goes or is folded into the rest, and everything there has to be
+   measured again, above all whether crime still feeds itself slowly.
 2. **Owning things.** Rule by the rich needs people to own what earns: mills,
    taverns, rented houses, in time land. Coins must then reach single homes,
    which the agents' step 9 makes possible. Nothing uses it for this yet.
@@ -1266,9 +1268,9 @@ later.
   time, without it 6.5%. Of the difference, over half is only reading through everybody
   once more, which the stand-in must do and the agents needn't. The aim of 5% is still
   missed without it too.
-- **What the stand-in can't do:** robbers keep their trade and pay beside it; those
-  hanged or banished live on and only rob no more; those flogged come to no harm. The
-  agents' step 10 has all three, and then the `hanged` column will be real deaths.
+- **What the stand-in can't do:** those hanged or banished live on and only rob no more,
+  and those flogged come to no harm. With the agents' step 10 the `hanged` column will
+  be real deaths. Robbers keep their trade and pay, here as there.
 - **Left out:** a raid endangers everybody in the place alike, not those who are
   robbed; no council weighs feeding the hungry against hiring guards; no
   prisons (they were mostly for those awaiting trial).
