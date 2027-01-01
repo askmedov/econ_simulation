@@ -27,8 +27,6 @@ pub struct Purse {
     /// held at, if it is (for a trial).
     pub levy: f32,
     pub held: Option<f32>,
-    /// The part of a farthing the levy was last short of.
-    owed: f64,
     /// Farthings raised and spent since the start. (What was in it at the
     /// founding counts as raised.)
     pub raised: i64,
@@ -243,7 +241,6 @@ impl Settlement {
         pay[FARMING] *= shared(FARMING, s.crowded_land, s.land_most);
         pay[WOODCUTTING] *= shared(WOODCUTTING, s.crowded_land, s.land_most);
         pay[CRAFTS] *= shared(CRAFTS, s.shared_custom, s.custom_most);
-        pay.iter_mut().for_each(|pay| *pay *= 1.0 - self.purse.levy);
 
         let from_afar = 1.0 + s.food_from_afar * self.doublings(s).max(0.0);
         let food = from_afar * (1.0 - s.mills_help * self.share(Building::Mill, s));
@@ -259,6 +256,7 @@ impl Settlement {
         let patients = s.patients * (1.0 + s.hospital_patients * self.share(Building::Hospital, s));
         Conditions {
             pay,
+            levy: self.purse.levy,
             food_price: whole(usual.food_price, food),
             goods_price: whole(usual.goods_price, goods),
             illness: usual.illness * self.illness(s),
@@ -305,20 +303,17 @@ impl Settlement {
         }
         self.known_for = self.main_industry(grown, s);
 
-        self.levy(answer.earned, conditions.pay[CRAFTS], s);
+        self.take_in(answer.levied, answer.earned + answer.levied, conditions.pay[CRAFTS], s);
         self.build(grown * s.hands + craftsmen * s.craftsmen_for_hire, s);
         self.judge(s);
     }
 
-    /// The levy on what was `earned` (which is what was left after it).
-    fn levy(&mut self, earned: i64, craftsmans: f32, s: &Settings) {
+    /// The purse takes in what was `levied` of all that people were `paid`,
+    /// when a craftsman's pay was `wage`.
+    fn take_in(&mut self, levied: i64, paid: i64, wage: f32, s: &Settings) {
         let purse = &mut self.purse;
-        let kept = 1.0 - purse.levy as f64;
-        let due = earned as f64 * purse.levy as f64 / kept + purse.owed;
-        purse.owed = due.fract();
-        purse.raise(due as i64);
-        let (paid, wage) = ((earned as f64 / kept) as f32, craftsmans / kept as f32);
-        purse.paid += (paid - purse.paid) * s.remembers;
+        purse.raise(levied);
+        purse.paid += (paid as f32 - purse.paid) * s.remembers;
         purse.wage += (wage - purse.wage) * s.remembers;
     }
 
@@ -530,8 +525,7 @@ mod tests {
             if quarter % 4 == 0 {
                 x.settle_levy(s);
             }
-            let kept = 1.0 - x.purse.levy;
-            x.levy((paid * kept) as i64, 200.0 * kept, s);
+            x.take_in((paid * x.purse.levy) as i64, paid as i64, 200.0, s);
             x.build(20.0, s);
             assert_eq!(x.purse.coins, x.purse.raised - x.purse.spent);
             assert!(x.purse.coins >= 0 && (0.0..=s.levy_most).contains(&x.purse.levy));
@@ -574,15 +568,6 @@ mod tests {
         x.build(0.5 * upkeep, &s);
         assert_eq!(x.purse.works, 0.0);
         assert!(x.purse.upkeep <= 0.5 * upkeep * 1.0001);
-    }
-
-    #[test]
-    fn a_small_levy_is_raised_in_full_in_the_end() {
-        let s = Settings::default();
-        let mut x = Settlement { purse: Purse { levy: 0.001, ..Purse::default() }, ..bare(Kind::Hamlet, 40) };
-        // (a farthing in four quarters)
-        (0..400).for_each(|_| x.levy(250, 200.0, &s));
-        assert!((99..=101).contains(&x.purse.raised), "{} farthings", x.purse.raised);
     }
 
     #[test]

@@ -44,6 +44,7 @@ impl World {
             assert_eq!(settlement.homes + settlement.fallen, place.founded_with + settlement.built, "homes add up");
             assert!(settlement.purse.coins >= 0, "a purse has no debts");
         }
+        assert_eq!(raised, totals.levied, "what is levied goes to the purses");
         // Outside they pay everybody in full, of which a part is levied. They
         // are paid for what people buy and for what purses have built.
         self.outside += totals.spent + totals.unclaimed_coins + spent - (totals.earned + raised);

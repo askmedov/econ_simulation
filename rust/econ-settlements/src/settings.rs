@@ -206,7 +206,7 @@ impl Default for Settings {
             market_custom: 22.0,
             city_custom: 63.0,
             shared_custom: 0.5,
-            custom_most: 1.5,
+            custom_most: 1.25,
             healers: 0.021,
             teachers: 0.0315,
             work_a_house: 5.0,
