@@ -54,7 +54,8 @@ impl Who {
 
 impl fmt::Display for Who {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        const WHO: [&str; TRADES] = ["farmer", "woodcutter", "craftsman", "healer", "teacher"];
+        const WHO: [&str; TRADES] =
+            ["farmer", "woodcutter", "craftsman", "healer", "teacher", "builder", "innkeeper", "guard"];
         write!(f, "{} ({}, {})", self.name(), WHO[self.trade as usize], self.years)
     }
 }

@@ -737,7 +737,7 @@ mod tests {
         x.council.asked.others = seats[0].worth;
         x.council.seats = seats;
         let mut place = Place::default();
-        place.workers = [300, 10, 30, 0, 0];
+        place.workers[..3].copy_from_slice(&[300, 10, 30]);
         (0..12).for_each(|_| x.decide(&place, guards, &s));
         x
     }
