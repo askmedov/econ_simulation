@@ -1,0 +1,5 @@
+# A plague that begins in the towns and then goes everywhere, as in 1348 and
+# 1349. It kills about four in ten. With so few left to work, pay rises.
+year 5 quarters 3-4, in towns: danger 15%, illness x3
+year 6 quarters 1-3: danger 15%, illness x3
+from year 7: pay x1.3

@@ -1,0 +1,2 @@
+# The harvest fails for a year around one place, and nowhere else.
+year 5, within 2 of place 60: food x4, pay in farming x0.5
