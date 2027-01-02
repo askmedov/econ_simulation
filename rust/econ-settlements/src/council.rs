@@ -314,7 +314,7 @@ impl Settlement {
             self.services.nobody_decides();
             let before = std::mem::take(&mut self.council);
             self.council.weights = before.weights;
-            self.order.hard = s.policing.held.unwrap_or(0.0);
+            self.order.hard = s.policing.hard.unwrap_or(0.0);
             if !before.sits() && before.captain == NOBODY {
                 return Vec::new();
             }
@@ -452,6 +452,10 @@ impl Settlement {
         if !c.sits() || self.kind < Kind::Village && !c.held_by_force(g) {
             return (0, 0);
         }
+        if let Some(held) = s.policing.guards {
+            let guards = (held * grown).round() as u32;
+            return (guards, guards);
+        }
         let asks = |keeps: bool| {
             let share = |x: &Seat| {
                 let least = if keeps && c.ruled && x.id == c.captain { g.ruler_keeps } else { 0.0 };
@@ -535,7 +539,7 @@ impl Settlement {
         let wants = |x: &Seat| (self.hardness_wanted(x, grumbles, dreads, &s.policing), x.weight);
         let hard = agreed(c.seats.iter().map(wants).collect()) - self.order.hard;
         let by = s.policing.changes;
-        self.order.hard = s.policing.held.unwrap_or(self.order.hard + hard.clamp(-by, by));
+        self.order.hard = s.policing.hard.unwrap_or(self.order.hard + hard.clamp(-by, by));
         self.council.court = court;
         self.council.on_themselves = if levy > 0.0 { (on_themselves / levy).min(1.0) } else { 0.0 };
         self.purse.levy = levy;

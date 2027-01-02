@@ -6,7 +6,6 @@ use crate::council::Given;
 use crate::industry::{Industry, INDUSTRIES};
 use crate::kind::{Kind, KINDS};
 use crate::land::{self, Site};
-use crate::raids::Said;
 use crate::reach::{new_markets, Areas, Cities, Map};
 use crate::say::RULES;
 use crate::settings::Settings;
@@ -34,9 +33,6 @@ pub struct Settlements {
     seed: u64,
     /// How many people each had a year ago.
     a_year_ago: Vec<u32>,
-    /// What is said of robbery at each place's market. (Kept where the market
-    /// is.)
-    pub(crate) said: Vec<Said>,
 }
 
 /// How many there are of each kind, and what stands in them.
@@ -91,9 +87,8 @@ impl Settlements {
         let list: Vec<Settlement> = both.map(found).collect();
         let (areas, cities) = (Areas::default(), Cities::default());
         let a_year_ago = list.iter().map(|x| x.people).collect();
-        let said = vec![Said::unheard_of(&settings.policing); list.len()];
         let wanted = [1.0; INDUSTRIES];
-        let mut all = Settlements { list, map, areas, cities, wanted, settings, quarter: 0, seed, a_year_ago, said };
+        let mut all = Settlements { list, map, areas, cities, wanted, settings, quarter: 0, seed, a_year_ago };
         all.look_around();
         // (Only now is it known how far each one's market is.)
         for settlement in &mut all.list {
@@ -135,7 +130,6 @@ impl Settlements {
         let luck = Luck::new(self.seed ^ 0x5E77_1E55, self.quarter);
         let s = &self.settings;
         let (seen, quarter) = (&*country, self.quarter);
-        let said: Vec<Said> = (0..self.list.len()).map(|place| self.said[self.meets_at(place)]).collect();
         let given = share_out(&mut self.list, country.cores, seen.people(), |number, settlement, given| {
             let (place, answer) = (&seen.places[number], &seen.answers[number]);
             settlement.go_on(place, &conditions[number], answer, quarter, s);
@@ -144,14 +138,9 @@ impl Settlements {
                 settlement.invest(place, &conditions[number], quarter, seen.settings().grown * 4, s);
             }
             given.extend(settlement.lose(&answer.left_office, place, quarter, &luck, &s.governing));
-            if s.policing.crime {
-                settlement.tempt(seen, number, &conditions[number], said[number], &luck, &s.policing);
-            }
+            settlement.keep_order(place, &conditions[number], answer, quarter, &luck, &s.policing);
         });
         give(country, given);
-        if self.settings.policing.crime {
-            self.rob(country, &luck);
-        }
         for (settlement, place) in self.list.iter().zip(&mut country.places) {
             place.town = settlement.kind >= Kind::Town;
         }

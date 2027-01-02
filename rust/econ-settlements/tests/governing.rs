@@ -2,6 +2,7 @@
 //! place has.
 
 use econ_agents::person::{CAPTAIN, COUNCIL, GUARD, NO_OFFICE, RULER};
+use econ_agents::Script;
 use econ_settlements::chronicle::What;
 use econ_settlements::{Kind, Rule, Settings, Settlement, Source, World};
 use std::collections::HashSet;
@@ -27,44 +28,44 @@ fn share(world: &World, rules: &[Rule]) -> f32 {
     governed as f32 / villages(world).count() as f32
 }
 
-const ONE: [Rule; 2] = [Rule::Lordship, Rule::Dictatorship];
 const FEW: [Rule; 3] = [Rule::Aristocracy, Rule::Merchants, Rule::Scholars];
 const MANY: [Rule; 1] = [Rule::Democracy];
 
 #[test]
-fn left_free_for_a_century_one_few_and_many_all_come_to_rule_and_none_everywhere() {
+fn left_free_many_or_a_few_rule_and_one_only_after_a_famine_and_not_for_ever() {
     let mut world = found(100_000, 1, |_| ());
+    world.script = Script::read("year 41: food x2\nyear 42: food x3").expect("it is written as it should be");
     let mut seen = vec![HashSet::new(); world.settlements.list.len()];
-    for year in 0..100 {
+    let ruled = |world: &World| villages(world).filter(|(_, x)| x.council.ruled).count();
+    let mut most = 0;
+    for year in 1..=100 {
         live(&mut world, 1);
-        if year >= 20 {
+        if year > 20 {
             villages(&world).for_each(|(at, x)| _ = seen[at].insert(x.council.rule));
         }
-        // (It takes some decades until there are robbers enough for guards, and
-        // guards enough for somebody to keep them.)
-        if year >= 60 && year % 10 == 0 {
-            let [one, few, many] = [share(&world, &ONE), share(&world, &FEW), share(&world, &MANY)];
-            assert!((0.005..0.25).contains(&one), "{one} under one, in year {year}");
-            assert!((0.08..0.50).contains(&few), "{few} under a few, in year {year}");
-            assert!((0.40..0.90).contains(&many), "{many} under many, in year {year}");
+        // There is no need for guards, so nobody has any to rule with.
+        assert!(year > 42 || ruled(&world) == 0, "{} ruled by one in year {year}", ruled(&world));
+        most = most.max(ruled(&world));
+        if year >= 40 && year % 10 == 0 {
+            let [few, many] = [share(&world, &FEW), share(&world, &MANY)];
+            assert!((0.04..0.35).contains(&few), "{few} under a few, in year {year}");
+            assert!((0.60..0.96).contains(&many), "{many} under many, in year {year}");
         }
     }
-    let changed = seen.iter().filter(|seen| seen.len() > 1).count() as f32 / villages(&world).count() as f32;
-    assert!(changed > 0.3, "{changed} of them have changed");
-    // By somebody's doing: some keep the guards, are followed by a child, or are
-    // thrown out. (Countries differ much: of six, 20 to 79 seized power in a
-    // century, 2 to 14 heirs followed, and 6 to 33 risings won.)
+    // (Of three countries with two famines each, 3 to 9 in a hundred fell to
+    // one ruler each time.)
+    let all = villages(&world).count();
+    assert!(most * 100 >= all && most * 5 < all, "at most {most} of {all} ruled by one");
+    assert!(ruled(&world) * 2 < most, "{} still are, of {most}", ruled(&world));
+    let changed = seen.iter().filter(|seen| seen.len() > 1).count() as f32 / all as f32;
+    assert!(changed > 0.15, "{changed} of them have changed");
+    // By somebody's doing: most send the guards home, and some keep them.
     let count = |is: fn(&What) -> bool| {
         let events = world.settlements.list.iter().flat_map(|x| &x.chronicle);
         events.filter(|event| is(&event.what)).count()
     };
-    assert!(count(|what| matches!(what, What::SeizedPower(_))) > 10);
-    assert!(count(|what| matches!(what, What::WentHome(_))) > 100);
-    assert!(count(|what| matches!(what, What::Heir { .. })) > 0);
-    let risings = count(|what| matches!(what, What::Rose { won: true, .. }));
-    // (a village rises once in many generations)
-    let a_village = villages(&world).count() as f32 * 100.0 / risings as f32;
-    assert!((300.0..5000.0).contains(&a_village), "every {a_village} years");
+    let [kept, sent_home] = [count(|x| matches!(x, What::SeizedPower(_))), count(|x| matches!(x, What::WentHome(_)))];
+    assert!(kept > 2 && sent_home > 5 * kept, "{kept} kept the guards, {sent_home} sent them home");
 }
 
 #[test]
@@ -126,8 +127,10 @@ fn councils_do_not_much_worse_than_the_fixed_rule_and_differ_more() {
 
 #[test]
 fn those_in_office_are_people_of_the_place_and_nobody_else_holds_one() {
-    // (with more crime than usual, so that there are more guards)
-    let mut world = found(60_000, 3, |s| s.policing.conscience = 0.005);
+    let mut world = found(60_000, 3, |_| ());
+    // (so that there are guards)
+    world.script = Script::read("years 5-6: food x2.5").expect("it is written as it should be");
+    let mut guards = 0;
     for _ in 0..15 {
         live(&mut world, 1);
         for (x, place) in world.settlements.list.iter().zip(&world.country.places) {
@@ -141,13 +144,14 @@ fn those_in_office_are_people_of_the_place_and_nobody_else_holds_one() {
             assert_eq!(sit.clone().count(), c.seats.len(), "all who sit live here");
             assert!(sit.into_iter().all(|p| p.office != NO_OFFICE && p.office != GUARD && p.years(quarter) >= 25));
             assert_eq!(of(GUARD).count(), c.guards as usize);
+            guards += c.guards;
             let leads: Vec<u32> = of(CAPTAIN).chain(of(RULER)).map(|p| p.id).collect();
             assert!(leads.len() <= 1 && leads.iter().all(|&id| id == c.captain));
             assert_eq!(of(RULER).count(), c.ruled as usize);
             assert!(c.guards == 0 || x.kind >= Kind::Village || x.council.weights.is_some());
         }
     }
-    assert!(world.settlements.list.iter().any(|x| x.council.guards > 0));
+    assert!(guards > 100, "{guards} guards, counted once a year");
 }
 
 #[test]

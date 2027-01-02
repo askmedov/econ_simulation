@@ -292,6 +292,7 @@ impl Settlement {
         });
         // (one can always work on the land, for less the more do)
         openings[FARMING] = grown as u32;
+        let (crime_brings, crime_risk) = self.robbing(place, &s.policing);
         let patients = s.patients * (1.0 + s.hospital_patients * self.share(Building::Hospital, s));
         Conditions {
             pay,
@@ -299,7 +300,10 @@ impl Settlement {
             food_price: whole(usual.food_price, from_afar),
             goods_price: whole(usual.goods_price, goods),
             illness: usual.illness * self.illness(s),
-            danger: (usual.danger + self.order.raided).min(1.0),
+            danger: (usual.danger + self.order.coming).min(1.0),
+            crime_brings,
+            crime_risk,
+            killed: self.order.to_hang.clone(),
             payments: self.dues.list.iter().map(|due| due.0).collect(),
             openings,
             homes: self.homes_to_be_had(s),
@@ -378,9 +382,9 @@ impl Settlement {
             let person = payment.person;
             let part_paid = |part: f32| part * made as f32 / payment.coins as f32;
             match what_for {
-                For::Taken { place, by } => {
+                For::Taken { by } => {
                     self.flows.stolen -= made;
-                    self.order.takings.push((place, by, -made));
+                    self.dues.give(by, -made, For::Loot);
                 }
                 For::Loot => self.flows.looted += made,
                 For::Fine => self.flows.fined -= made,

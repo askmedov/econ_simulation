@@ -17,10 +17,9 @@
 //! place, who take a price for them. Each council decides which, and what the
 //! purse pays for ([`services`]).
 //!
-//! Some of the people turn to crime. A place hires guards against it and
-//! punishes as hard as those who govern would have it ([`order`]); robbers go
-//! about in bands ([`raids`]). Who turns to crime is for the agents to decide.
-//! Until they do, [`tempted`] stands in.
+//! Now and then somebody robs others. Each of the people decides that for
+//! themselves. What a place decides is how many guards it hires against it, and
+//! how hard it punishes ([`order`]).
 
 pub mod building;
 pub mod chronicle;
@@ -30,14 +29,12 @@ pub mod kind;
 pub mod land;
 pub mod order;
 pub mod payments;
-pub mod raids;
 pub mod reach;
 pub mod say;
 pub mod services;
 pub mod settings;
 pub mod settlement;
 pub mod settlements;
-pub mod tempted;
 pub mod world;
 
 pub use building::Building;

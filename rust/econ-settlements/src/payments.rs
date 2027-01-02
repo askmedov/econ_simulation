@@ -7,14 +7,13 @@ use econ_agents::{Answer, Payment};
 /// What a payment is for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum For {
-    /// It is taken from a home by somebody of this place and number.
+    /// A robber takes it, who has this number.
     Taken {
-        place: u32,
         by: u32,
     },
     /// What they get of it, the quarter after.
     Loot,
-    /// What a thief pays to the purse.
+    /// What a robber who was caught pays to the purse.
     Fine,
     /// What an owner earns from those who use what is theirs.
     Earnings,
@@ -33,7 +32,7 @@ pub enum For {
 /// Farthings that have gone from one to another since the start.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Flows {
-    /// Taken by thieves and robbers, and brought to their homes.
+    /// Taken by robbers, and brought to their homes.
     pub stolen: i64,
     pub looted: i64,
     /// From homes to the purse: fines, and for parts of buildings it sold.

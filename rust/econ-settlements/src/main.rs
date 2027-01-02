@@ -65,9 +65,13 @@ enum Command {
         /// Nobody turns to crime
         #[arg(long)]
         no_crime: bool,
+        /// Hold so many guards among 1,000 grown people in every village, town
+        /// and city, instead of as many as each council would have
+        #[arg(long, value_name = "NUMBER")]
+        guards: Option<f32>,
         /// Hold punishment this hard everywhere, instead of as hard as each
-        /// place would have it: from 0 (robbers are sent away, thieves pay back)
-        /// to 100 (robbers are hanged, and half of all thieves)
+        /// place would have it: from 0 (robbers who are caught pay) to 100 (they
+        /// are hanged)
         #[arg(long, value_name = "PERCENT")]
         punishment: Option<f32>,
         /// Tell what happened in a place, by its number; 0 for the largest
@@ -193,6 +197,7 @@ fn main() -> ExitCode {
             services,
             lean,
             no_crime,
+            guards,
             punishment,
             chronicle,
             map,
@@ -200,7 +205,8 @@ fn main() -> ExitCode {
             let levy_held = levy.map(|percent| (percent / 100.0).clamp(0.0, 0.9));
             let mut settings = Settings { levy_held, ..Settings::default() };
             settings.policing.crime = !no_crime;
-            settings.policing.held = punishment.map(|percent| (percent / 100.0).clamp(0.0, 1.0));
+            settings.policing.guards = guards.map(|thousandths| (thousandths / 1000.0).clamp(0.0, 0.2));
+            settings.policing.hard = punishment.map(|percent| (percent / 100.0).clamp(0.0, 1.0));
             let everywhere: Vec<_> = government.iter().filter(|held| held.place.is_none()).collect();
             if everywhere.len() + !lean.is_empty() as usize > 1 {
                 return Err("everybody can be held to one government only, and leaned only if held to none".into());
@@ -493,8 +499,8 @@ fn crime(world: &World, before: &[Tally], years: usize) {
     }
     println!("\nCrime in the last {years} years, in villages, towns and cities (a year, of 1,000 grown people):");
     println!(
-        "{:>15} {:>8} {:>9} {:>7} {:>8} {:>7} {:>9} {:>7} {:>9} {:>7}",
-        "", "how many", "hardness", "guards", "robbers", "thefts", "caught%", "raids", "off%", "hanged"
+        "{:>15} {:>8} {:>9} {:>7} {:>10} {:>8} {:>7} {:>11}",
+        "", "how many", "hardness", "guards", "robberies", "caught%", "hanged", "% of pay"
     );
     let all = || {
         let places = world.settlements.list.iter().zip(&world.country.places).zip(before);
@@ -510,19 +516,17 @@ fn crime(world: &World, before: &[Tally], years: usize) {
         }
         let grown = all().filter(|((x, _), _)| of(x)).map(|((_, p), _)| p.workers.iter().sum::<u32>()).sum::<u32>();
         let thousand = grown.max(1) as f32 / 1000.0;
-        let lately = |what: fn(&Tally) -> u32| sum(&|x, before| (what(&x.order.tally) - what(before)) as f32);
-        let (thefts, raids) = (lately(|t| t.thefts), lately(|t| t.raids));
+        let lately = |what: fn(&Tally) -> i64| sum(&|x, before| (what(&x.order.tally) - what(before)) as f32);
+        let robberies = lately(|t| t.robberies as i64);
         let a_year = 1.0 / (thousand * years as f32);
         println!(
-            "{name:>15} {n:>8} {:>9.2} {:>7.1} {:>8.2} {:>7.2} {:>9.0} {:>7.2} {:>9.0} {:>7.2}",
+            "{name:>15} {n:>8} {:>9.2} {:>7.1} {:>10.2} {:>8.0} {:>7.2} {:>11.3}",
             sum(&|x, _| x.order.hard) / n,
             sum(&|x, _| x.council.guards as f32) / thousand,
-            sum(&|x, _| x.order.robbers.len() as f32) / thousand,
-            thefts * a_year,
-            lately(|t| t.thieves) * 100.0 / thefts.max(1.0),
-            raids * a_year,
-            lately(|t| t.driven_off) * 100.0 / raids.max(1.0),
-            lately(|t| t.hanged) * a_year,
+            robberies * a_year,
+            lately(|t| t.caught as i64) * 100.0 / robberies.max(1.0),
+            lately(|t| t.hanged as i64) * a_year,
+            lately(|t| t.taken) * 100.0 / (4.0 * years as f32 * sum(&|x, _| x.purse.paid)).max(1.0),
         );
     };
     ruled(&|x| x.council.ruled, "ruled by one");
