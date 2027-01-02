@@ -523,6 +523,17 @@ impl<'a, L: Lanes> Weighing<'a, L> {
         self.gain(Life { held: (was.held - cost).max(L::all(0.0)), ..was })
     }
 
+    /// The same if they robbed others this once, for so many coins: less if they
+    /// are in poor health. The risk is that of losing the life ahead of them, and
+    /// the cautious fear it more.
+    #[inline(always)]
+    pub fn gain_of_robbing(&self, brings: f32, risk: f32) -> L {
+        let (all, was) = (L::all, self.as_it_is);
+        let fear = all(risk) * (all(0.4) + all(1.2) * self.caution);
+        let brings = all(brings) * able(self.own.sound - was.gap, self.own.s);
+        self.gain(Life { held: was.held + brings, danger: was.danger + fear * self.own.one_ahead, ..was })
+    }
+
     /// The same if they went to school for a while (a child in place of
     /// helping at home, a grown person working less), or stayed on there.
     #[inline(always)]
