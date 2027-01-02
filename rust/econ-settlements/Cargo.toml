@@ -1,0 +1,10 @@
+[package]
+name = "econ-settlements"
+description = "Settlements that house the people of econ-agents, grow and shrink (see settlement_design.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+econ-agents = { path = "../econ-agents" }
