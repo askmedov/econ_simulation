@@ -1444,8 +1444,9 @@ little more than half of the people and no towns (section 17).
 - **Guards stop robbers, hardly thieves,** and leave three villages in ten under a captain.
 
 What is said of crime here rests on the stand-in for who turns to it, and has to be
-measured again with the agents' step 10. **What filling the granary costs isn't counted,
-and it turned out to matter most** (section 22).
+measured again with the agents' step 10. (It has been: section 23.)
+**What filling the granary costs isn't counted, and it turned out to matter most** (section
+22).
 
 ### How it would be built
 
@@ -1477,8 +1478,8 @@ home; guards that the rich hire for themselves.
 
 ## 22. Services as built (January 2027)
 
-(All of it still holds, but what is said of the long run, of crime and of speed. Those
-were measured with section 20's stand-in, and section 23 has them anew.)
+(What is built still holds, and what councils choose. The numbers were measured with section
+20's stand-in for crime, and some have changed. Section 23 has them anew.)
 
 ```
 cargo run --release -p econ-settlements -- run --people 250k --years 150
@@ -1706,8 +1707,8 @@ banishing and flogging. They were things people do, or needed what the agents do
 | 10 guards | 5, 79 | 2.2% | 1.8% | 53,000 |
 | 20 guards | 2, 40 | 0.9% | 2.3% | 52,800 |
 | 40 guards (and punishment gets hard by itself) | 0.4, 6 | 0.1% | 5.6% | 51,800 |
-| All robbers hanged | 5, 22 | 0.9% | 1.3% | 53,300 |
-| 20 guards, and all hanged | 0, 0.3 | 0.0% | 2.4% | 52,700 |
+| All who are caught hanged | 5, 22 | 0.9% | 1.3% | 53,300 |
+| 20 guards, and all who are caught hanged | 0, 0.3 | 0.0% | 2.4% | 52,700 |
 
 - **Guards work.** Five in 1,000 halve robberies as they begin, ten halve them again.
 - **Kept in all years they cost more than they save.** In ordinary times there are 0.1 to 0.3
@@ -1740,8 +1741,6 @@ as often as under many. Guards and the gallows bring it to a seventh.
 | With the stand-in (section 22) | 234,500 | 2.3% | 69% | 16% | 15% |
 | **Now** | 245,100 | 1.5% | 88% | 12% | 0% |
 
-- **What section 22 held against services is gone.** Neither the rulers nor the lost people came
-  from them, but from a stand-in under which crime fed itself.
 - **Nobody rules alone in ordinary times.** Without robbers there are no guards, and so no
   captain to keep them.
 - **After a famine some do.** Of three countries with two famines each, 2 to 9% of villages and
@@ -1751,14 +1750,50 @@ as often as under many. Guards and the gallows bring it to a seventh.
 - **Leaned towards force** (`--lean "force 3"`) it is 46 to 49% after a famine, and still nobody
   without one. Held to it, all are, as before.
 
+**Services, measured again** as in section 22 (4 runs of 50,000, the last 30 of 60 years):
+
+| | Councils decide | All private | All public |
+|---|---|---|---|
+| People | 57,600 | 56,200 | 57,200 |
+| Grown who read | 9.9% | 4.0% | 10.8% |
+| Who read, among the poorest fifth of 14 to 29 | 3.7% | 0.8% | 4.6% |
+| Levy | 1.4% | 0.7% | 3.4% |
+| Villages and towns under one ruler | 0% | 0% | 0% |
+| Mills, and healer's houses, that are private | 83%, 82% | 97%, 96% | 0%, 0% |
+
+- **All public is no longer so bad.** It costs more than twice the levy, but no place ends up
+  under one ruler for it. That came from the stand-in.
+- **Services are worth it in the long run.** With councils that decide there are 245,100
+  people after 150 years, and 228,200 with all private (2 countries of 200,000 each). All private,
+  60% of places are run by a few families, not 12%, since fewer people read.
+- **Who owns mills** earns two fifths more than others and still doesn't grow rich.
+- **Granaries still cost more than they are worth.** In the famine of section 22:
+
+| | Died in 3 years, of 1,000 of the poorest fifth | Robberies of 1,000 grown, first and second year | Levy before it | People 8 years later |
+|---|---|---|---|---|
+| No famine | 89 | 0.1, 0.1 | 1.4% | 56,600 |
+| No food laid in or given | 126 | 28, 144 | 1.3% | 53,700 |
+| **As councils decide** | 114 | 29, 142 | 1.4% | 53,900 |
+| A quarter's food laid in everywhere | 102 | 29, 125 | 2.1% | 53,700 |
+| Three quarters' food everywhere | 98 | 26, 148 | 3.9% | 53,300 |
+
+**Governments, measured again** as in section 18:
+
+- **The same villages held as dictatorships** have 7.3% fewer people after 40 years than as
+  democracies (±0.2, 12 pairs of runs), and a levy of 4.7%, not 1.2%. It was 9.1%.
+- **Against step 2's fixed rule,** councils cost a country 1% of its people after a century, not
+  3% (2 countries of 200,000), with a levy of 1.4%, not 0.8%.
+- **Between many and a few** there is still hardly a difference. They pay for 84% and 86% of
+  schooling, and levy 1.3% and 1.5%.
+
 **Speed:** the settlements add 9% to the agents' time, where it was 18 to 19% before this step,
-measured the same day on the same machine. Crime is less than 1% of that. (The machine was
-slower than the day before, which makes the share look smaller than section 22's 32%.) The
-aim is still 5%. What is left is mostly the spring meeting.
+measured the same day on the same machine. What crime adds is too small to tell from one run
+to the next. (The machine was slower than the day before, which makes the share look smaller
+than section 22's 32%.) The aim is still 5%. What is left is mostly the spring meeting.
 
 ### Tests
 
-50 in all. `tests/order.rs` is new: nobody robs, and nobody is guarded against; whoever robs is
+50 in all. `tests/order.rs` is written anew: nobody robs, and nobody is guarded against; whoever robs is
 told by the agents, and each robbery is seen to, paid for or hanged for; a famine brings a
 wave of robberies and of guards, and both pass; guards and a hard hand each keep people from
 robbing, and guards cost a levy; and one ruler against many, with and without policing.
