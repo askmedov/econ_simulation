@@ -7,6 +7,7 @@
 //! and what they asked for is granted as far as there is room (`settle`).
 
 use crate::conditions::{Answer, Conditions, Payment};
+use crate::crime;
 use crate::decide::{self, Around, Weighed};
 use crate::finding::{AtHome, Named};
 use crate::kin;
@@ -94,8 +95,10 @@ pub(crate) fn live_a_quarter(
     let news = moving::news(place, around, moment);
     notes.weighed = Some(Weighed::of(place, conditions, around, news, moment.settings));
     kin::births(place, conditions, moment, notes, &mut answer);
+    crime::kill(place, &conditions.killed, &mut notes.kin.named, &mut notes.dying);
     kin::deaths(place, moment, notes, &mut answer, totals);
     for_everybody(Step::Decide, eight, place, conditions, moment, notes, &mut answer, totals);
+    crime::rob(place, conditions, moment, notes, &mut answer);
     settle::healer(place, conditions, moment, notes, &mut answer);
     settle::trades(place, conditions, moment, notes, &mut answer);
     settle::school(place, conditions, moment, notes, &mut answer);

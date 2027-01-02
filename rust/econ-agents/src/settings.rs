@@ -238,6 +238,13 @@ pub struct Settings {
     pub grieves_fallen: f32,
     /// Those who hold an office feel this share of it.
     pub grieves_in_office: f32,
+    /// Who robs others: nobody who has had enough by less than this
+    /// (`Person::had_enough`), or is younger or older.
+    pub robs_above: f32,
+    pub robs_from: (i32, i32),
+    /// What conscience takes off it, and how big a step it is.
+    pub conscience: f32,
+    pub step_robbing: f32,
     /// The share of a grievance left after a quarter.
     pub grievance_left: f32,
     /// What the greatest grievance adds to the gain in moving to where nothing
@@ -375,6 +382,10 @@ impl Default for Settings {
             grieves_hungry: 10.0,
             grieves_fallen: 10.0,
             grieves_in_office: 0.3,
+            robs_above: 0.12,
+            robs_from: (16, 49),
+            conscience: 0.008,
+            step_robbing: 0.2,
             grievance_left: 0.75,
             grievance_drives: 0.03,
             ordinary: (600.0, 60.0),

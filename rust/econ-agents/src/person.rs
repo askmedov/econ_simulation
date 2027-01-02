@@ -387,6 +387,15 @@ impl Person {
         self.age(quarter) / 4
     }
 
+    /// How far they have had enough, from 0 to 1: governed badly, hungry, or
+    /// less secure or looked up to than they are used to.
+    pub fn had_enough(&self) -> f32 {
+        let (coarse, fine) = (|x: u8| x as f32 / 255.0, |x: u16| x as f32 / 65535.0);
+        let fallen = (fine(self.used_security) - coarse(self.security)).max(0.0)
+            + (fine(self.used_standing) - coarse(self.standing)).max(0.0);
+        (coarse(self.grievance) + 1.0 - coarse(self.provided) + 0.5 * fallen).min(1.0)
+    }
+
     pub fn traits(&self) -> [u8; 6] {
         [self.decisiveness, self.caution, self.patience, self.thrift, self.attachment, self.ambition]
     }

@@ -30,13 +30,22 @@ pub struct Conditions {
     /// How much a day's rest gives (1 = the usual): more where there is a
     /// tavern, a green or a feast to spend it at.
     pub rest_gives: f32,
-    /// How many times as fast as usual grief passes, as where there is a church.
+    /// How many times as fast as usual grief passes, where something comforts
+    /// people.
     pub comfort: f32,
     /// Food for so many grown people for the quarter, for those who can't buy
     /// what they need, the hungriest first. What nobody needs isn't used.
     pub relief: u32,
     /// Coins to and from the homes of some of its people.
     pub payments: Vec<Payment>,
+    /// Farthings robbing others brings in a quarter. At 0 nobody robs.
+    pub crime_brings: u32,
+    /// The chance of being caught at it in a quarter, times how bad that is (1
+    /// is death).
+    pub crime_risk: f32,
+    /// People who are killed this quarter, by number: robbed or robber. (Those
+    /// who no longer live here are passed over.)
+    pub killed: Vec<u32>,
     /// How many more each trade has room for this quarter: grown people and
     /// apprentices alike.
     pub openings: [u32; TRADES],
@@ -75,6 +84,9 @@ impl Default for Conditions {
             comfort: 1.0,
             relief: 0,
             payments: Vec::new(),
+            crime_brings: 0,
+            crime_risk: 0.0,
+            killed: Vec::new(),
             openings: [0; TRADES],
             homes: 0,
             newcomers: u32::MAX,
@@ -139,6 +151,9 @@ pub struct Answer {
     /// person's quarter, and how many people live in the homes that got some.
     pub relief_used: u64,
     pub relieved: u32,
+    /// Those who rob others this quarter, by number (`Conditions::crime_brings`).
+    /// Whom they rob, and what comes of it, is not worked out here.
+    pub robbers: Vec<u32>,
     /// Food and firewood bought, in thousandths of a grown person's quarter;
     /// goods in pieces.
     pub food_bought: u64,
